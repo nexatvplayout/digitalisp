@@ -1,0 +1,46 @@
+// Os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): a lista vale para todas as contas, as artes e as
+// miniaturas são servidas pelo site e "usar" põe a arte na biblioteca da conta como uma imagem dela (1920×1080).
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import fs from 'node:fs';
+import { tmpDir } from './helpers/tmp.js';
+import { boot, cleanup, api, platformLogin, newTenant } from './helpers/srv.js';
+
+process.env.DATA_DIR = tmpDir('nexa-modelos-slides');
+
+test('o catálogo dos modelos: 100 artes com arquivo e miniatura', () => {
+  const l = JSON.parse(fs.readFileSync(new URL('../modelos-slides/modelos.json', import.meta.url), 'utf8'));
+  assert.equal(l.length, 100);
+  assert.equal(new Set(l.map((m) => m.id)).size, 100);
+  for (const m of l) {
+    assert.ok(m.nome && m.setor && /^\d{3}-[a-z0-9-]+\.jpg$/.test(m.arquivo), JSON.stringify(m));
+    assert.ok(fs.existsSync(new URL(`../modelos-slides/${m.arquivo}`, import.meta.url)), m.arquivo);
+    assert.ok(fs.existsSync(new URL(`../modelos-slides/mini/${m.arquivo}`, import.meta.url)), `mini ${m.arquivo}`);
+  }
+});
+
+test('usar um modelo põe a arte na biblioteca da conta', { timeout: 300000 }, async (t) => {
+  const s = await boot();
+  t.after(async () => { await s.stop?.(); cleanup(process.env.DATA_DIR); });
+  const P = api(s.base, await platformLogin(s.base));
+  assert.equal((await P('POST', '/api/platform/plans', { code: 'rev-mod', name: 'Revenda Modelos', priceCents: 0, features: { tvcorp: true } })).status, 201);
+  const R = await newTenant(P, s.base, { slug: 'prov-mod', planCode: 'rev-mod', status: 'active' });
+
+  const l = await R.api('GET', '/api/tvcorp/modelos-slides');
+  assert.equal(l.status, 200);
+  assert.equal(l.data.length, 100);
+  const m = l.data.find((x) => x.id === '061');
+  const mini = await fetch(`${s.base}/modelos-slides/mini/${m.arquivo}`);
+  assert.equal(mini.status, 200);
+  assert.match(mini.headers.get('content-type') || '', /image\/jpeg/);
+
+  assert.ok((await api(s.base)('GET', '/api/tvcorp/modelos-slides')).status >= 401, 'a lista do painel pede sessão');
+  const u = await R.api('POST', `/api/tvcorp/modelos-slides/${m.id}/usar`, {});
+  assert.equal(u.status, 201, JSON.stringify(u.data));
+  assert.equal(u.data.kind, 'image');
+  assert.equal(u.data.title, m.nome);
+  assert.equal(u.data.width, 1920);
+  const lib = await R.api('GET', '/api/tvcorp/media');
+  assert.ok(JSON.stringify(lib.data).includes(m.nome), 'a arte está na biblioteca');
+  assert.equal((await R.api('POST', '/api/tvcorp/modelos-slides/999/usar', {})).status, 404);
+});

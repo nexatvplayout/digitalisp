@@ -1,0 +1,802 @@
+[
+ {
+  "id": "001",
+  "setor": "Saúde",
+  "nome": "Clínica - Bem-vindo",
+  "titulo": "Bem-vindo à nossa clínica",
+  "subtitulo": "Cuidamos de você com carinho",
+  "arquivo": "001-clinica-bem-vindo.jpg"
+ },
+ {
+  "id": "002",
+  "setor": "Saúde",
+  "nome": "Clínica - Agende sua consulta",
+  "titulo": "Agende sua consulta",
+  "subtitulo": "Atendimento com hora marcada",
+  "arquivo": "002-clinica-agende-sua-consulta.jpg"
+ },
+ {
+  "id": "003",
+  "setor": "Saúde",
+  "nome": "Hospital - Higienize as mãos",
+  "titulo": "Higienize as mãos",
+  "subtitulo": "Proteja você e quem está ao seu lado",
+  "arquivo": "003-hospital-higienize-as-maos.jpg"
+ },
+ {
+  "id": "004",
+  "setor": "Saúde",
+  "nome": "Odontologia - Sorria",
+  "titulo": "Seu sorriso merece cuidado",
+  "subtitulo": "Consultas, limpeza e clareamento",
+  "arquivo": "004-odontologia-sorria.jpg"
+ },
+ {
+  "id": "005",
+  "setor": "Saúde",
+  "nome": "Laboratório - Exames",
+  "titulo": "Resultados de exames online",
+  "subtitulo": "Rápido, seguro e sem filas",
+  "arquivo": "005-laboratorio-exames.jpg"
+ },
+ {
+  "id": "006",
+  "setor": "Saúde",
+  "nome": "Vacinação",
+  "titulo": "Vacinação em dia",
+  "subtitulo": "Proteja quem você ama",
+  "arquivo": "006-vacinacao.jpg"
+ },
+ {
+  "id": "007",
+  "setor": "Saúde",
+  "nome": "Outubro Rosa",
+  "titulo": "Outubro Rosa",
+  "subtitulo": "Previna-se: faça seu exame",
+  "arquivo": "007-outubro-rosa.jpg"
+ },
+ {
+  "id": "008",
+  "setor": "Saúde",
+  "nome": "Novembro Azul",
+  "titulo": "Novembro Azul",
+  "subtitulo": "Cuide-se: a prevenção salva vidas",
+  "arquivo": "008-novembro-azul.jpg"
+ },
+ {
+  "id": "009",
+  "setor": "Alimentação",
+  "nome": "Fast food - Hambúrguer",
+  "titulo": "Hambúrguer artesanal",
+  "subtitulo": "Peça o seu agora",
+  "arquivo": "009-fast-food-hamburguer.jpg"
+ },
+ {
+  "id": "010",
+  "setor": "Alimentação",
+  "nome": "Fast food - Combo",
+  "titulo": "Combo do dia",
+  "subtitulo": "Lanche + batata + refri",
+  "arquivo": "010-fast-food-combo.jpg"
+ },
+ {
+  "id": "011",
+  "setor": "Alimentação",
+  "nome": "Pizzaria",
+  "titulo": "Pizza quentinha saindo do forno",
+  "subtitulo": "Delivery e retirada",
+  "arquivo": "011-pizzaria.jpg"
+ },
+ {
+  "id": "012",
+  "setor": "Alimentação",
+  "nome": "Açaí",
+  "titulo": "Açaí do jeito que você gosta",
+  "subtitulo": "Monte o seu",
+  "arquivo": "012-acai.jpg"
+ },
+ {
+  "id": "013",
+  "setor": "Alimentação",
+  "nome": "Sorveteria",
+  "titulo": "Refresque seu dia",
+  "subtitulo": "Sorvetes e milk-shakes",
+  "arquivo": "013-sorveteria.jpg"
+ },
+ {
+  "id": "014",
+  "setor": "Alimentação",
+  "nome": "Cafeteria",
+  "titulo": "Um café para começar bem",
+  "subtitulo": "Expresso, cappuccino e mais",
+  "arquivo": "014-cafeteria.jpg"
+ },
+ {
+  "id": "015",
+  "setor": "Alimentação",
+  "nome": "Padaria - Pão quentinho",
+  "titulo": "Pão quentinho toda hora",
+  "subtitulo": "Fornadas fresquinhas o dia todo",
+  "arquivo": "015-padaria-pao-quentinho.jpg"
+ },
+ {
+  "id": "016",
+  "setor": "Alimentação",
+  "nome": "Padaria - Café da manhã",
+  "titulo": "Café da manhã completo",
+  "subtitulo": "Venha tomar café com a gente",
+  "arquivo": "016-padaria-cafe-da-manha.jpg"
+ },
+ {
+  "id": "017",
+  "setor": "Alimentação",
+  "nome": "Confeitaria - Bolos",
+  "titulo": "Bolos para todas as ocasiões",
+  "subtitulo": "Encomende o seu",
+  "arquivo": "017-confeitaria-bolos.jpg"
+ },
+ {
+  "id": "018",
+  "setor": "Alimentação",
+  "nome": "Restaurante - Prato do dia",
+  "titulo": "Prato do dia",
+  "subtitulo": "Comida caseira feita com carinho",
+  "arquivo": "018-restaurante-prato-do-dia.jpg"
+ },
+ {
+  "id": "019",
+  "setor": "Alimentação",
+  "nome": "Restaurante - Self-service",
+  "titulo": "Self-service por quilo",
+  "subtitulo": "Variedade todos os dias",
+  "arquivo": "019-restaurante-self-service.jpg"
+ },
+ {
+  "id": "020",
+  "setor": "Alimentação",
+  "nome": "Churrascaria",
+  "titulo": "Churrasco de verdade",
+  "subtitulo": "Rodízio completo",
+  "arquivo": "020-churrascaria.jpg"
+ },
+ {
+  "id": "021",
+  "setor": "Alimentação",
+  "nome": "Japonês - Sushi",
+  "titulo": "Sushi fresquinho",
+  "subtitulo": "Combinados especiais",
+  "arquivo": "021-japones-sushi.jpg"
+ },
+ {
+  "id": "022",
+  "setor": "Alimentação",
+  "nome": "Bar - Happy hour",
+  "titulo": "Happy hour",
+  "subtitulo": "Chope gelado e petiscos",
+  "arquivo": "022-bar-happy-hour.jpg"
+ },
+ {
+  "id": "023",
+  "setor": "Academia",
+  "nome": "Academia - Treine hoje",
+  "titulo": "Seu treino começa agora",
+  "subtitulo": "Foco, força e disciplina",
+  "arquivo": "023-academia-treine-hoje.jpg"
+ },
+ {
+  "id": "024",
+  "setor": "Academia",
+  "nome": "Academia - Matrículas abertas",
+  "titulo": "Matrículas abertas",
+  "subtitulo": "Venha treinar com a gente",
+  "arquivo": "024-academia-matriculas-abertas.jpg"
+ },
+ {
+  "id": "025",
+  "setor": "Academia",
+  "nome": "Academia - Hidrate-se",
+  "titulo": "Hidrate-se",
+  "subtitulo": "Beba água durante o treino",
+  "arquivo": "025-academia-hidrate-se.jpg"
+ },
+ {
+  "id": "026",
+  "setor": "Saúde",
+  "nome": "Farmácia - Cuide da saúde",
+  "titulo": "Cuide da sua saúde",
+  "subtitulo": "Medicamentos e perfumaria",
+  "arquivo": "026-farmacia-cuide-da-saude.jpg"
+ },
+ {
+  "id": "027",
+  "setor": "Saúde",
+  "nome": "Farmácia - Pressão",
+  "titulo": "Meça sua pressão aqui",
+  "subtitulo": "Serviço farmacêutico",
+  "arquivo": "027-farmacia-pressao.jpg"
+ },
+ {
+  "id": "028",
+  "setor": "Saúde",
+  "nome": "Farmácia - Beleza",
+  "titulo": "Beleza e bem-estar",
+  "subtitulo": "Dermocosméticos com desconto",
+  "arquivo": "028-farmacia-beleza.jpg"
+ },
+ {
+  "id": "029",
+  "setor": "Supermercado",
+  "nome": "Supermercado - Hortifrúti",
+  "titulo": "Hortifrúti fresquinho",
+  "subtitulo": "Frutas e verduras todos os dias",
+  "arquivo": "029-supermercado-hortifruti.jpg"
+ },
+ {
+  "id": "030",
+  "setor": "Supermercado",
+  "nome": "Supermercado - Açougue",
+  "titulo": "Carnes selecionadas",
+  "subtitulo": "Qualidade que você vê",
+  "arquivo": "030-supermercado-acougue.jpg"
+ },
+ {
+  "id": "031",
+  "setor": "Supermercado",
+  "nome": "Supermercado - Ofertas da semana",
+  "titulo": "Ofertas da semana",
+  "subtitulo": "Preços baixos todo dia",
+  "arquivo": "031-supermercado-ofertas-da-semana.jpg"
+ },
+ {
+  "id": "032",
+  "setor": "Supermercado",
+  "nome": "Supermercado - Bebidas",
+  "titulo": "Bebidas geladas",
+  "subtitulo": "Cervejas, sucos e refrigerantes",
+  "arquivo": "032-supermercado-bebidas.jpg"
+ },
+ {
+  "id": "033",
+  "setor": "Supermercado",
+  "nome": "Hortifrúti - Feira",
+  "titulo": "Dia de feira",
+  "subtitulo": "Direto do produtor",
+  "arquivo": "033-hortifruti-feira.jpg"
+ },
+ {
+  "id": "034",
+  "setor": "Pet",
+  "nome": "Pet shop",
+  "titulo": "Banho e tosa",
+  "subtitulo": "Seu pet cheiroso e feliz",
+  "arquivo": "034-pet-shop.jpg"
+ },
+ {
+  "id": "035",
+  "setor": "Pet",
+  "nome": "Veterinária",
+  "titulo": "Clínica veterinária",
+  "subtitulo": "Cuidado com quem te ama",
+  "arquivo": "035-veterinaria.jpg"
+ },
+ {
+  "id": "036",
+  "setor": "Beleza",
+  "nome": "Barbearia",
+  "titulo": "Corte e barba",
+  "subtitulo": "Estilo que faz a diferença",
+  "arquivo": "036-barbearia.jpg"
+ },
+ {
+  "id": "037",
+  "setor": "Beleza",
+  "nome": "Salão de beleza",
+  "titulo": "Realce sua beleza",
+  "subtitulo": "Cabelo, unhas e maquiagem",
+  "arquivo": "037-salao-de-beleza.jpg"
+ },
+ {
+  "id": "038",
+  "setor": "Beleza",
+  "nome": "Estética",
+  "titulo": "Estética e bem-estar",
+  "subtitulo": "Limpeza de pele e massagem",
+  "arquivo": "038-estetica.jpg"
+ },
+ {
+  "id": "039",
+  "setor": "Comércio e serviços",
+  "nome": "Ótica",
+  "titulo": "Enxergue melhor",
+  "subtitulo": "Exame de vista e armações",
+  "arquivo": "039-otica.jpg"
+ },
+ {
+  "id": "040",
+  "setor": "Comércio e serviços",
+  "nome": "Moda - Nova coleção",
+  "titulo": "Nova coleção",
+  "subtitulo": "Chegou a estação",
+  "arquivo": "040-moda-nova-colecao.jpg"
+ },
+ {
+  "id": "041",
+  "setor": "Comércio e serviços",
+  "nome": "Calçados",
+  "titulo": "Pisando com estilo",
+  "subtitulo": "Tênis, sapatos e sandálias",
+  "arquivo": "041-calcados.jpg"
+ },
+ {
+  "id": "042",
+  "setor": "Comércio e serviços",
+  "nome": "Loja de móveis",
+  "titulo": "Sua casa mais bonita",
+  "subtitulo": "Móveis e decoração",
+  "arquivo": "042-loja-de-moveis.jpg"
+ },
+ {
+  "id": "043",
+  "setor": "Comércio e serviços",
+  "nome": "Material de construção",
+  "titulo": "Tudo para sua obra",
+  "subtitulo": "Do alicerce ao acabamento",
+  "arquivo": "043-material-de-construcao.jpg"
+ },
+ {
+  "id": "044",
+  "setor": "Comércio e serviços",
+  "nome": "Oficina mecânica",
+  "titulo": "Revisão completa",
+  "subtitulo": "Seu carro em boas mãos",
+  "arquivo": "044-oficina-mecanica.jpg"
+ },
+ {
+  "id": "045",
+  "setor": "Comércio e serviços",
+  "nome": "Lava-jato",
+  "titulo": "Lavagem completa",
+  "subtitulo": "Seu carro brilhando",
+  "arquivo": "045-lava-jato.jpg"
+ },
+ {
+  "id": "046",
+  "setor": "Comércio e serviços",
+  "nome": "Posto de combustível",
+  "titulo": "Abasteça aqui",
+  "subtitulo": "Conveniência 24 horas",
+  "arquivo": "046-posto-de-combustivel.jpg"
+ },
+ {
+  "id": "047",
+  "setor": "Comércio e serviços",
+  "nome": "Imobiliária",
+  "titulo": "Encontre seu novo lar",
+  "subtitulo": "Venda e aluguel",
+  "arquivo": "047-imobiliaria.jpg"
+ },
+ {
+  "id": "048",
+  "setor": "Comércio e serviços",
+  "nome": "Hotel - Bem-vindo",
+  "titulo": "Bem-vindo, hóspede",
+  "subtitulo": "Tenha uma ótima estadia",
+  "arquivo": "048-hotel-bem-vindo.jpg"
+ },
+ {
+  "id": "049",
+  "setor": "Educação",
+  "nome": "Escola - Bem-vindos",
+  "titulo": "Bem-vindos à nossa escola",
+  "subtitulo": "Aprender é uma aventura",
+  "arquivo": "049-escola-bem-vindos.jpg"
+ },
+ {
+  "id": "050",
+  "setor": "Educação",
+  "nome": "Escola - Matrículas",
+  "titulo": "Matrículas abertas",
+  "subtitulo": "Garanta a vaga do seu filho",
+  "arquivo": "050-escola-matriculas.jpg"
+ },
+ {
+  "id": "051",
+  "setor": "Educação",
+  "nome": "Escola - Volta às aulas",
+  "titulo": "Volta às aulas",
+  "subtitulo": "Um novo ano de conquistas",
+  "arquivo": "051-escola-volta-as-aulas.jpg"
+ },
+ {
+  "id": "052",
+  "setor": "Educação",
+  "nome": "Faculdade - Vestibular",
+  "titulo": "Vestibular aberto",
+  "subtitulo": "Comece seu futuro aqui",
+  "arquivo": "052-faculdade-vestibular.jpg"
+ },
+ {
+  "id": "053",
+  "setor": "Educação",
+  "nome": "Curso de idiomas",
+  "titulo": "Fale outro idioma",
+  "subtitulo": "Turmas para todas as idades",
+  "arquivo": "053-curso-de-idiomas.jpg"
+ },
+ {
+  "id": "054",
+  "setor": "Igreja",
+  "nome": "Igreja - Bem-vindo",
+  "titulo": "Seja bem-vindo à casa de Deus",
+  "subtitulo": "Culto todos os domingos",
+  "arquivo": "054-igreja-bem-vindo.jpg"
+ },
+ {
+  "id": "055",
+  "setor": "Igreja",
+  "nome": "Igreja - Palavra",
+  "titulo": "Palavra do dia",
+  "subtitulo": "Que a paz esteja com você",
+  "arquivo": "055-igreja-palavra.jpg"
+ },
+ {
+  "id": "056",
+  "setor": "Igreja",
+  "nome": "Igreja - Louvor",
+  "titulo": "Noite de louvor",
+  "subtitulo": "Venha adorar conosco",
+  "arquivo": "056-igreja-louvor.jpg"
+ },
+ {
+  "id": "057",
+  "setor": "Prefeitura",
+  "nome": "Prefeitura - Avisos",
+  "titulo": "Prefeitura informa",
+  "subtitulo": "Fique por dentro dos serviços",
+  "arquivo": "057-prefeitura-avisos.jpg"
+ },
+ {
+  "id": "058",
+  "setor": "Prefeitura",
+  "nome": "Prefeitura - IPTU",
+  "titulo": "IPTU em dia",
+  "subtitulo": "Pague com desconto à vista",
+  "arquivo": "058-prefeitura-iptu.jpg"
+ },
+ {
+  "id": "059",
+  "setor": "Prefeitura",
+  "nome": "Prefeitura - Dengue",
+  "titulo": "Combata a dengue",
+  "subtitulo": "Não deixe água parada",
+  "arquivo": "059-prefeitura-dengue.jpg"
+ },
+ {
+  "id": "060",
+  "setor": "Prefeitura",
+  "nome": "Prefeitura - Coleta seletiva",
+  "titulo": "Coleta seletiva",
+  "subtitulo": "Separe o lixo reciclável",
+  "arquivo": "060-prefeitura-coleta-seletiva.jpg"
+ },
+ {
+  "id": "061",
+  "setor": "Provedor de internet",
+  "nome": "Provedor - Internet fibra",
+  "titulo": "Internet fibra óptica",
+  "subtitulo": "Velocidade de verdade na sua casa",
+  "arquivo": "061-provedor-internet-fibra.jpg"
+ },
+ {
+  "id": "062",
+  "setor": "Provedor de internet",
+  "nome": "Provedor - Planos",
+  "titulo": "Planos de internet",
+  "subtitulo": "Conexão estável para toda a família",
+  "arquivo": "062-provedor-planos.jpg"
+ },
+ {
+  "id": "063",
+  "setor": "Provedor de internet",
+  "nome": "Provedor - Wi-Fi",
+  "titulo": "Wi-Fi em todos os cômodos",
+  "subtitulo": "Mais alcance, menos queda",
+  "arquivo": "063-provedor-wi-fi.jpg"
+ },
+ {
+  "id": "064",
+  "setor": "Provedor de internet",
+  "nome": "Provedor - Gamer",
+  "titulo": "Ping baixo para gamers",
+  "subtitulo": "Jogue sem travar",
+  "arquivo": "064-provedor-gamer.jpg"
+ },
+ {
+  "id": "065",
+  "setor": "Provedor de internet",
+  "nome": "Provedor - Suporte",
+  "titulo": "Suporte técnico",
+  "subtitulo": "Estamos aqui para ajudar",
+  "arquivo": "065-provedor-suporte.jpg"
+ },
+ {
+  "id": "066",
+  "setor": "Provedor de internet",
+  "nome": "Provedor - TV e streaming",
+  "titulo": "Filmes e séries sem travar",
+  "subtitulo": "Streaming em alta definição",
+  "arquivo": "066-provedor-tv-e-streaming.jpg"
+ },
+ {
+  "id": "067",
+  "setor": "Datas comemorativas",
+  "nome": "Natal",
+  "titulo": "Feliz Natal",
+  "subtitulo": "Paz, amor e união",
+  "arquivo": "067-natal.jpg"
+ },
+ {
+  "id": "068",
+  "setor": "Datas comemorativas",
+  "nome": "Ano Novo",
+  "titulo": "Feliz Ano Novo",
+  "subtitulo": "Que venham novas conquistas",
+  "arquivo": "068-ano-novo.jpg"
+ },
+ {
+  "id": "069",
+  "setor": "Datas comemorativas",
+  "nome": "Páscoa",
+  "titulo": "Feliz Páscoa",
+  "subtitulo": "Renovação e esperança",
+  "arquivo": "069-pascoa.jpg"
+ },
+ {
+  "id": "070",
+  "setor": "Datas comemorativas",
+  "nome": "Dia das Mães",
+  "titulo": "Feliz Dia das Mães",
+  "subtitulo": "Amor que não tem medida",
+  "arquivo": "070-dia-das-maes.jpg"
+ },
+ {
+  "id": "071",
+  "setor": "Datas comemorativas",
+  "nome": "Dia dos Pais",
+  "titulo": "Feliz Dia dos Pais",
+  "subtitulo": "Obrigado por tudo, pai",
+  "arquivo": "071-dia-dos-pais.jpg"
+ },
+ {
+  "id": "072",
+  "setor": "Datas comemorativas",
+  "nome": "Dia dos Namorados",
+  "titulo": "Dia dos Namorados",
+  "subtitulo": "Celebre o amor",
+  "arquivo": "072-dia-dos-namorados.jpg"
+ },
+ {
+  "id": "073",
+  "setor": "Datas comemorativas",
+  "nome": "Dia das Crianças",
+  "titulo": "Feliz Dia das Crianças",
+  "subtitulo": "Brincar é coisa séria",
+  "arquivo": "073-dia-das-criancas.jpg"
+ },
+ {
+  "id": "074",
+  "setor": "Datas comemorativas",
+  "nome": "Carnaval",
+  "titulo": "Carnaval",
+  "subtitulo": "Alegria e folia",
+  "arquivo": "074-carnaval.jpg"
+ },
+ {
+  "id": "075",
+  "setor": "Datas comemorativas",
+  "nome": "Festa Junina",
+  "titulo": "Arraiá",
+  "subtitulo": "Festa junina com quentão e pipoca",
+  "arquivo": "075-festa-junina.jpg"
+ },
+ {
+  "id": "076",
+  "setor": "Promoções",
+  "nome": "Black Friday",
+  "titulo": "Black Friday",
+  "subtitulo": "Descontos imperdíveis",
+  "arquivo": "076-black-friday.jpg"
+ },
+ {
+  "id": "077",
+  "setor": "Promoções",
+  "nome": "Promoção relâmpago",
+  "titulo": "Promoção relâmpago",
+  "subtitulo": "Só hoje, aproveite",
+  "arquivo": "077-promocao-relampago.jpg"
+ },
+ {
+  "id": "078",
+  "setor": "Promoções",
+  "nome": "Liquidação",
+  "titulo": "Liquidação total",
+  "subtitulo": "Até 50% de desconto",
+  "arquivo": "078-liquidacao.jpg"
+ },
+ {
+  "id": "079",
+  "setor": "Promoções",
+  "nome": "Desconto especial",
+  "titulo": "Desconto especial",
+  "subtitulo": "Válido enquanto durarem os estoques",
+  "arquivo": "079-desconto-especial.jpg"
+ },
+ {
+  "id": "080",
+  "setor": "Promoções",
+  "nome": "Fidelidade",
+  "titulo": "Programa de fidelidade",
+  "subtitulo": "Junte pontos e ganhe prêmios",
+  "arquivo": "080-fidelidade.jpg"
+ },
+ {
+  "id": "081",
+  "setor": "Recepção e avisos",
+  "nome": "Boas-vindas - Recepção",
+  "titulo": "Seja bem-vindo",
+  "subtitulo": "É um prazer receber você",
+  "arquivo": "081-boas-vindas-recepcao.jpg"
+ },
+ {
+  "id": "082",
+  "setor": "Recepção e avisos",
+  "nome": "Boas-vindas - Visitantes",
+  "titulo": "Olá, visitante",
+  "subtitulo": "Faça seu cadastro na recepção",
+  "arquivo": "082-boas-vindas-visitantes.jpg"
+ },
+ {
+  "id": "083",
+  "setor": "Recepção e avisos",
+  "nome": "Aviso - Wi-Fi gratuito",
+  "titulo": "Wi-Fi gratuito",
+  "subtitulo": "Peça a senha no balcão",
+  "arquivo": "083-aviso-wi-fi-gratuito.jpg"
+ },
+ {
+  "id": "084",
+  "setor": "Recepção e avisos",
+  "nome": "Aviso - Silêncio",
+  "titulo": "Por favor, silêncio",
+  "subtitulo": "Ambiente de concentração",
+  "arquivo": "084-aviso-silencio.jpg"
+ },
+ {
+  "id": "085",
+  "setor": "Recepção e avisos",
+  "nome": "Aviso - Horário de funcionamento",
+  "titulo": "Horário de funcionamento",
+  "subtitulo": "Estamos abertos para você",
+  "arquivo": "085-aviso-horario-de-funcionamento.jpg"
+ },
+ {
+  "id": "086",
+  "setor": "Recepção e avisos",
+  "nome": "Aviso - Formas de pagamento",
+  "titulo": "Aceitamos cartão e Pix",
+  "subtitulo": "Pagamento rápido e seguro",
+  "arquivo": "086-aviso-formas-de-pagamento.jpg"
+ },
+ {
+  "id": "087",
+  "setor": "Segurança",
+  "nome": "Segurança - Use EPI",
+  "titulo": "Use seu EPI",
+  "subtitulo": "Segurança em primeiro lugar",
+  "arquivo": "087-seguranca-use-epi.jpg"
+ },
+ {
+  "id": "088",
+  "setor": "Segurança",
+  "nome": "Segurança - Saída de emergência",
+  "titulo": "Saída de emergência",
+  "subtitulo": "Mantenha a passagem livre",
+  "arquivo": "088-seguranca-saida-de-emergencia.jpg"
+ },
+ {
+  "id": "089",
+  "setor": "Segurança",
+  "nome": "Segurança - Prevenção de incêndio",
+  "titulo": "Prevenção de incêndio",
+  "subtitulo": "Saiba onde está o extintor",
+  "arquivo": "089-seguranca-prevencao-de-incendio.jpg"
+ },
+ {
+  "id": "090",
+  "setor": "Segurança",
+  "nome": "Segurança - Acidente zero",
+  "titulo": "Acidente zero",
+  "subtitulo": "Cuidar de você é nossa meta",
+  "arquivo": "090-seguranca-acidente-zero.jpg"
+ },
+ {
+  "id": "091",
+  "setor": "RH e comunicação interna",
+  "nome": "RH - Aniversariantes do mês",
+  "titulo": "Aniversariantes do mês",
+  "subtitulo": "Parabéns a todos!",
+  "arquivo": "091-rh-aniversariantes-do-mes.jpg"
+ },
+ {
+  "id": "092",
+  "setor": "RH e comunicação interna",
+  "nome": "RH - Bem-vindo ao time",
+  "titulo": "Bem-vindo ao time",
+  "subtitulo": "Que bom ter você aqui",
+  "arquivo": "092-rh-bem-vindo-ao-time.jpg"
+ },
+ {
+  "id": "093",
+  "setor": "RH e comunicação interna",
+  "nome": "RH - Funcionário do mês",
+  "titulo": "Destaque do mês",
+  "subtitulo": "Obrigado pela dedicação",
+  "arquivo": "093-rh-funcionario-do-mes.jpg"
+ },
+ {
+  "id": "094",
+  "setor": "RH e comunicação interna",
+  "nome": "RH - Metas",
+  "titulo": "Metas do mês",
+  "subtitulo": "Juntos vamos mais longe",
+  "arquivo": "094-rh-metas.jpg"
+ },
+ {
+  "id": "095",
+  "setor": "RH e comunicação interna",
+  "nome": "RH - Treinamento",
+  "titulo": "Treinamento",
+  "subtitulo": "Aprender sempre",
+  "arquivo": "095-rh-treinamento.jpg"
+ },
+ {
+  "id": "096",
+  "setor": "RH e comunicação interna",
+  "nome": "RH - Saúde mental",
+  "titulo": "Cuide da sua mente",
+  "subtitulo": "Fale com a gente quando precisar",
+  "arquivo": "096-rh-saude-mental.jpg"
+ },
+ {
+  "id": "097",
+  "setor": "RH e comunicação interna",
+  "nome": "Comunicado interno",
+  "titulo": "Comunicado importante",
+  "subtitulo": "Fique atento às novidades",
+  "arquivo": "097-comunicado-interno.jpg"
+ },
+ {
+  "id": "098",
+  "setor": "Recepção e avisos",
+  "nome": "Sustentabilidade",
+  "titulo": "Economize energia",
+  "subtitulo": "Apague a luz ao sair",
+  "arquivo": "098-sustentabilidade.jpg"
+ },
+ {
+  "id": "099",
+  "setor": "Recepção e avisos",
+  "nome": "Redes sociais",
+  "titulo": "Siga a gente nas redes",
+  "subtitulo": "Novidades e promoções",
+  "arquivo": "099-redes-sociais.jpg"
+ },
+ {
+  "id": "100",
+  "setor": "Recepção e avisos",
+  "nome": "Avalie nosso atendimento",
+  "titulo": "Avalie nosso atendimento",
+  "subtitulo": "Sua opinião é muito importante",
+  "arquivo": "100-avalie-nosso-atendimento.jpg"
+ }
+]

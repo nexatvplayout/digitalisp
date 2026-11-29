@@ -136,6 +136,44 @@ export const decideMedia = (m, ok, onSaved) => guard(async () => {
   await onSaved();
 });
 
+/* os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): por setor; "Usar" põe a arte na biblioteca da conta */
+const PRONTOS = { aberto: false, setor: '', lista: null };
+function modelosProntos(again) {
+  const grid = el('div', { class: 'tc-mgrid tc-prontos' });
+  const setor = el('select', { 'aria-label': 'Setor dos modelos' });
+  const conta = el('span', { class: 'dim small' });
+  const draw = () => {
+    const l = (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || m.setor === PRONTOS.setor);
+    conta.textContent = `${l.length} modelo(s)`;
+    grid.replaceChildren(...l.map((m) => el('div', { class: 'tc-mcard' },
+      el('div', { class: 'tc-thumb' }, el('img', { src: `/modelos-slides/mini/${m.arquivo}`, alt: m.nome, loading: 'lazy' })),
+      el('div', { class: 'tc-mcard-b' }, el('b', { text: m.nome }), el('div', { class: 'dim small', text: m.setor }),
+        el('div', { class: 'pf-btns left' },
+          btn('Usar', guard(async () => {
+            await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: {} });
+            toast(`"${m.nome}" foi para a biblioteca. Ponha numa playlist para ir às telas.`);
+            await again();
+          }), 'small primary'),
+          el('a', { class: 'small', href: `/modelos-slides/${m.arquivo}`, target: '_blank', rel: 'noopener', text: 'Ver grande' }))))));
+  };
+  const carregar = async () => {
+    if (!PRONTOS.lista) { const l = await tapi('/api/tvcorp/modelos-slides').catch(() => null); PRONTOS.lista = Array.isArray(l) ? l : []; }
+    const setores = [...new Set(PRONTOS.lista.map((m) => m.setor))];
+    setor.replaceChildren(opt('', 'Todos os setores', !PRONTOS.setor), ...setores.map((s) => opt(s, s, PRONTOS.setor === s)));
+    draw();
+  };
+  setor.addEventListener('change', () => { PRONTOS.setor = setor.value; draw(); });
+  const d = el('details', { class: 'tc-prontos-box' },
+    el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (100 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
+    el('div', { class: 'pf-bar' }, setor, conta),
+    note('Clique em Usar: a arte entra na sua biblioteca como uma imagem sua (1920×1080) e depois vai para as playlists.'),
+    grid);
+  d.open = PRONTOS.aberto;
+  if (d.open) carregar();
+  d.addEventListener('toggle', () => { PRONTOS.aberto = d.open; if (d.open) carregar(); });
+  return d;
+}
+
 export default async function paintMidias(box, ctx) {
   const r = await tapi('/api/tvcorp/media');
   const all = listOf(r, 'media');
@@ -198,6 +236,7 @@ export default async function paintMidias(box, ctx) {
     label('Modelos de slide'),
     el('div', { class: 'tc-tpls' }, ...SLIDE_TEMPLATES.map((t) => el('button', { class: 'tc-tpl', type: 'button', title: `Novo slide: ${t.label}`, onclick: () => slideEditor(null, images, again, { template: t.key }) },
       slidePreview(t.key, t.sample, { theme: themeOf() }), el('span', { text: t.label })))),
+    modelosProntos(again),
     label(`Na biblioteca (${shown.length})`),
     cards.length ? el('div', { class: 'tc-mgrid' }, ...cards) : empty(all.length ? 'Nada com esses filtros.' : 'A biblioteca está vazia. Envie uma imagem ou crie um slide a partir de um modelo.'));
 }

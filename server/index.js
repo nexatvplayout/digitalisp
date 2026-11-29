@@ -358,6 +358,8 @@ app.get('/graphics/:name', ah(async (req, res) => {
 }));
 app.get('/vendor/hls.mjs', (_req, res) => res.set('Cache-Control', 'public, max-age=86400').type('application/javascript').sendFile(path.join(config.root, 'node_modules', 'hls.js', 'dist', 'hls.min.mjs'))); // prévia do HLS no painel
 app.use('/marca', express.static(path.join(config.root, 'marca'), { maxAge: '1h' }));
+// os 100 modelos de slide prontos (a arte e a miniatura; o painel põe na biblioteca pela rota /api/tvcorp/modelos-slides)
+app.use('/modelos-slides', express.static(path.join(config.root, 'modelos-slides'), { maxAge: '7d' }));
 // o painel tem duas portas: /admin/ (revendas) e /superadmin/ (equipe da plataforma); main.js vê a porta pelo endereço
 // o navegador sempre confere os arquivos do painel pelo ETag (304 quando não mudou): uma atualização nunca deixa a página
 // nova com o código velho guardado (22/11: o botão Entrar não fazia nada com o main.js antigo no cache)

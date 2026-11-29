@@ -26,6 +26,7 @@
    O cliente vem sempre da credencial; mídia, playlist, layout, grade, unidade, grupo ou tela de outro cliente = 404. */
 import fs from 'node:fs';
 import path from 'node:path';
+import { fileURLToPath } from 'node:url';
 import { createHash, randomUUID } from 'node:crypto';
 import express from 'express';
 import {
@@ -42,6 +43,15 @@ const { fail, line, idOf, parseJson: j } = K;
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
 const num = (v) => (v == null ? null : Number(v));
 const sha256 = (s) => createHash('sha256').update(s).digest('hex');
+/** Os modelos de slide prontos (modelos-slides/modelos.json, lidos uma vez). */
+export const MODELOS = {
+  dir: path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'modelos-slides'),
+  _l: null,
+  lista() {
+    if (!this._l) { try { this._l = JSON.parse(fs.readFileSync(path.join(this.dir, 'modelos.json'), 'utf8')); } catch { this._l = []; } }
+    return this._l;
+  },
+};
 export const MEDIA_PREFIX = 'tvcmedia-';
 export const LOGO_PREFIX = 'tvclogo-';
 export const MEDIA_RE = /^tvcmedia-[0-9a-f-]{36}\.(?:jpg|mp4)$/; // .mp4: o vídeo próprio da playlist (tvcorp-video.js)
@@ -722,6 +732,20 @@ export function createTvcorp({
       await dropFile(prev);
       res.locals.audit = 'tv corporativa: logomarca removida';
       res.json({ ok: true });
+    }));
+
+    /* ---- modelos de slide prontos (DIGITAL ISP): 100 artes temáticas para todas as contas (modelos-slides/). A lista e as
+       miniaturas são públicas (/modelos-slides/…); "usar" copia a arte para a biblioteca da conta como uma imagem dela. */
+    app.get(`${B}/modelos-slides`, M, (_req, res) => res.set('Cache-Control', 'private, max-age=300').json(MODELOS.lista()));
+    app.post(`${B}/modelos-slides/:id/usar`, M, ah(async (req, res) => {
+      const m = MODELOS.lista().find((x) => x.id === String(req.params.id));
+      if (!m) throw fail(404, 'Modelo inexistente.');
+      const buf = await fs.promises.readFile(path.join(MODELOS.dir, m.arquivo)).catch(() => { throw fail(404, 'O arquivo do modelo não está disponível.'); });
+      const officeId = await officeIdOf(req.body?.officeId, req.tenantId);
+      const id = await storeImage(req.tenantId, buf, { officeId, title: line(m.nome, L.title), seconds: req.body?.seconds, by: who(req) });
+      const r = await own('tvcorp_media', id, req.tenantId, 'Mídia');
+      res.locals.audit = `tv corporativa: modelo de slide "${m.nome}" (#${id}) posto na biblioteca`;
+      noStore(res).status(201).json(mediaDto(r));
     }));
 
     /* ---- mídias */
