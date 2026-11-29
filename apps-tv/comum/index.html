@@ -11,8 +11,27 @@
 </head>
 <body>
 <!-- Só o conteúdo do cliente aparece. Nenhum texto com o nome do app ou do sistema (white-label). -->
+<!-- o palco: o que gira com o ajuste "Girar a tela" do menu (o conteúdo, o ao vivo, a legenda, o alerta) -->
+<div id="palco">
 <div id="conteudo"></div>
 <div id="aovivo"></div>
+<div id="legenda-tv" hidden><span></span></div>
+<div id="desligada" hidden></div>
+
+<div id="alerta" hidden>
+  <div id="alerta-cabeca"></div>
+  <div id="alerta-titulo"></div>
+  <div id="alerta-texto"></div>
+</div>
+
+<!-- o código de emergência (só na tela interna): a tela toda na cor do código, por cima de tudo -->
+<div id="codigo" hidden>
+  <div id="codigo-cabeca"></div>
+  <div id="codigo-titulo"></div>
+  <div id="codigo-texto"></div>
+  <div id="codigo-local"></div>
+</div>
+</div>
 
 <!-- abertura e carregamento: a marca do app (decisão do dono, 23/11/2026); as outras camadas seguem com a da revenda -->
 <div id="abertura" class="camada camada-app">
@@ -38,22 +57,6 @@
   <div class="instrucao">Sem internet. A tela volta sozinha quando a conexão voltar.</div>
 </div>
 
-<div id="desligada" hidden></div>
-
-<div id="alerta" hidden>
-  <div id="alerta-cabeca"></div>
-  <div id="alerta-titulo"></div>
-  <div id="alerta-texto"></div>
-</div>
-
-<!-- o código de emergência (só na tela interna): a tela toda na cor do código, por cima de tudo -->
-<div id="codigo" hidden>
-  <div id="codigo-cabeca"></div>
-  <div id="codigo-titulo"></div>
-  <div id="codigo-texto"></div>
-  <div id="codigo-local"></div>
-</div>
-
 <div id="menu" hidden></div>
 
 <div id="diag" hidden>
@@ -69,6 +72,7 @@
 <script src="js/rede.js"></script>
 <script src="js/previa.js"></script>
 <script src="js/aovivo.js"></script>
+<script src="js/legenda.js"></script>
 <script src="js/radio.js"></script>
 <script src="js/hdmi.js"></script>
 <script src="js/tela.js"></script>

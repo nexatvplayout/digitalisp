@@ -784,7 +784,8 @@
       raizEl.style.background = 'transparent';
       document.body.style.background = 'transparent';
       document.documentElement.style.background = 'transparent';
-      ctx.hdmi.mostrar(n, N.retanguloNaTela(zona, jan), function (r) {
+      // a janela de TV não gira com a página (Girar a tela): o retângulo vai para o lugar certo da tela, sem girar a imagem
+      ctx.hdmi.mostrar(n, N.retanguloGirado(N.retanguloNaTela(zona, jan), ctx.giro ? ctx.giro() : 0), function (r) {
         if (vez !== vezHdmi) return; // o layout já mudou
         if (!r.ok) { aviso('Entrada HDMI ' + n + ' indisponível'); if (ctx.aoErro) ctx.aoErro('HDMI ' + n + ': ' + r.motivo); return; }
         if (r.conectada === false) { aviso('Entrada HDMI ' + n + ' sem sinal'); if (ctx.aoErro) ctx.aoErro('HDMI ' + n + ' sem sinal'); }
