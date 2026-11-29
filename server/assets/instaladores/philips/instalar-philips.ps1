@@ -92,6 +92,8 @@ if (-not (Test-Path $adb)) {
   Expand-Archive -Path $zip -DestinationPath $pasta -Force
   Remove-Item $zip
 }
+# daqui em diante o adb escreve avisos no stderr: nao parar o script por causa deles
+$ErrorActionPreference = 'Continue'
 & $adb start-server 2>$null | Out-Null
 
 function Conectado($alvo) {
@@ -141,45 +143,210 @@ $sdk    = [int]((& $adb -s $alvo shell getprop ro.build.version.sdk) -join '')
 Write-Host "TV encontrada: $marca $modelo (Android SDK $sdk)"
 if ($sdk -lt 24) { Fim 'Esta TV e antiga demais (precisa de Android 7 ou mais novo).' $false }
 
-Passo 'Instalando o DIGITAL ISP (leva de 30 segundos a 2 minutos)'
+
+# ---------- INSTALACAO ----------
+# O "adb install" comum manda o app em streaming e, em algumas Google TV (Philips TA7, Android 14), fica parado
+# para sempre. Aqui o app vai primeiro como arquivo para a TV (adb push) e o instalador da propria TV (pm) instala
+# de la. Se um jeito falhar, o script tenta o proximo; cada passo tem tempo limite.
+$remoto = '/data/local/tmp/digitalisp.apk'
+$tam    = (Get-Item $apk).Length
+$mb     = [math]::Round($tam / 1MB, 1)
+$tmp    = Join-Path $env:TEMP 'digitalisp-adb'
+New-Item -ItemType Directory -Force $tmp | Out-Null
+
+# roda o adb com tempo limite (em segundos); devolve a saida, se estourou o tempo e o codigo de saida
+function Rodar([string[]]$argumentos, [int]$limite, [scriptblock]$aCada = $null, [switch]$OlheATv) {
+  $o = Join-Path $tmp 'saida.txt'; $e = Join-Path $tmp 'erro.txt'
+  Remove-Item $o, $e -ErrorAction SilentlyContinue
+  $lista = @((@('-s', $alvo) + $argumentos) | ForEach-Object { if ($_ -match '\s') { '"' + $_ + '"' } else { $_ } })
+  $p = Start-Process -FilePath $adb -ArgumentList $lista -NoNewWindow -PassThru -RedirectStandardOutput $o -RedirectStandardError $e
+  $null = $p.Handle
+  $seg = 0; $pontos = $false; $avisou = $false
+  while (-not $p.HasExited -and $seg -lt $limite) {
+    Start-Sleep -Seconds 1; $seg++
+    if ($aCada) { if ($seg % 2 -eq 0) { & $aCada } }
+    elseif ($seg % 5 -eq 0) { Write-Host -NoNewline '.'; $pontos = $true }
+    if ($OlheATv -and $seg -ge 30 -and -not $avisou) {
+      $avisou = $true
+      Write-Host ''
+      Aviso 'OLHE A TELA DA TV: se apareceu um aviso do Google Play Protect, escolha "Instalar mesmo assim"'
+      Aviso "(ou ""Nao enviar"" / ""Permitir"") com o controle remoto. Esperando ate $limite segundos ..."
+    }
+  }
+  $estourou = -not $p.HasExited
+  if ($estourou) { try { $p.Kill() } catch { } }
+  if ($pontos -or $aCada) { Write-Host '' }
+  $codigo = if ($estourou) { -1 } else { $p.ExitCode }
+  $txt = (@(Get-Content $o -ErrorAction SilentlyContinue) + @(Get-Content $e -ErrorAction SilentlyContinue)) -join "`n"
+  return [pscustomobject]@{ Saida = $txt.Trim(); Estourou = $estourou; Codigo = $codigo; Ok = ((-not $estourou) -and ($txt -match '(^|\s)Success')) }
+}
+
+# o app esta na lista da TV? (o mesmo que: adb shell pm list packages | findstr br.com.digitalisp.telas)
+function TemApp {
+  $l = @((& $adb -s $alvo shell pm list packages $pacote 2>$null) | Where-Object { "$_".Trim() -eq "package:$pacote" })
+  return ($l.Count -gt 0)
+}
+function Carimbo {
+  $l = (& $adb -s $alvo shell dumpsys package $pacote 2>$null) | Where-Object { "$_" -match 'lastUpdateTime=' } | Select-Object -First 1
+  if ($l) { return "$l".Trim() } else { return '' }
+}
+# o app mudou na TV desde o comeco? (vale para instalacao nova e para atualizacao)
+function Instalou { $c = Carimbo; return [bool]($c -and $c -ne $script:carimboAntes) }
+
+# erros em que nao adianta tentar outro jeito de instalar
+$definitivo = 'INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE|INSUFFICIENT_STORAGE|NO_MATCHING_ABIS|OLDER_SDK|DUPLICATE_PERMISSION|DUPLICATE_PACKAGE|ALREADY_EXISTS|INVALID_APK)|INSTALL_PARSE_FAILED'
+
+function TamanhoNaTv { return ((& $adb -s $alvo shell stat -c %s $remoto 2>$null) -join '').Trim() }
+
+function EnviarApk {
+  Write-Host "Passo 1: enviando o app para a TV ($mb MB, ate 5 minutos) ..."
+  & $adb -s $alvo shell rm -f $remoto 2>&1 | Out-Null
+  $mostra = {
+    $s = TamanhoNaTv
+    if ($s -match '^\d+$') {
+      $pc = [math]::Min(100, [math]::Floor([double]$s * 100 / $tam))
+      $barra = ('#' * [math]::Floor($pc / 5)).PadRight(20, '-')
+      Write-Host -NoNewline ("`r  [$barra] $pc%  " + [math]::Round([double]$s / 1MB, 1) + " de $mb MB   ")
+    }
+  }
+  $r = Rodar @('push', $apk, $remoto) 300 $mostra
+  if ($r.Estourou) { Aviso 'O envio do app passou de 5 minutos (a rede esta lenta ou a TV parou de responder).'; return $false }
+  $s = TamanhoNaTv
+  $ok = ($s -eq "$tam") -or (-not ($s -match '^\d+$') -and $r.Codigo -eq 0 -and $r.Saida -match 'pushed')
+  if (-not $ok) {
+    Aviso "O app nao chegou inteiro na TV (chegaram $s de $tam bytes)."
+    if ($r.Saida) { Write-Host $r.Saida }
+    return $false
+  }
+  Write-Host "  Enviado: $mb MB na TV ($remoto)."
+  return $true
+}
+
+# tenta os jeitos de instalar, um depois do outro; devolve @{ Ok; Saida }
+function Instalar {
+  $ultima = ''
+  if (EnviarApk) {
+    $jeitos = @(
+      @{ Nome = 'pm install (como se viesse da Google Play)'; Args = @('shell', 'pm', 'install', '-r', '-g', '-i', 'com.android.vending', $remoto) },
+      @{ Nome = 'pm install (sem dizer a loja)';               Args = @('shell', 'pm', 'install', '-r', '-g', $remoto) }
+    )
+    foreach ($j in $jeitos) {
+      Write-Host "Passo 2: instalando pelo $($j.Nome), ate 3 minutos ..."
+      $r = Rodar $j.Args 180 -OlheATv
+      if ($r.Ok) { return @{ Ok = $true; Saida = $r.Saida } }
+      if ($r.Estourou) { Aviso 'Passou de 3 minutos sem resposta da TV.' } else { Aviso "A TV respondeu: $($r.Saida)" }
+      if (Instalou) { return @{ Ok = $true; Saida = 'Success (conferido na TV)' } }
+      if ($r.Saida) { $ultima = $r.Saida }
+      if ($r.Saida -match $definitivo) { return @{ Ok = $false; Saida = $r.Saida } }
+    }
+
+    # a sessao do instalador, em partes (create / write / commit)
+    Write-Host 'Passo 3: instalando pela sessao do instalador da TV (pm install-create / write / commit) ...'
+    $c = Rodar @('shell', 'pm', 'install-create', '-r', '-g', '-S', "$tam") 30
+    if ($c.Ok -and $c.Saida -match '\[(\d+)\]') {
+      $id = $Matches[1]
+      $w = Rodar @('shell', 'pm', 'install-write', '-S', "$tam", $id, 'base.apk', $remoto) 180
+      if ($w.Ok) {
+        $f = Rodar @('shell', 'pm', 'install-commit', $id) 180 -OlheATv
+        if ($f.Ok) { return @{ Ok = $true; Saida = $f.Saida } }
+        if ($f.Estourou) { Aviso 'A confirmacao da instalacao passou de 3 minutos.' } else { Aviso "A TV respondeu: $($f.Saida)" }
+        if (Instalou) { return @{ Ok = $true; Saida = 'Success (conferido na TV)' } }
+        if ($f.Saida) { $ultima = $f.Saida }
+        if ($f.Saida -match $definitivo) { return @{ Ok = $false; Saida = $f.Saida } }
+      } else {
+        Aviso "A TV nao aceitou o app na sessao: $($w.Saida)"
+        if ($w.Saida) { $ultima = $w.Saida }
+        & $adb -s $alvo shell pm install-abandon $id 2>&1 | Out-Null
+      }
+    } else {
+      Aviso "A TV nao abriu a sessao do instalador: $($c.Saida)"
+      if ($c.Saida) { $ultima = $c.Saida }
+    }
+  }
+
+  # o ultimo jeito: o adb install sem streaming (o adb manda o arquivo inteiro antes de instalar)
+  Write-Host 'Passo 4: instalando pelo adb install --no-streaming, ate 5 minutos ...'
+  $r = Rodar @('install', '--no-streaming', '-r', '-g', $apk) 300 -OlheATv
+  if ($r.Ok) { return @{ Ok = $true; Saida = $r.Saida } }
+  if (Instalou) { return @{ Ok = $true; Saida = 'Success (conferido na TV)' } }
+  if ($r.Estourou) { Aviso 'Passou de 5 minutos sem terminar.' }
+  if ($r.Saida) { $ultima = $r.Saida }
+  return @{ Ok = $false; Saida = $ultima }
+}
+
+function Orientar($saida) {
+  $desinstalar = "`"$adb`" -s $alvo uninstall $pacote"
+  if ($saida -match 'INSTALL_FAILED_UPDATE_INCOMPATIBLE') {
+    Aviso 'A TV ja tem um DIGITAL ISP assinado de outro jeito (versao antiga ou de teste). E preciso desinstalar a antiga:'
+    Aviso "  $desinstalar"
+    Aviso '(ou na TV: Configuracoes > Apps > DIGITAL ISP > Desinstalar). Depois rode este instalador de novo.'
+  } elseif ($saida -match 'INSTALL_FAILED_VERSION_DOWNGRADE') {
+    Aviso 'A TV ja tem uma versao MAIS NOVA do DIGITAL ISP. Para por esta, desinstale a da TV antes:'
+    Aviso "  $desinstalar"
+  } elseif ($saida -match 'VERIFICATION') {
+    Aviso 'O Google Play Protect barrou a instalacao. Na TV: abra a Google Play > foto do perfil > Play Protect >'
+    Aviso 'engrenagem > desligue "Verificar apps com o Play Protect", rode de novo e depois ligue de volta.'
+    Aviso 'Ou use o modo 1 (pendrive) e escolha "Instalar mesmo assim" na TV.'
+  } elseif ($saida -match 'INSTALL_FAILED_INSUFFICIENT_STORAGE') {
+    Aviso 'Falta espaco na TV. Desinstale apps que nao usa (Configuracoes > Apps) e rode de novo.'
+  } elseif ($saida -match 'INSTALL_FAILED_USER_RESTRICTED') {
+    Aviso 'A TV bloqueou a instalacao pelo computador. Em Opcoes do desenvolvedor, ligue "Instalar via USB"'
+    Aviso '(se existir) e desligue "Verificar apps via USB"; rode de novo, ou use o modo 1 (pendrive).'
+  } elseif ($saida -match 'INSTALL_PARSE_FAILED|INSTALL_FAILED_INVALID_APK') {
+    Aviso 'O arquivo do app veio estragado. Apague o DIGITAL-ISP-Telas.apk desta pasta e rode de novo (ele baixa outro).'
+  } elseif ($saida -match 'INSTALL_FAILED_NO_MATCHING_ABIS|INSTALL_FAILED_OLDER_SDK') {
+    Aviso 'Esta TV nao e compativel com o app (processador ou Android antigo demais).'
+  } else {
+    Aviso 'A TV nao terminou a instalacao por nenhum dos jeitos. Tente: tirar a TV da tomada por 1 minuto, ligar'
+    Aviso 'de novo e rodar este instalador; ou use o modo 1 (pendrive).'
+  }
+}
+
+Passo "Instalando o DIGITAL ISP ($mb MB; leva de 30 segundos a uns minutos)"
+$script:carimboAntes = Carimbo
 # No Google TV o Play Protect confere cada app instalado pelo adb e pode parar esperando uma resposta na TV.
 # Desliga essa conferencia so durante a instalacao (e volta como estava no fim).
 function Ajuste($nome) { ((& $adb -s $alvo shell settings get global $nome 2>$null) -join '').Trim() }
-$jaTinha = ((& $adb -s $alvo shell pm list packages $pacote 2>$null) -join "") -match [regex]::Escape($pacote)
 $antes = @{}
 foreach ($n in 'verifier_verify_adb_installs', 'package_verifier_enable') {
   $antes[$n] = Ajuste $n
   & $adb -s $alvo shell settings put global $n 0 2>&1 | Out-Null
 }
-$out = Join-Path $env:TEMP 'digitalisp-adb-install.txt'
-$err = Join-Path $env:TEMP 'digitalisp-adb-install-erro.txt'
-$p = Start-Process -FilePath $adb -ArgumentList @('-s', $alvo, 'install', '-r', '-g', "`"$apk`"") -NoNewWindow -PassThru -RedirectStandardOutput $out -RedirectStandardError $err
-$seg = 0; $avisou = $false
-while (-not $p.HasExited -and $seg -lt 300) {
-  Start-Sleep -Seconds 5; $seg += 5
-  Write-Host -NoNewline '.'
-  if ($seg -ge 25 -and -not $avisou) {
-    $avisou = $true
-    Write-Host ''
-    Aviso 'OLHE A TELA DA TV: se apareceu um aviso do Google Play Protect, escolha "Instalar mesmo assim"'
-    Aviso '(ou "Nao enviar" / "Permitir") com o controle remoto. A instalacao continua sozinha depois disso.'
+$res = @{ Ok = $false; Saida = '' }
+try {
+  $res = Instalar
+  if (-not $res.Ok -and $res.Saida -match 'INSTALL_FAILED_(UPDATE_INCOMPATIBLE|VERSION_DOWNGRADE)') {
+    Write-Host $res.Saida
+    Orientar $res.Saida
+    $q = (Read-Host 'Desinstalar a versao que esta na TV agora e instalar esta? (a tela vai pedir a chave de novo) S/n').Trim()
+    if ($q -notmatch '^[nN]') {
+      $u = Rodar @('uninstall', $pacote) 60
+      Write-Host $u.Saida
+      $script:carimboAntes = ''
+      $res = Instalar
+    }
   }
+} finally {
+  # volta o Play Protect como estava e apaga o arquivo temporario da TV
+  foreach ($n in $antes.Keys) {
+    $v = $antes[$n]
+    if ($v -and $v -ne 'null') { & $adb -s $alvo shell settings put global $n $v 2>&1 | Out-Null } else { & $adb -s $alvo shell settings delete global $n 2>&1 | Out-Null }
+  }
+  & $adb -s $alvo shell rm -f $remoto 2>&1 | Out-Null
 }
-if (-not $p.HasExited) { try { $p.Kill() } catch { } }
-foreach ($n in $antes.Keys) {
-  $v = $antes[$n]
-  if ($v -and $v -ne 'null') { & $adb -s $alvo shell settings put global $n $v 2>&1 | Out-Null } else { & $adb -s $alvo shell settings delete global $n 2>&1 | Out-Null }
+
+Passo 'Conferindo na TV (pm list packages)'
+if (-not (TemApp)) {
+  if ($res.Saida) { Write-Host 'Mensagem da TV:'; Write-Host $res.Saida }
+  Orientar "$($res.Saida)"
+  Fim 'A instalacao falhou: o DIGITAL ISP nao aparece na lista de apps da TV.' $false
 }
-Write-Host ''
-$saida = ((Get-Content $out -ErrorAction SilentlyContinue) + (Get-Content $err -ErrorAction SilentlyContinue)) -join "`n"
-Write-Host $saida
-if ($seg -ge 300) { Fim 'A instalacao passou de 5 minutos sem terminar. Confira se ha algum aviso na TV e rode de novo (ou use o pendrive).' $false }
-if ($saida -notmatch 'Success') {
-  # a saida do adb as vezes some; se o app nao existia antes e agora existe, deu certo
-  $tem = ((& $adb -s $alvo shell pm list packages $pacote 2>$null) -join '') -match [regex]::Escape($pacote)
-  if ($jaTinha -or -not $tem) { Fim 'A instalacao falhou (veja a mensagem acima).' $false }
+if (-not $res.Ok) {
+  if ($res.Saida) { Write-Host 'Mensagem da TV:'; Write-Host $res.Saida }
+  Orientar "$($res.Saida)"
+  Fim 'O DIGITAL ISP ja estava na TV, mas a versao nova nao entrou (veja a mensagem acima).' $false
 }
-Write-Host 'Instalado.' -ForegroundColor Green
+Write-Host "Instalado: $pacote esta na lista de apps da TV." -ForegroundColor Green
 
 Passo 'Liberando para abrir sozinho ao ligar a TV'
 & $adb -s $alvo shell appops set $pacote SYSTEM_ALERT_WINDOW allow 2>&1 | Out-Null
@@ -191,5 +358,9 @@ if ($casa -notmatch '^[nN]') {
 }
 
 Passo 'Abrindo o app na TV'
-& $adb -s $alvo shell monkey -p $pacote -c android.intent.category.LEANBACK_LAUNCHER 1 2>&1 | Out-Null
+$m = (& $adb -s $alvo shell monkey -p $pacote -c android.intent.category.LEANBACK_LAUNCHER 1 2>&1) -join ' '
+if ($m -match 'No activities|aborted|Error') {
+  $a = (& $adb -s $alvo shell am start -n "$pacote/.MainActivity" 2>&1) -join ' '
+  if ($a -match 'Error') { Aviso 'Nao consegui abrir o app sozinho; abra o DIGITAL ISP pela lista de apps da TV.' }
+}
 Fim 'Pronto! O DIGITAL ISP esta instalado e aberto na TV. Agora e so digitar a chave da tela (painel: Telas > + TV box).' $true

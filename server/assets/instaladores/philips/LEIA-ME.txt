@@ -10,6 +10,7 @@ NO COMPUTADOR (Windows)
     1 - Pelo pendrive: ele baixa a versão mais nova do app e copia para o pendrive ligado no computador.
     2 - Pela rede: ele instala direto na TV (computador e TV na mesma rede, com a depuração ligada
         na TV em Opções do desenvolvedor), já deixa o app abrir sozinho ao ligar e abre o app.
+        Veja "PELA REDE, PASSO A PASSO" mais abaixo.
     Sem Windows? Copie o arquivo DIGITAL-ISP-Telas.apk para a raiz do pendrive
     (pendrive em FAT32 ou exFAT; não precisa apagar o que já tem nele).
 
@@ -36,6 +37,36 @@ PARA ABRIR SOZINHO AO LIGAR A TV
   - use "tela inicial" e escolha DIGITAL ISP > Sempre;
   - libere "Sobrepor a outros apps" quando a TV pedir.
  Na TV, desligue também o desligamento automático e a economia de energia que apaga a tela.
+
+PELA REDE, PASSO A PASSO (opção 2 do INSTALAR.bat)
+ Na TV, uma vez só: Configurações > Sistema > Sobre > clique 7 vezes em "Build do SO Android TV";
+ depois Configurações > Sistema > Opções do desenvolvedor > ligue a "Depuração USB" e a "Depuração sem fio".
+ No computador, o INSTALAR.bat faz sozinho:
+  1. Baixa o adb do Google (platform-tools, uns 7 MB) na primeira vez.
+  2. Conecta na TV pelo IP (porta 5555). Se não responder, pede a porta e o código de
+     "Parear o dispositivo com um código" (Depuração sem fio) e depois a porta de "Endereço IP e porta".
+     Se a TV perguntar "Permitir depuração?", marque "Sempre permitir deste computador" > OK.
+  3. Desliga a conferência do Play Protect para apps do computador só durante a instalação (e volta no fim).
+  4. Envia o app como arquivo para a TV (adb push), mostrando quanto já foi (barra de %).
+  5. Manda a própria TV instalar esse arquivo (pm install). Se não der, tenta outros jeitos, um depois do
+     outro: pm install sem dizer a loja, a sessão do instalador (pm install-create / write / commit) e,
+     por último, o adb install --no-streaming. Cada jeito tem tempo limite (3 a 5 minutos).
+  6. Apaga o arquivo temporário da TV e confere se o DIGITAL ISP está na lista de apps.
+  7. Libera "Sobrepor a outros apps", pergunta se deve virar a tela inicial e abre o app.
+
+SE A INSTALAÇÃO PELA REDE TRAVAR OU FALHAR
+ - Olhe a tela da TV: se apareceu um aviso do Google Play Protect, escolha "Instalar mesmo assim"
+   (ou "Permitir") com o controle remoto.
+ - Se parar em "enviando o app", a rede está lenta: ligue a TV no cabo de rede ou chegue o roteador
+   mais perto e rode de novo.
+ - "INSTALL_FAILED_UPDATE_INCOMPATIBLE" ou "INSTALL_FAILED_VERSION_DOWNGRADE": a TV já tem outro
+   DIGITAL ISP (assinado de outro jeito ou mais novo). O instalador oferece desinstalar; ou, na pasta
+   platform-tools deste kit:  adb -s IP_DA_TV:5555 uninstall br.com.digitalisp.telas
+   (ou na TV: Configurações > Apps > DIGITAL ISP > Desinstalar). Depois rode de novo.
+ - "INSTALL_FAILED_VERIFICATION_FAILURE": o Play Protect barrou. Na Google Play da TV: foto do perfil >
+   Play Protect > engrenagem > desligue "Verificar apps com o Play Protect", instale e ligue de volta.
+ - "INSTALL_FAILED_INSUFFICIENT_STORAGE": falta espaço na TV; desinstale apps que não usa.
+ - Nada disso? Tire a TV da tomada por 1 minuto, ligue e rode de novo, ou use a opção 1 (pendrive).
 
 As atualizações seguintes chegam sozinhas pelo próprio app: não precisa do pendrive de novo.
 Sem pendrive? No navegador ou no app "Downloader" da TV, abra
