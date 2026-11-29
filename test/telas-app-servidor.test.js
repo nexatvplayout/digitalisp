@@ -10,6 +10,8 @@ import { boot, cleanup, api, platformLogin, newTenant } from './helpers/srv.js';
 import { canal, usuario } from './helpers/prefeitura.js'; // DIGITAL ISP: canal ao vivo (HLS) e usuário de permissão limitada
 import { tmpDir } from './helpers/tmp.js';
 
+const KIT_PHILIPS = new URL('../server/assets/instaladores/philips/', import.meta.url);
+
 const sha = (b) => createHash('sha256').update(b).digest('hex');
 
 test('Prefeitura: APK do app pelo servidor (latest.json, latest.apk, update de fábrica e o da prefeitura)', { timeout: 240000 }, async () => {
@@ -43,6 +45,14 @@ test('Prefeitura: APK do app pelo servidor (latest.json, latest.apk, update de f
     assert.ok(zb.includes(Buffer.from('LEIA-ME.txt')) && zb.includes(Buffer.from('Fontes desconhecidas')));
     assert.ok(zb.includes(Buffer.from('INSTALAR.bat')) && zb.includes(Buffer.from('instalar-philips.ps1')), 'o instalador .bat vai no kit');
     assert.ok(zb.includes(Buffer.from('%~dp0instalar-philips.ps1"\r\n')), 'o .bat com fim de linha do Windows');
+    // o script do PowerShell: só ASCII (o Windows PowerShell 5.1 lê sem BOM como ANSI) e a instalação pelo pm da TV
+    const ps1 = fs.readFileSync(new URL('instalar-philips.ps1', KIT_PHILIPS));
+    assert.ok(ps1.every((b) => b < 0x80), 'o instalar-philips.ps1 é só ASCII');
+    const ps1t = ps1.toString();
+    for (const t of ['adb push', "'push'", "'pm', 'install'", 'install-create', 'install-commit', "'--no-streaming'", '/data/local/tmp/digitalisp.apk', 'br.com.digitalisp.telas']) {
+      assert.ok(ps1t.includes(t), `o instalar-philips.ps1 tem ${t}`);
+    }
+    assert.ok(zb.includes(ps1), 'o kit leva o instalar-philips.ps1 do repositório');
 
     // a tela recebe o update de fábrica (o APK deste servidor)
     const P = api(s.base, await platformLogin(s.base));
