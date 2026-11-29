@@ -390,6 +390,8 @@ if (process.env.PANEL_BUNDLE !== '0') {
     // as versões antigas juntadas saem (fica só a atual)
     for (const d of fs.readdirSync(path.dirname(outdir))) if (d !== ASSET_VER) fs.rmSync(path.join(path.dirname(outdir), d), { recursive: true, force: true });
     console.log(`[painel] ${bundle.length} arquivos juntados em ${outdir}`);
+    // o esbuild-wasm deixa um processo de serviço vivo (~340 MB) depois da junção: encerra (a junção só roda na partida)
+    try { await esbuild.stop?.(); } catch { /* já parou */ }
   } catch (err) { bundle = null; console.warn(`[painel] sem a junção dos módulos (${err.message}); seguem soltos`); }
 }
 const preloads = (bundle ? bundle.map((n) => `/_v/${ASSET_VER}/painel/${n}`) : [...jsDe(pub('admin'), `/_v/${ASSET_VER}/admin/`), ...jsDe(pub('shared'), `/_v/${ASSET_VER}/shared/`)])
