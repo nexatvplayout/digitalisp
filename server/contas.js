@@ -49,9 +49,20 @@ export const ehDaRevenda = async (revendaId, clienteId) => { const c = await con
 /** Os ids dos clientes da revenda. */
 export const clientesDe = async (revendaId) => (await db.all("SELECT tenant_id FROM isp_conta WHERE tipo = 'cliente' AND revenda_id = ?", [revendaId])).map((r) => Number(r.tenant_id));
 
+/**
+ * Os módulos gravados no plano do cliente. O plano é gravado com todas as chaves do catálogo da época (server/revenda.js);
+ * a chave que veio DEPOIS (legacy: true no catálogo: QR Codes, Barras e blocos) e falta no plano gravado vale ligada, porque
+ * antes todo cliente final a tinha: nada some de repente. Salvar o plano de novo grava a escolha da revenda.
+ */
+export function modulosDoPlano(raw) {
+  const m = raw && typeof raw === 'object' && !Array.isArray(raw) ? { ...raw } : {};
+  for (const k of CAT.FEATURE_KEYS) if (CAT.BY_KEY[k].legacy === true && !Object.prototype.hasOwnProperty.call(m, k)) m[k] = true;
+  return m;
+}
+
 export const planoClienteDto = (p) => p && ({
   id: Number(p.id), nome: p.nome, descricao: p.descricao, telas: p.telas != null ? Number(p.telas) : null, usuarios: p.usuarios != null ? Number(p.usuarios) : null,
-  storageMB: p.storage_mb != null ? Number(p.storage_mb) : null, modulos: j(p.modulos, {}), precoCents: Number(p.preco_cents) || 0, ativo: Boolean(Number(p.ativo)), sort: Number(p.sort) || 0,
+  storageMB: p.storage_mb != null ? Number(p.storage_mb) : null, modulos: modulosDoPlano(j(p.modulos, {})), precoCents: Number(p.preco_cents) || 0, ativo: Boolean(Number(p.ativo)), sort: Number(p.sort) || 0,
 });
 
 /** O plano efetivo do cliente final (o gancho do tenancy.effectivePlan). Revenda: null (segue o plano dela). */
