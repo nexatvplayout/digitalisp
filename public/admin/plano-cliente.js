@@ -6,7 +6,7 @@ import { state } from './lib.js';
 
 /** A aba da TV Corporativa -> a função do catálogo que a libera. */
 export const TAB_FEATURE = Object.freeze({
-  templates: 'templates', aovivo: 'aoVivo', dados: 'dados', gadgets: 'dados', indicadores: 'indicadores', rh: 'rh',
+  templates: 'templates', qrcodes: 'qrcodes', aovivo: 'aoVivo', dados: 'dados', gadgets: 'gadgets', barras: 'gadgets', indicadores: 'indicadores', rh: 'rh',
   alertas: 'alertas', aprovacoes: 'aprovacao', celular: 'celular',
 });
 

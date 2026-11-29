@@ -8,7 +8,8 @@ import { widgetItem } from './tvcorp-playlists.js';
 import { FACTORY_LAYOUTS, FACTORY_LAYOUT, FACTORY_SETS, LAYOUT_SEGMENTS, ZONE_KINDS, ZONE_KIND, zoneLabel, LIMITS, checkZones, widgetLabel } from './tvcorp-catalogo.js';
 import { liberado } from '../plano-cliente.js';
 // os tipos de zona que o plano do cliente final desliga (a senha, as notícias, as cotações) não aparecem para escolher
-const ZONA_FEATURE = { queue: 'senhas', news: 'dados', quotes: 'dados', video: 'aoVivo' };
+// video: a zona "Vídeo do canal" toca só o canal ao vivo (os vídeos guardados vão na zona de playlist), por isso fica com aoVivo
+const ZONA_FEATURE = { queue: 'senhas', news: 'dados', quotes: 'dados', video: 'aoVivo', widget: 'gadgets', countdown: 'gadgets', safety: 'gadgets', worldclock: 'gadgets' };
 const zonaLiberada = (kind) => liberado(ZONA_FEATURE[kind]);
 import { themeOf } from './tvcorp-midias.js';
 import { radioPicker } from './tvcorp-radio.js';
@@ -320,7 +321,7 @@ function factoryView(reload) {
   const sel = (k, first, options) => el('select', { 'aria-label': first, onchange: (e) => { FV[k] = e.target.value; paint(); } }, opt('', first, !FV[k]), ...options.map(([v, t]) => opt(v, t, FV[k] === v)));
   const bar = el('div', { class: 'pf-bar' }, sel('segment', 'Todos os segmentos', LAYOUT_SEGMENTS.map((x) => [x.key, x.label])), sel('orient', 'Deitado e em pé', [['land', 'Deitado'], ['port', 'Em pé']]),
     sel('tvs', 'Uma ou várias TVs', [['1', 'Uma TV'], ['n', 'Várias TVs (conjunto)']]),
-    sel('main', 'Principal: qualquer', [['playlist', 'Principal: playlist'], ['video', 'Principal: vídeo ao vivo'], ['hdmi', 'Principal: entrada HDMI']]),
+    sel('main', 'Principal: qualquer', [['playlist', 'Principal: playlist'], ...(zonaLiberada('video') ? [['video', 'Principal: vídeo ao vivo']] : []), ['hdmi', 'Principal: entrada HDMI']]),
     sel('shape', 'Formato: todos', [['special', 'Formatos especiais'], ['rect', 'Só retângulos']]));
   const count = el('span', { class: 'dim small' });
   const grid = el('div', { class: 'tc-lgrid' });
@@ -342,7 +343,7 @@ function factoryView(reload) {
           quadrosTxt(l) ? el('div', { class: 'small tc-quadros', text: `Quadros das playlists: ${quadrosTxt(l)}` }) : null,
           btns(btn('Usar este modelo', () => layoutEditor(null, reload, l.key), 'small primary'), btn('▶ Ao vivo', () => abrirPreviaViva({ ...l, name: l.label }), 'small'),
             // o mesmo modelo com o canal ao vivo no lugar da playlist principal
-            l.main === 'playlist' && !l.zones.some((z) => z.kind === 'video') ? btn('Usar com vídeo ao vivo', () => layoutEditor(null, reload, l.key, null, { aoVivo: true }), 'small') : null)))));
+            l.main === 'playlist' && !l.zones.some((z) => z.kind === 'video') && zonaLiberada('video') ? btn('Usar com vídeo ao vivo', () => layoutEditor(null, reload, l.key, null, { aoVivo: true }), 'small') : null)))));
     if (!sets.length && !singles.length) put(grid, empty('Nenhum modelo com esses filtros.'));
   };
   put(box, bar, count, grid);

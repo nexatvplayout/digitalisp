@@ -52,7 +52,10 @@ export const SECTIONS = [
       { key: 'templates', label: 'Templates prontos', desc: 'A biblioteca de templates por segmento (varejo, alimentação, saúde, serviços, indústria), editáveis no navegador.' },
       { key: 'aoVivo', clienteRoutes: ['POST|PUT|PATCH|DELETE /api/hls*'], label: 'Canais ao vivo', desc: 'Um canal ao vivo numa zona da tela: NEXA Broadcast, IPTV do provedor, câmera ou qualquer endereço HLS.' },
       { key: 'paginas', label: 'Páginas e painéis', desc: 'Página da internet ou painel (Power BI, Looker Studio, Grafana) numa zona da tela.' },
-      { key: 'dados', clienteRoutes: ['POST|PUT|PATCH|DELETE /api/tvcorp/feeds*', 'POST|PUT|PATCH|DELETE /api/tvcorp/widgets*'], label: 'Notícias, clima e cotações', desc: 'Dados automáticos: notícias com crédito, clima, cotações, RSS da empresa e planilha publicada.' },
+      { key: 'dados', clienteRoutes: ['POST|PUT|PATCH|DELETE /api/tvcorp/feeds*'], label: 'Notícias, clima e cotações', desc: 'Dados automáticos: notícias com crédito, clima, cotações, RSS da empresa e planilha publicada.' },
+      // os dois de baixo vieram depois (antes todo cliente final os tinha): legacy true, o plano gravado sem a chave continua com eles
+      { key: 'gadgets', legacy: true, clienteRoutes: ['POST|PUT|PATCH|DELETE /api/tvcorp/widgets*'], label: 'Barras e blocos', desc: 'Gadgets na tela (contagem regressiva, dias sem acidente, relógio mundial, cardápio, loteria, futebol) e a barra lateral.' },
+      { key: 'qrcodes', legacy: true, clienteRoutes: ['POST|PUT|PATCH|DELETE /api/qrcodes*'], label: 'QR Codes', desc: 'QR code com link curto: troca o destino sem reimprimir e conta as leituras.' },
       { key: 'indicadores', clienteRoutes: ['POST|PUT|PATCH|DELETE /api/tvcorp/kpis*'], label: 'Indicadores e metas', desc: 'Números da empresa na tela, atualizados à mão ou pela API.' },
       { key: 'rh', clienteRoutes: ['POST|PUT|PATCH|DELETE /api/tvcorp/people*'], label: 'Comunicação interna e RH', desc: 'Comunicados, aniversariantes, dias sem acidente e cardápio da semana.' },
       { key: 'celular', clienteRoutes: ['POST|PUT|PATCH|DELETE /api/tvcorp/mobile*', 'POST|PUT|PATCH|DELETE /api/tvcorp/suggestions*'], label: 'Envio pelo celular', desc: 'Link para o colaborador ou o cliente final mandar foto e aviso pelo celular, com aprovação.' },
