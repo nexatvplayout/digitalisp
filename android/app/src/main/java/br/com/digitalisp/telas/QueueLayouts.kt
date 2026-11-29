@@ -1,6 +1,7 @@
 package br.com.digitalisp.telas
 
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
@@ -10,6 +11,7 @@ import android.view.Gravity
 import android.view.View
 import android.view.ViewGroup
 import android.widget.FrameLayout
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.TextView
 import br.com.digitalisp.telas.core.Insets
@@ -105,7 +107,7 @@ class QueueBoard(val root: View, val clock: TextView?, val date: TextView?, priv
 object QueueBoards {
     fun build(
         ctx: Context, style: QueueLayout, c: TelaConfig, sw: Int, sh: Int, ins: Insets, frame: View,
-        makeTicker: () -> View,
+        makeTicker: () -> View, logo: Bitmap? = null,
     ): QueueBoard {
         val t = c.theme
         val u = minOf(sh / 100f, sw / 178f) // 1 u = 1% da altura numa tela 16:9
@@ -128,6 +130,8 @@ object QueueBoards {
 
         var clock: TextView? = null
         var date: TextView? = null
+        /** O nome de quem foi chamado (só com showName). */
+        fun txtName(call: QueueCall?): String? = call?.let { QueueCallCard.text(it, showName).name }
         /** Cabeçalho: o nome do local à esquerda; hora e data à direita (na cor principal). */
         fun header(): View {
             val h = row().apply {
@@ -446,6 +450,50 @@ object QueueBoards {
                     b.addView(tv(u * 4.4f, fg, true, Gravity.END or Gravity.CENTER_VERTICAL, 2).apply { text = cur?.let { QueueCallCard.text(it, false).desk } ?: "" }, LinearLayout.LayoutParams((barW * 0.3f).toInt(), ViewGroup.LayoutParams.WRAP_CONTENT))
                     bar.addView(b, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
                     boxes(list, QueueLayout.previous(s, 4), 4, u * 5f, kind = true, vertical = true)
+                }
+            }
+            QueueLayout.SIDE -> {
+                // K: à esquerda a logo (ou o nome do local), SENHA e o número numa caixa da cor e o GUICHÊ; à direita o vídeo
+                // grande; embaixo a faixa "SENHAS CHAMADAS" com as anteriores (senha e guichê) lado a lado
+                val r = row()
+                val left = col().apply { background = colorBg(t.color) }
+                val logoBox = FrameLayout(ctx).apply { setPadding((u * 1.4f).toInt(), (u * 1.4f).toInt(), (u * 1.4f).toInt(), (u * 1.4f).toInt()) }
+                if (logo != null) logoBox.addView(ImageView(ctx).apply { setImageBitmap(logo); scaleType = ImageView.ScaleType.FIT_CENTER }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                else logoBox.addView(tv(u * 4.4f, t.onColor, true, Gravity.CENTER, 2).apply { text = office }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                left.addView(logoBox, lpH(0.9f))
+                val senha = FrameLayout(ctx)
+                left.addView(senha, lpH(1.5f))
+                val guiche = FrameLayout(ctx)
+                left.addView(guiche, lpH(1.3f))
+                r.addView(left, lpW(27f))
+                r.addView(frame, lpW(73f))
+                content.addView(r, lpH(1f))
+                val strip = row().apply { gravity = Gravity.CENTER_VERTICAL; background = panelBg() }
+                strip.addView(tv(u * 2.6f, t.onColor, true, Gravity.CENTER, 2).apply { text = "SENHAS\nCHAMADAS"; background = colorBg(t.color); setPadding((u * 1.6f).toInt(), 0, (u * 1.6f).toInt(), 0) },
+                    LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                val calls = row()
+                strip.addView(calls, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f).apply { leftMargin = gap })
+                content.addView(strip, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (u * 11).toInt()).apply { topMargin = gap })
+                val leftW = (innerW * 0.27f).toInt()
+                paint = { s, _ ->
+                    val cur = s.current
+                    val (bg, fg) = curColors(cur)
+                    senha.removeAllViews()
+                    val sc = col().apply { gravity = Gravity.CENTER; background = colorBg(bg) }
+                    sc.addView(tv(u * 4.2f, fg, true, Gravity.CENTER).apply { text = QueueLayout.kind(cur, "SENHA"); letterSpacing = 0.08f }, lpWrap())
+                    val tk = cur?.let { QueueLayout.who(it, showName) } ?: "—"
+                    sc.addView(tv(minOf(u * 11f, leftW / (maxOf(tk.length, 3) * 0.62f)), fg, true, Gravity.CENTER).apply { text = tk }, lpWrap())
+                    senha.addView(sc, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    guiche.removeAllViews()
+                    val gc = col().apply { gravity = Gravity.CENTER }
+                    val desk = cur?.let { QueueCallCard.text(it, false).desk }.orEmpty()
+                    // "Guichê 3" vira GUICHÊ em cima e o 3 grande; sem número, o texto inteiro
+                    val m = Regex("^(.*?)\\s*(\\d+[A-Za-z]?)$").find(desk)
+                    gc.addView(tv(u * 3.6f, t.onColor, true, Gravity.CENTER).apply { text = (m?.groupValues?.get(1) ?: "Local").ifEmpty { "Local" } }, lpWrap())
+                    gc.addView(tv(if (m != null) u * 10f else u * 5f, t.onColor, true, Gravity.CENTER, 2).apply { text = m?.groupValues?.get(2) ?: desk.ifEmpty { "—" } }, lpWrap())
+                    txtName(cur)?.let { n -> gc.addView(tv(u * 2.8f, t.onColor, false, Gravity.CENTER).apply { text = n }, lpWrap()) }
+                    guiche.addView(gc, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    boxes(calls, QueueLayout.previous(s, 5), 5, u * 4.2f, horizontalBox = true)
                 }
             }
             QueueLayout.CLASSIC -> error("o painel queue é montado pelo MainActivity")

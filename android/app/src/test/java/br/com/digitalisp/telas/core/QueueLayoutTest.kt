@@ -19,7 +19,7 @@ class QueueLayoutTest {
             assertEquals(k, Layout.QUEUE, ConfigParser.layoutOf(k))
             assertEquals(k, QueueLayout.of(k), QueueLayout.forScreen(cfg(k), portraitStage = false))
         }
-        assertEquals(9, QueueLayout.KEYS.size)
+        assertEquals(10, QueueLayout.KEYS.size) // + queue-lateral (29/11)
         assertEquals(QueueLayout.CLASSIC, QueueLayout.of("queue"))
         assertEquals(Layout.FULL, ConfigParser.layoutOf("queue-inventado"))
         // em pé: o painel de sempre; sem a senha ligada: nada de painel (vira side, como o queue)

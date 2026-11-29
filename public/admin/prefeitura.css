@@ -214,3 +214,11 @@
 .pf-salas-links { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; margin-top: 10px; }
 .pf-sala-link { display: grid; gap: 6px; justify-items: center; text-align: center; padding: 10px; border: 1px solid var(--c-line); border-radius: 8px; }
 .pf-sala-link .pf-url { word-break: break-all; }
+/* a senha em um clique: os modelos por segmento (DIGITAL ISP) */
+.pf-senha-rapido { margin: 10px 0 14px; padding: 12px; border: 1px solid var(--c-line); border-radius: 12px; }
+.pf-senha-modelos { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
+.pf-senha-modelo { display: grid; grid-template-columns: auto 1fr; grid-template-rows: auto auto; column-gap: 8px; text-align: left; padding: 10px; border-radius: 10px; border: 1px solid var(--c-line); background: rgba(255,255,255,.03); color: inherit; cursor: pointer; }
+.pf-senha-modelo:hover, .pf-senha-modelo:focus-visible { border-color: #38bdf8; background: rgba(56,189,248,.08); }
+.pf-senha-modelo .pf-sm-ic { grid-row: 1 / span 2; font-size: 26px; line-height: 1; align-self: center; }
+.pf-senha-modelo .dim { grid-column: 2; }
+.pf-senha-mais { margin: 12px 0; } .pf-senha-mais > summary { cursor: pointer; margin-bottom: 8px; }

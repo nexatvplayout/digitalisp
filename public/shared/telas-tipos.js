@@ -199,6 +199,7 @@ export const LAYOUTS = [
   { key: 'queue-duo', queue: true, video: false, label: 'Duas filas lado a lado', desc: 'Sem vídeo: a tela dividida em duas filas, cada uma com a sua senha atual; embaixo as últimas chamadas.' },
   { key: 'queue-grid', queue: true, video: true, label: 'Senha por fila (grade)', desc: 'O vídeo à esquerda e uma grade com a última senha de cada fila, na cor da fila; rodapé com a data e o relógio.' },
   { key: 'queue-list', queue: true, video: true, label: 'Últimas chamadas + vídeo', desc: 'As últimas chamadas numa coluna à esquerda; à direita a chamada atual no alto, o vídeo embaixo e o texto rolante.' },
+  { key: 'queue-lateral', queue: true, video: true, label: 'Senha ao lado + vídeo', desc: 'Uma coluna à esquerda com a logomarca, a SENHA e o GUICHÊ; o vídeo grande à direita e, embaixo, a faixa das senhas chamadas.' },
 ];
 export const LAYOUT_KEYS = LAYOUTS.filter((l) => !l.soon).map((l) => l.key);
 export const layoutLabel = (k) => LAYOUTS.find((l) => l.key === k)?.label || k;

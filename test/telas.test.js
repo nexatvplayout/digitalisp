@@ -45,7 +45,7 @@ test('catálogo: tipos, módulos de fábrica, o que é "em breve", alcance do li
   // link de controle: SECOM e Defesa Civil alcançam cidade, regiões, grupos e o raio no mapa; os outros, só a própria repartição
   for (const t of TT.OFFICE_TYPE_KEYS) assert.deepEqual(TT.officeAlertScopes(t), TT.OFFICE_TYPE[t].alertScope === 'wide' ? ['city', 'regions', 'groups', 'office', 'radius'] : ['office'], t);
   assert.deepEqual(TT.officeAlertScopes('inventado'), ['office']);
-  assert.deepEqual(TT.LAYOUTS.map((l) => l.key), ['full', 'ticker', 'side', 'lbar', 'portrait', 'queue', 'queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list'], 'os layouts do contrato (§2 e §15)');
+  assert.deepEqual(TT.LAYOUTS.map((l) => l.key), ['full', 'ticker', 'side', 'lbar', 'portrait', 'queue', 'queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list', 'queue-lateral'], 'os layouts do contrato (§2 e §15)');
   assert.ok(TT.LAYOUT_KEYS.includes('queue'), 'queue vale (a tela só o recebe com a chamada de senha ligada na repartição)');
   assert.deepEqual(TT.COMMAND_KEYS, ['reload', 'restart-app', 'reboot', 'screenshot', 'identify']);
   assert.deepEqual(TT.ALERT_LEVEL_KEYS, ['info', 'warn', 'critical']);

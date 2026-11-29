@@ -859,7 +859,7 @@ class MainActivity : Activity(), Engine.Ui {
             compHost.addView(frame, match())
         } else if (layout == Layout.QUEUE && qStyle != QueueLayout.CLASSIC) {
             // §15: os painéis de senha novos (QueueLayouts.kt)
-            val b = QueueBoards.build(this, qStyle, c, sw, sh, ins, frame) { buildTicker(c) }
+            val b = QueueBoards.build(this, qStyle, c, sw, sh, ins, frame, { buildTicker(c) }, brandBmp)
             board = b
             compHost.addView(b.root, match())
             clockView = b.clock

@@ -131,6 +131,16 @@ function queueBoard(c, layout) {
       h('div', 'qleft', h('div', 'qhn', c.office || c.side?.title || 'Repartição'), h('div', 'qt', 'ÚLTIMAS CHAMADAS'), rows.slice(0, 4).map((r) => box(r, 'row', true))),
       h('div', 'qright', h('div', `qbar${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket), h('span', 'qcd', cur.desk)), vid()),
       h('div', 'qfoot', tickerOf(c), clockBox(c))];
+    case 'queue-lateral': {
+      // 29/11: logo, SENHA e GUICHÊ numa coluna à esquerda; o vídeo grande; a faixa SENHAS CHAMADAS embaixo
+      const m = /^(.*?)s*(d+[A-Za-z]?)$/.exec(cur.desk || '');
+      return [
+        h('div', 'qside', h('div', 'qlogo', c.logo ? Object.assign(h('img', ''), { src: c.logo, alt: '' }) : h('span', '', c.office || c.side?.title || title)),
+          h('div', `qsen${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket)),
+          h('div', 'qgui', h('span', 'qk', (m ? m[1] : '') || 'Local'), h('b', 'qgn', m ? m[2] : (cur.desk || '—')))),
+        vid(),
+        h('div', 'qchamadas', h('div', 'qcl', 'SENHAS CHAMADAS'), h('div', 'qcards', rows.slice(0, 5).map((r) => box(r, 'row'))))];
+    }
     default: return queueOf(c);
   }
 }

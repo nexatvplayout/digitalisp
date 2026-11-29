@@ -204,3 +204,15 @@
 .tv-previa.qx .qbar { background: var(--qa); color: #fff; border-radius: .8cqw; display: flex; align-items: center; justify-content: space-between; gap: 1.4cqw; padding: .8cqw 1.6cqw; }
 .tv-previa.qx .qbar .qct { font-size: 5.4cqw; }.tv-previa.qx .qbands .qband { flex: 1 1 0; } .tv-previa.qx .qbands .qband:first-child { flex-grow: 1.7; }
 .tv-previa.qx .qleft .vid .pt { font-size: 2.2cqw; } .tv-previa.qx .qleft .vid .ps { display: none; } .tv-previa.qx .qleft .vid .ch { font-size: 1.1cqw; }.tv-previa.qx .vid { color: #f2f5fa; } .tv-previa.qx .vid .ps { color: #9fb0c8; }
+/* 29/11: senha ao lado (logo, SENHA e GUICHÊ numa coluna à esquerda, o vídeo grande e a faixa SENHAS CHAMADAS embaixo) */
+.tv-previa.l-queue-lateral { grid-template-columns: 27% 1fr; grid-template-rows: 1fr auto; }
+.tv-previa.qx .qside { display: grid; grid-template-rows: .9fr 1.5fr 1.3fr; background: var(--qa); color: #fff; border-radius: .8cqw; overflow: hidden; min-height: 0; }
+.tv-previa.qx .qlogo { display: flex; align-items: center; justify-content: center; padding: 1cqw; font-weight: 700; font-size: 2cqw; text-align: center; background: rgba(255,255,255,.12); }
+.tv-previa.qx .qlogo img { max-width: 100%; max-height: 100%; object-fit: contain; }
+.tv-previa.qx .qsen { display: flex; flex-direction: column; align-items: center; justify-content: center; background: rgba(0,0,0,.18); }
+.tv-previa.qx .qsen .qk, .tv-previa.qx .qgui .qk { font-size: 2.2cqw; font-weight: 700; letter-spacing: .08em; }
+.tv-previa.qx .qsen .qct { font-size: 6cqw; line-height: 1; }
+.tv-previa.qx .qgui { display: flex; flex-direction: column; align-items: center; justify-content: center; }
+.tv-previa.qx .qgui .qgn { font-size: 6.4cqw; line-height: 1; }
+.tv-previa.qx .qchamadas { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 1cqw; align-items: stretch; }
+.tv-previa.qx .qchamadas .qcl { background: var(--qa); color: #fff; font-weight: 700; font-size: 1.4cqw; display: flex; align-items: center; padding: 0 1.2cqw; border-radius: .8cqw; width: 9cqw; line-height: 1.2; }

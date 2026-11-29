@@ -18,7 +18,8 @@ enum class QueueLayout(val key: String, val video: Boolean, val ticker: Boolean)
     MOSAIC("queue-mosaic", true, false), // F: senha grande + canal, 3 cartões, rodapé com setor e relógio
     DUO("queue-duo", false, false), // G: duas filas lado a lado, sem vídeo
     GRID("queue-grid", true, false), // I: vídeo + grade com a última senha de cada fila
-    LIST("queue-list", true, true); // J: coluna das últimas chamadas, chamada atual + vídeo, texto rolante
+    LIST("queue-list", true, true), // J: coluna das últimas chamadas, chamada atual + vídeo, texto rolante
+    SIDE("queue-lateral", true, false); // K (29/11): coluna da logo, SENHA e GUICHÊ à esquerda, o vídeo grande e a faixa SENHAS CHAMADAS
 
     companion object {
         /** As chaves novas (sem o "queue" de sempre). */

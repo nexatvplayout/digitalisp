@@ -6,6 +6,7 @@
 import { el, api, guard, toast, copyText, state, bytes } from '../lib.js';
 import { UFS } from '../../shared/br-docs.js';
 import { qrSvg } from '../../shared/telas-previa.js';
+import { SENHA_MODELOS, filasQueFaltam } from '../../shared/senha-modelos.js'; // a senha em um clique, por segmento
 
 /** Os links de todas as salas juntos: um cartão por sala (nome, QR code, link) e a folha para imprimir e colar em cada porta. */
 function todasAsSalas(b, links, rolar = true) {
@@ -81,6 +82,20 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
   const urlBox = el('div', { class: 'pf-keybox pf-kb-totem', hidden: true });
   const guicheBox = el('div', { class: 'pf-keybox pf-kb-guiche', hidden: true });
   const roomsBox = el('div', {});
+  // DIGITAL ISP · começar rápido: o segmento cria as filas e ajusta o painel (o resto fica em "Mais opções")
+  const aplicarModelo = (m) => guard(async () => {
+    const falta = filasQueFaltam(m, q.services);
+    if (q.services.length && !confirm(`Usar o modelo "${m.label}"? ${falta.length ? `Entram as filas: ${falta.map((s) => `${s.prefix} (${s.name})`).join(', ')}.` : 'As filas dele já existem.'} As filas que já estão aqui continuam.`)) return;
+    for (const s of falta) await api(`${base}/services`, { method: 'POST', body: { name: s.name, prefix: s.prefix, priority: s.priority } });
+    await api(`${base}/config`, { method: 'PUT', body: { title: m.title, ratio: c.ratio, voice: m.voice, showName: c.showName, risk: m.risk, print: m.print } });
+    toast(`Pronto: senha de ${m.label.toLowerCase()} configurada. Abra o link do totem na entrada e o do guichê no computador do atendente.`);
+    await again();
+  });
+  const rapido = el('div', { class: 'pf-senha-rapido' },
+    el('div', { class: 'label', text: q.services.length ? 'Trocar ou completar pelo modelo do segmento' : 'Começar rápido: escolha o seu tipo de atendimento' }),
+    el('p', { class: 'dim small', text: 'Um clique cria as filas certas (com a senha prioritária da lei onde precisa), liga a voz e a impressão no totem e gera os links do totem e do guichê. Dá para mudar tudo depois.' }),
+    el('div', { class: 'pf-senha-modelos' }, ...SENHA_MODELOS.map((m) => el('button', { class: 'pf-senha-modelo', type: 'button', title: m.desc, onclick: aplicarModelo(m) },
+      el('span', { class: 'pf-sm-ic', text: m.icon }), el('b', { text: m.label }), el('span', { class: 'dim small', text: m.services.map((s) => s.name).join(' · ') })))));
   const rows = q.services.map((s) => el('tr', { class: s.active ? '' : 'pf-gone' },
     el('td', {}, el('b', { text: s.prefix })), el('td', { text: s.name }), el('td', { text: s.priority ? `${s.prefix}P: com prioritária` : 'sem prioritária' }), el('td', { text: s.active ? 'ativa' : 'desativada' }),
     el('td', { class: 'pf-actions' },
@@ -94,11 +109,14 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
       el('div', { class: 'pf-count' }, el('b', { text: q.calls[0]?.ticket || '—' }), el('span', { text: q.calls[0] ? `última chamada · ${q.calls[0].desk}` : 'nenhuma chamada hoje' })),
       q.config.risk ? el('div', { class: `pf-count${q.overdue ? ' off' : ''}` }, el('b', { text: String(q.overdue || 0) }), el('span', { text: 'passaram do tempo-alvo' })) : null,
       (q.support || []).length ? el('div', { class: 'pf-count off' }, el('b', { text: String(q.support.length) }), el('span', { text: 'pedidos de apoio abertos' })) : null),
+    rapido,
     el('div', { class: 'label', text: '1. Filas (a letra é o começo da senha: A001; a prioritária leva um P: AP001)' }),
     rows.length ? ui.table(['Letra', 'Fila', 'Prioridade', 'Situação', ''], rows) : el('p', { class: 'dim small', text: 'Nenhuma fila ainda. Crie ao menos uma para emitir senhas.' }),
     el('div', { class: 'pf-bar' }, sName, sPrefix, el('label', { class: 'pf-check' }, sPrio, el('span', { text: 'Tem senha prioritária' })),
       el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/services`, { method: 'POST', body: { name: sName.value, prefix: sPrefix.value, priority: sPrio.checked } }); toast('Fila criada.'); await again(); }) }, '+ Adicionar fila')),
     // a ordem de configurar (pedido do dono): filas, grupos e salas; depois a ordem de chamada, o totem e o guichê
+    // o que é de quem precisa de mais: salas e consultórios, a ordem de chamada, o risco e o nome (fechado por padrão)
+    el('details', { class: 'pf-senha-mais' }, el('summary', {}, el('b', { text: 'Mais opções' }), el('span', { class: 'dim small', text: ' · salas e consultórios, título do painel, ordem das prioritárias, voz, nome na tela, risco por cor e impressão' })),
     roomsBox,
     el('div', { class: 'label', text: '4. Na tela e na ordem de chamada' }),
     el('div', { class: 'pf-grid' },
@@ -108,7 +126,7 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
       el('label', { class: 'pf-check' }, showName, el('span', { text: 'Mostrar (e falar) o primeiro nome e a inicial do sobrenome no lugar da senha, quando o nome foi informado' })),
       el('label', { class: 'pf-check' }, risk, el('span', { text: `Classificação de risco por cor (${RISKS.map((r) => r.key).join(', ')}): a ordem de chamada passa a ser a da cor e, depois, a chegada` })),
       el('label', { class: 'pf-check' }, print, el('span', { text: 'O totem imprime a senha (pela impressão do navegador do aparelho)' })),
-      el('div', { class: 'pf-btns left' }, el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/config`, { method: 'PUT', body: { title: title.value, ratio: Number(ratio.value), voice: voice.checked, showName: showName.checked, risk: risk.checked, print: print.checked } }); toast('Configuração da senha salva. As telas trocam em até 10 segundos.'); await again(); }) }, 'Salvar configuração'))),
+      el('div', { class: 'pf-btns left' }, el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/config`, { method: 'PUT', body: { title: title.value, ratio: Number(ratio.value), voice: voice.checked, showName: showName.checked, risk: risk.checked, print: print.checked } }); toast('Configuração da senha salva. As telas trocam em até 10 segundos.'); await again(); }) }, 'Salvar configuração')))),
     el('div', { class: 'label', text: '5. Totem: onde o cliente tira a senha (tablet ou tela de toque na entrada)' }),
     el('p', { class: 'dim small', text: q.totem.on ? `Totem ligado desde ${ui.when(q.totem.at)}. O endereço não fica guardado: se perdeu, gere outro (o anterior deixa de valer). O endereço do totem só emite senha: não abre o link de controle nem vê a fila.` : 'O totem tem um endereço próprio, que só emite senha (não é o link de controle e não precisa da senha da repartição). A emissão tem freio contra abuso.' }),
     el('div', { class: 'pf-btns left' },

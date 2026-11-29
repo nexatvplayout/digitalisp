@@ -10,9 +10,9 @@ const C = await import('../server/telas-core.js');
 const S = await import('../server/telas-senha-core.js');
 const AM = await import('../public/shared/telas-amostras.js');
 
-const NEW = ['queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list'];
+const NEW = ['queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list', 'queue-lateral'];
 
-test('catálogo: as 9 chaves novas pedem a chamada de senha, com nome e descrição curtos', () => {
+test('catálogo: as chaves novas pedem a chamada de senha, com nome e descrição curtos', () => {
   assert.deepEqual(TT.QUEUE_LAYOUT_KEYS, ['queue', ...NEW]);
   for (const k of NEW) {
     const l = TT.LAYOUTS.find((x) => x.key === k);
