@@ -383,3 +383,6 @@ dialog.tc-live-dlg.tc-live-cheia { width: 100vw; max-width: 100vw; height: 100vh
 dialog.tc-live-cheia .tc-live-palco .tvc-previa { width: min(100%, calc((100vh - 190px) * 16 / 9)); }
 dialog.tc-live-cheia .tc-live-palco.port .tvc-previa { width: min(100%, calc((100vh - 190px) * 9 / 16)); }
 .tc-aovivo { text-decoration: none; }
+/* o mapa do ponto no cadastro da unidade */
+.tc-un-mapa { height: 280px; margin: 6px 0 10px; }
+.tc-un-mapa[hidden] { display: none; }

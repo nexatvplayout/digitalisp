@@ -7,6 +7,7 @@ import {
 } from './tvcorp-base.js';
 import { copyText, api } from '../lib.js';
 import { ufCityPicker } from '../../shared/uf-city.js';
+import { createMap } from '../telas-mapa.js'; // o mapa do ponto da unidade
 import { OFFICE_TYPES, MODULE, OFFICE_ROLES } from '../../shared/telas-tipos.js';
 import { corpTypes } from './tvcorp-catalogo.js';
 import { newKey } from './tvcorp-telas.js';
@@ -48,7 +49,20 @@ function editOffice(o, reload) {
   const lng = el('input', { type: 'text', inputmode: 'decimal', value: o?.lng ?? '', placeholder: 'calculada pelo endereço' });
   const ponto = el('p', { class: 'dim small', text: o?.lat != null ? 'Ponto guardado. Muda sozinho se o endereço mudar.' : 'O ponto no mapa é calculado sozinho quando o endereço estiver completo.' });
   let precisao = e0.precisao || null; let manual = e0.precisao === 'manual';
+  // o mapa com o ponto: aparece quando o endereço vira ponto; arrastar o marcador ou clicar no mapa ajusta à mão
+  const mapaBox = el('div', { class: 'tc-un-mapa' });
+  const mapa = createMap(mapaBox, { onClick: (g) => marcarAMao(g) });
+  const marcarAMao = (g) => { lat.value = g.lat.toFixed(6); lng.value = g.lng.toFixed(6); manual = true; precisao = 'manual'; ponto.textContent = 'Ponto ajustado à mão no mapa (o endereço não muda mais o ponto).'; mostrarPonto(false); };
+  function mostrarPonto(mover = true) {
+    const la = Number(String(lat.value).replace(',', '.')); const lo = Number(String(lng.value).replace(',', '.'));
+    const ok = String(lat.value).trim() !== '' && String(lng.value).trim() !== '' && Number.isFinite(la) && Number.isFinite(lo) && Math.abs(la) <= 90 && Math.abs(lo) <= 180;
+    mapaBox.hidden = !ok;
+    if (!ok) { mapa.setMarker(null); return; }
+    mapa.setMarker({ lat: la, lng: lo, draggable: true, onChange: (q) => marcarAMao(q) });
+    if (mover) requestAnimationFrame(() => { mapa.resize?.(); mapa.setView(la, lo, precisao === 'endereco' || precisao === 'manual' || manual ? 17 : 13); });
+  }
   for (const x of [lat, lng]) x.addEventListener('input', () => { manual = true; precisao = 'manual'; ponto.textContent = 'Ponto ajustado à mão (o endereço não muda mais o ponto).'; });
+  for (const x of [lat, lng]) x.addEventListener('change', () => mostrarPonto());
   async function localizar() {
     const p = place.value();
     if (manual || !p.uf || !p.city) return;
@@ -59,7 +73,8 @@ function editOffice(o, reload) {
       const r = await api(`/api/localizar?${q}`);
       if (my !== seq) return;
       lat.value = Number(r.lat).toFixed(6); lng.value = Number(r.lng).toFixed(6); precisao = r.precisao;
-      ponto.textContent = r.precisao === 'endereco' ? 'Ponto calculado pelo endereço.' : 'Rua não encontrada no mapa: ponto no centro do município (ajuste à mão se quiser).';
+      ponto.textContent = r.precisao === 'endereco' ? 'Ponto calculado pelo endereço. Confira no mapa: se precisar, arraste o marcador até o prédio.' : 'Rua não encontrada no mapa: ponto no centro do município. Arraste o marcador até o lugar certo.';
+      mostrarPonto();
     } catch (err) { if (my === seq) ponto.textContent = err.message; }
   }
   for (const x of [rua, numero, bairro]) x.addEventListener('change', agendar);
@@ -87,12 +102,13 @@ function editOffice(o, reload) {
     el('input', { type: 'checkbox', checked: mods[k] ?? (DEFAULT_MODS[type.value] || []).includes(k), onchange: (e) => { mods[k] = e.target.checked; } }), el('span', { text: `${l}: ${desc}` }))));
   type.addEventListener('change', paintMods); paintMods();
   const num = (v) => (String(v).trim() === '' ? null : Number(String(v).replace(',', '.')));
+  mostrarPonto(); // a unidade que já tem ponto abre com o mapa (o setView espera o diálogo abrir)
   dialog(o ? `Unidade · ${o.name}` : 'Nova unidade', el('div', {},
     el('div', { class: 'pf-grid' }, f('Nome', name), f('Tipo', type), f('Responsável', respName), f('Contato do responsável', respContact)),
     label('Endereço'),
     el('div', { class: 'pf-grid' }, f('CEP', cep), f('Rua', rua), f('Número', numero), f('Complemento', compl), f('Bairro', bairro), place.ufField, place.cityField),
     el('div', { class: 'pf-grid two' }, f('Latitude', lat), f('Longitude', lng)),
-    ponto,
+    ponto, mapaBox,
     note('Digite o CEP para preencher o endereço. O ponto põe a unidade no mapa e no clima da unidade.'),
     el('div', { class: 'pf-grid' }, f('Canal ao vivo nesta unidade', canal)),
     note('O canal toca na zona de vídeo do layout das telas desta unidade. Cadastre os canais na aba "Canais".'),
