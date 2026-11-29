@@ -867,7 +867,9 @@
       escolha: function () { return A.ler('legenda', null); },
       propria: function (sim) { ctxTela.aoVivo.legenda(sim); },
       retangulo: function () { return ctxTela.aoVivo.retangulo(); },
-      agora: function () { return Date.now(); }
+      agora: function () { return Date.now(); },
+      // o guia do canal passa pelo servidor (o site do canal não libera a leitura direta pela TV: CORS)
+      ponte: function (u) { return servidor ? String(servidor).replace(/\/+$/, '') + '/api/telas/guia-legenda?u=' + encodeURIComponent(u) : u; }
     });
     // a rádio de fundo do layout sem vídeo (layout.audio)
     // a entrada HDMI da TV nas zonas 'hdmi' (só Samsung); a escolhida no menu fica no aparelho (padrão: HDMI 1)

@@ -226,7 +226,8 @@
 
     function buscarGuia(url) {
       g.buscando = true;
-      pedir(url, function (t) {
+      // o guia do NEXA não manda o cabeçalho de CORS: a TV lê pela ponte do servidor do DIGITAL ISP (op.ponte)
+      pedir(op.ponte ? op.ponte(url) : url, function (t) {
         g.buscando = false;
         if (url !== g.url) return;
         var guia = lerGuia(t, siteDoGuia(url)), agora = op.agora();

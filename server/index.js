@@ -358,6 +358,28 @@ app.get('/graphics/:name', ah(async (req, res) => {
 }));
 app.get('/vendor/hls.mjs', (_req, res) => res.set('Cache-Control', 'public, max-age=86400').type('application/javascript').sendFile(path.join(config.root, 'node_modules', 'hls.js', 'dist', 'hls.min.mjs'))); // prévia do HLS no painel
 app.use('/marca', express.static(path.join(config.root, 'marca'), { maxAge: '1h' }));
+// a ponte do guia das legendas (29/11): o app Samsung/LG lê o guia público do canal do NEXA por aqui, porque o site do canal
+// não manda o cabeçalho de CORS. Só o guia do NEXA (nexa.tv.br/api/c/<canal>/epg), guardado 20 s.
+const guiaCache = new Map();
+app.get('/api/telas/guia-legenda', async (req, res) => {
+  res.set('Access-Control-Allow-Origin', '*');
+  const u = String(req.query.u || '');
+  if (!/^https:\/\/(www\.)?nexa\.tv\.br\/api\/c\/[A-Za-z0-9_-]{1,60}\/epg(\?count=\d{1,2})?$/.test(u)) return res.status(400).json({ error: 'Só o guia do canal do NEXA.' });
+  const hit = guiaCache.get(u);
+  if (hit && Date.now() - hit.at < 20_000) return res.type('application/json').set('Cache-Control', 'no-store').send(hit.body);
+  try {
+    const { safeFetch } = await import('./web/net.js');
+    const r = await safeFetch(u, { timeout: 8000, redirects: 2, maxBytes: 512 * 1024, headers: { Accept: 'application/json' } });
+    if (r.status < 200 || r.status >= 300) throw new Error(`o guia respondeu ${r.status}`);
+    const body = r.text();
+    if (guiaCache.size > 200) guiaCache.clear();
+    guiaCache.set(u, { at: Date.now(), body });
+    res.type('application/json').set('Cache-Control', 'no-store').send(body);
+  } catch (e) {
+    if (hit) return res.type('application/json').send(hit.body);
+    res.status(502).json({ error: `Guia indisponível: ${String(e?.message || e).slice(0, 80)}` });
+  }
+});
 // os 100 modelos de slide prontos (a arte e a miniatura; o painel põe na biblioteca pela rota /api/tvcorp/modelos-slides)
 app.use('/modelos-slides', express.static(path.join(config.root, 'modelos-slides'), { maxAge: '7d' }));
 // o painel tem duas portas: /admin/ (revendas) e /superadmin/ (equipe da plataforma); main.js vê a porta pelo endereço
