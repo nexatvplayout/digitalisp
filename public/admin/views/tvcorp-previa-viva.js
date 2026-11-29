@@ -29,7 +29,7 @@ async function tocar(video, url, aviso) {
  * a TV recebe (POST /api/tvcorp/layouts/ao-vivo): a grade que usa o layout, ou as playlists escolhidas no próprio layout.
  * zonePlaylists: as da grade que está sendo editada. zoneItems: os itens que uma tela recebe agora (Ver a tela agora).
  */
-export async function abrirPreviaViva(layout, { zonePlaylists = null, titulo = '', canalUrl = null, zoneItems = null, nota = null } = {}) {
+export async function abrirPreviaViva(layout, { zonePlaylists = null, titulo = '', canalUrl = null, zoneItems = null, nota = null, cheia = false } = {}) {
   const paradas = [];
   const parar = () => { while (paradas.length) { try { paradas.pop()(); } catch { /* já parou */ } } };
   let somLigado = false;
@@ -99,6 +99,8 @@ export async function abrirPreviaViva(layout, { zonePlaylists = null, titulo = '
     origem ? note(origem, 'small dim') : null, palco, aviso,
     note('Os itens passam no tempo de cada um, como na TV. O som começa desligado (regra do navegador): use o botão para ouvir.', 'small dim')), { wide: true });
   dlg.classList.add('tc-live-dlg');
+  if (cheia) dlg.classList.add('tc-live-cheia'); // a aba "ao vivo": ocupa a janela inteira
   dlg.addEventListener('close', parar);
   await montar();
+  return { dlg };
 }

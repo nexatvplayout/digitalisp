@@ -740,7 +740,9 @@ export function createTvcorp({
     app.post(`${B}/modelos-slides/:id/usar`, M, ah(async (req, res) => {
       const m = MODELOS.lista().find((x) => x.id === String(req.params.id));
       if (!m) throw fail(404, 'Modelo inexistente.');
-      const buf = await fs.promises.readFile(path.join(MODELOS.dir, m.arquivo)).catch(() => { throw fail(404, 'O arquivo do modelo não está disponível.'); });
+      // molduras: false = a versão sem o quadrado da logo e sem a faixa de baixo (modelos-slides/sem/), quando houver
+      const semMold = req.body?.molduras === false && m.semMolduras;
+      const buf = await fs.promises.readFile(path.join(MODELOS.dir, semMold ? 'sem' : '', m.arquivo)).catch(() => { throw fail(404, 'O arquivo do modelo não está disponível.'); });
       const officeId = await officeIdOf(req.body?.officeId, req.tenantId);
       const id = await storeImage(req.tenantId, buf, { officeId, title: line(req.body?.title || m.nome, L.title), seconds: req.body?.seconds, by: who(req) });
       const r = await own('tvcorp_media', id, req.tenantId, 'Mídia');

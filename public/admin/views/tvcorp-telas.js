@@ -133,7 +133,9 @@ async function nowText(d) {
   return `${parts.join(' · ')}${zones.length ? ` · ${zones.join(', ')}` : ''}${shown.length ? ` · mostrou há pouco: ${shown.join(', ')}${r.lastPlays.at ? ` (${when(r.lastPlays.at)})` : ''}` : ''}`;
 }
 /** Como a tela está agora, em tamanho grande: a grade que vale, o layout, as playlists dela e o canal dela, ao vivo. */
-const verAgora = (d) => guard(async () => {
+/** O endereço que abre, em outra aba, a tela ao vivo (o que ela está passando agora, em tamanho grande). */
+const linkAoVivo = (d) => `${location.pathname}?agora=${d.id}#tvcorp/telas`;
+const verAgora = (d, { cheia = false } = {}) => guard(async () => {
   const r = await tapi(`/api/tvcorp/devices/${d.id}/now?full=1`);
   const lay = r?.block ? D().layouts.find((l) => l.id === r.block.layoutId) : null;
   if (!lay) { toast('Esta tela está no formato de sempre (nenhuma grade vale agora): não há layout para mostrar.', true); return; }
@@ -144,7 +146,15 @@ const verAgora = (d) => guard(async () => {
   const hid = porTela?.[d.id] ?? (lay.zones || []).find((z) => z.kind === 'video' && z.channel != null)?.channel ?? officeOf(d.officeId)?.channelId ?? null;
   const canalUrl = (Array.isArray(canais) ? canais : []).find((c) => c.id === Number(hid))?.url || null;
   const { abrirPreviaViva } = await import('./tvcorp-previa-viva.js');
-  await abrirPreviaViva(lay, { zonePlaylists: grade?.zonePlaylists || null, zoneItems: r.zones || null, canalUrl, titulo: `Agora na tela · ${d.name}` });
+  const { dlg } = await abrirPreviaViva(lay, { zonePlaylists: grade?.zonePlaylists || null, zoneItems: r.zones || null, canalUrl, titulo: `Agora na tela · ${d.name}`, cheia });
+  if (!cheia) return;
+  // a aba "ao vivo": confere a cada minuto; se a tela passou a outra grade ou a outros itens, monta de novo
+  const marca = JSON.stringify([r.block?.id, r.zones]);
+  const t = setInterval(async () => {
+    if (!dlg.isConnected || !dlg.open) { clearInterval(t); return; }
+    const n = await tapi(`/api/tvcorp/devices/${d.id}/now?full=1`).catch(() => null);
+    if (n && JSON.stringify([n.block?.id, n.zones]) !== marca) { clearInterval(t); dlg.close(); verAgora(d, { cheia: true })(); }
+  }, 60000);
 });
 /** Captura, agora e comandos de uma tela. */
 function deviceDialog(d, ctx = null) {
@@ -160,7 +170,7 @@ function deviceDialog(d, ctx = null) {
     el('dl', { class: 'pf-dl' },
       el('dt', { text: 'Unidade' }), el('dd', { text: officeOf(d.officeId)?.name || '—' }),
       el('dt', { text: 'Situação' }), el('dd', { text: sinceText(d) }),
-      el('dt', { text: 'Passando agora' }), el('dd', {}, nowBox, btns(btn('▶ Ver a tela agora', verAgora(d), 'small primary'))),
+      el('dt', { text: 'Passando agora' }), el('dd', {}, nowBox, btns(btn('▶ Ver a tela agora', verAgora(d), 'small primary'), el('a', { class: 'btn small', href: linkAoVivo(d), target: '_blank', rel: 'noopener', text: '↗ Abrir ao vivo em outra aba' }))),
       el('dt', { text: 'App' }), el('dd', { text: [d.appVersion || '—', d.model, d.android ? `Android ${d.android}` : '', d.net ? `rede ${d.net}` : ''].filter(Boolean).join(' · ') }),
       d.lastError ? el('dt', { text: 'Último erro' }) : null, d.lastError ? el('dd', { class: 'pf-err', text: erroLegivel(d.lastError) }) : null),
     programacaoDaTela(d, () => ctx?.reload?.()),
@@ -226,6 +236,13 @@ function paintMap(mapBox, ctx) {
 
 export default async function paintTelas(box, ctx) {
   const d = D();
+  // a aba aberta pelo link "Ao vivo" (?agora=<tela>): abre a tela ao vivo ocupando a janela, uma vez
+  const ag = Number(new URLSearchParams(location.search).get('agora'));
+  if (ag && !paintTelas.aberta) {
+    paintTelas.aberta = true;
+    const dev = d.devices.find((x) => x.id === ag);
+    if (dev) setTimeout(() => verAgora(dev, { cheia: true })(), 0); else toast('Esta tela não está nesta conta.', true);
+  }
   try { const r = await tapi('/api/tvcorp/rede/availability'); V.avail = new Map((r.devices || []).map((x) => [x.id, x])); } catch { /* fica a de antes */ }
   const reload = ctx.reload;
   // DIGITAL ISP · a PERMUTA (cliente final): as telas com a propaganda obrigatória do parceiro (só leitura aqui)
@@ -233,7 +250,8 @@ export default async function paintTelas(box, ctx) {
   const naPermuta = (x) => Boolean(pm && !x.revokedAt && (pm.scope === 'all' || pm.devices.includes(x.id)));
   const rows = d.devices.map((x) => {
     const o = officeOf(x.officeId); const st = statusOf(x); const av = V.avail.get(x.id);
-    const nowCell = el('td', {}, btn('Ver', guard(async (e) => { const b = e.target; b.disabled = true; try { put(nowCell, el('span', { class: 'small', text: await nowText(x) })); } catch { put(nowCell, el('span', { class: 'dim small', text: 'sem informação' })); } }), 'small'));
+    const aoVivo = el('a', { class: 'btn small tc-aovivo', href: linkAoVivo(x), target: '_blank', rel: 'noopener', title: 'Abre em outra aba, em tamanho grande, exatamente o que esta tela está passando agora (vídeo ao vivo e playlists)', text: '↗ Ao vivo' });
+    const nowCell = el('td', {}, el('div', { class: 'pf-btns left' }, btn('Ver', guard(async (e) => { const b = e.target; b.disabled = true; try { put(nowCell, el('span', { class: 'small', text: await nowText(x) }), ' ', aoVivo); } catch { put(nowCell, el('span', { class: 'dim small', text: 'sem informação' }), ' ', aoVivo); } }), 'small'), aoVivo));
     return el('tr', { class: x.revokedAt ? 'pf-gone' : '' },
       el('td', {}, dot(st), ' ', el('b', { text: x.name }), naPermuta(x) ? el('span', { class: 'tc-permuta', title: 'Propaganda obrigatória do parceiro: entra intercalada na playlist desta tela e não pode ser removida aqui.', text: 'Permuta' }) : null, el('div', { class: 'dim small', text: `#${x.id}${x.config?.volume != null ? ` · volume ${x.config.volume}` : ''}${x.config?.muted ? ' · sem som' : ''}` })),
       el('td', {}, STATUS[st] || st, el('div', { class: 'dim small', text: x.lastSeen ? ago(now() - x.lastSeen) : 'nunca' })),

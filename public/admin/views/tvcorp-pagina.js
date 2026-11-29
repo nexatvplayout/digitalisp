@@ -73,10 +73,31 @@ export function pageBuilder(m, images, onSaved, { preset = 'aviso', page = null,
     if (cv.height !== H) cv.height = H;
     cv.classList.toggle('port', st.page.orient === 'port');
     assets.need(st.page);
-    if (ctx) st.rects = drawPage(ctx, st.page, { imgs: assets.imgs, sel: st.sel, edit: true });
+    if (ctx) { st.rects = drawPage(ctx, st.page, { imgs: assets.imgs, sel: st.sel, edit: true }); guiasNaTela(ctx, W, H); }
     sizeTxt.textContent = `${W}×${H} · ${st.page.orient === 'port' ? 'em pé' : 'deitada'}`;
   }
   const sizeTxt = el('span', { class: 'dim small' });
+  // a grade e o ímã: só na prévia do editor (a imagem salva não leva nenhuma linha)
+  const PREF = 'disp.pagina.grade';
+  const grade = el('input', { type: 'checkbox', checked: localStorage.getItem(PREF) === '1', onchange: () => { localStorage.setItem(PREF, grade.checked ? '1' : '0'); redraw(); } });
+  const ima = el('input', { type: 'checkbox', checked: localStorage.getItem(`${PREF}.ima`) !== '0', onchange: () => localStorage.setItem(`${PREF}.ima`, ima.checked ? '1' : '0') });
+  function guiasNaTela(c, W, H) {
+    const t = Math.max(1, W / 960);
+    c.save();
+    if (grade.checked) {
+      // a cada 5% uma linha fina; a cada 25% mais forte; o centro em destaque
+      for (let p = 5; p < 100; p += 5) {
+        const forte = p % 25 === 0;
+        c.strokeStyle = p === 50 ? 'rgba(56,189,248,0.75)' : forte ? 'rgba(255,255,255,0.45)' : 'rgba(255,255,255,0.18)';
+        c.lineWidth = p === 50 || forte ? t * 2 : t;
+        const x = (p / 100) * W; const y = (p / 100) * H;
+        c.beginPath(); c.moveTo(x, 0); c.lineTo(x, H); c.moveTo(0, y); c.lineTo(W, y); c.stroke();
+      }
+    }
+    c.strokeStyle = '#f472b6'; c.lineWidth = t * 3; c.setLineDash?.([t * 10, t * 6]);
+    for (const [k, v] of st.guias || []) { c.beginPath(); if (k === 'v') { c.moveTo(v, 0); c.lineTo(v, H); } else { c.moveTo(0, v); c.lineTo(W, v); } c.stroke(); }
+    c.restore();
+  }
 
   /* ---- o formato, o modelo e o fundo */
   const orient = el('select', { 'aria-label': 'Formato da tela', onchange: () => { st.page.orient = orient.value; redraw(); } },
@@ -189,19 +210,51 @@ export function pageBuilder(m, images, onSaved, { preset = 'aviso', page = null,
     for (let k = st.rects.length - 1; k >= 0; k--) { const r = st.rects[k]; if (x >= r.x - grip && x <= r.x + r.w + grip && y >= r.y - grip && y <= r.y + r.h + grip) { i = k; break; } }
     if (i < 0) return;
     const r = st.rects[i]; const b = st.page.blocks[i];
-    drag = { i, x, y, bx: b.x, by: b.y, bw: b.w, size: Math.abs(x - (r.x + r.w)) < grip * 1.5 && Math.abs(y - (r.y + r.h)) < grip * 1.5 };
+    drag = { i, x, y, bx: b.x, by: b.y, bw: b.w, rw: r.w, rh: r.h, size: Math.abs(x - (r.x + r.w)) < grip * 1.5 && Math.abs(y - (r.y + r.h)) < grip * 1.5 };
     cv.setPointerCapture?.(e.pointerId);
     if (st.sel !== i) select(i);
   });
+  /**
+   * O ímã: a borda, o meio ou o fim do bloco gruda no centro da página, nos quartos, nas margens (5%) e nas bordas e meios
+   * dos outros blocos quando chega perto (12 pontos da tela). Segurar Alt solta o ímã. Devolve a posição e as guias.
+   */
+  const snap = (pos, len, alvos, tol) => {
+    let best = null;
+    for (const [k, off] of [['ini', 0], ['meio', len / 2], ['fim', len]]) {
+      for (const a of alvos) { const d = a - (pos + off); if (Math.abs(d) <= tol && (!best || Math.abs(d) < Math.abs(best.d))) best = { d, a, k }; }
+    }
+    return best ? { pos: pos + best.d, guia: best.a } : { pos, guia: null };
+  };
   cv.addEventListener('pointermove', (e) => {
     if (!drag) return;
     const [x, y, W, H] = at(e); const b = st.page.blocks[drag.i];
     const dx = ((x - drag.x) / W) * 100; const dy = ((y - drag.y) / H) * 100;
-    if (drag.size) b.w = Math.round(Math.min(100, Math.max(2, drag.bw + dx)) * 2) / 2;
-    else { b.x = Math.round(Math.min(100, Math.max(-50, drag.bx + dx)) * 2) / 2; b.y = Math.round(Math.min(100, Math.max(-50, drag.by + dy)) * 2) / 2; }
+    const tol = (12 * W) / (cv.getBoundingClientRect().width || W);
+    const outros = st.rects.filter((_, k) => k !== drag.i);
+    st.guias = [];
+    if (drag.size) {
+      let w = Math.min(100, Math.max(2, drag.bw + dx));
+      if (ima.checked && !e.altKey) {
+        // a borda direita gruda nos mesmos alvos
+        const left = (b.x / 100) * W; const s = snap(left + (w / 100) * W, 0, [W / 2, W * 0.75, W * 0.95, W, ...outros.flatMap((o) => [o.x, o.x + o.w])], tol);
+        if (s.guia != null) { w = ((s.pos - left) / W) * 100; st.guias.push(['v', s.guia]); }
+      }
+      b.w = Math.round(Math.min(100, Math.max(2, w)) * 10) / 10;
+    } else {
+      let nx = Math.min(100, Math.max(-50, drag.bx + dx)); let ny = Math.min(100, Math.max(-50, drag.by + dy));
+      if (ima.checked && !e.altKey) {
+        const ax = [0, W * 0.05, W * 0.25, W / 2, W * 0.75, W * 0.95, W, ...outros.flatMap((o) => [o.x, o.x + o.w / 2, o.x + o.w])];
+        const ay = [0, H * 0.05, H * 0.25, H / 2, H * 0.75, H * 0.95, H, ...outros.flatMap((o) => [o.y, o.y + o.h / 2, o.y + o.h])];
+        const sx = snap((nx / 100) * W, drag.rw, ax, tol); const sy = snap((ny / 100) * H, drag.rh, ay, tol);
+        nx = (sx.pos / W) * 100; ny = (sy.pos / H) * 100;
+        if (sx.guia != null) st.guias.push(['v', sx.guia]);
+        if (sy.guia != null) st.guias.push(['h', sy.guia]);
+      }
+      b.x = Math.round(nx * 10) / 10; b.y = Math.round(ny * 10) / 10;
+    }
     redraw();
   });
-  const drop = () => { if (drag) { drag = null; paintProps(); } };
+  const drop = () => { if (drag) { drag = null; st.guias = []; redraw(); paintProps(); } };
   cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
 
   /* ---- nome, tempo e dono */
@@ -221,7 +274,10 @@ export function pageBuilder(m, images, onSaved, { preset = 'aviso', page = null,
       label('Bloco escolhido'), propsBox,
       label('Na biblioteca'), el('div', { class: 'pf-grid two' }, f('Segundos na tela', seconds), f('De quem é', office)), f('Nome', title)),
     el('div', { class: 'tc-pg-main' },
-      el('div', { class: 'tc-live-bar' }, sizeTxt, btn('Tela cheia', () => { stage.requestFullscreen?.(); }, 'small')),
+      el('div', { class: 'tc-live-bar' }, sizeTxt,
+        el('label', { class: 'pf-check tc-pg-opt', title: 'Linhas a cada 5% (mais fortes a cada 25%) e o centro, só aqui na prévia' }, grade, el('span', { text: 'Grade' })),
+        el('label', { class: 'pf-check tc-pg-opt', title: 'O bloco gruda no centro, nos quartos, nas margens e nos outros blocos ao arrastar (segure Alt para soltar)' }, ima, el('span', { text: 'Ímã' })),
+        btn('Tela cheia', () => { stage.requestFullscreen?.(); }, 'small')),
       stage,
       note('A prévia é a página no tamanho da TV. Arraste um bloco para mudar de lugar; puxe o quadradinho do canto para mudar a largura. Ao salvar, a página vira uma imagem da biblioteca: ponha numa playlist (inclusive a das zonas "Aviso do síndico" e "avisos" dos layouts de elevador) e todas as TVs mostram igual.'))), {
     wide: true,

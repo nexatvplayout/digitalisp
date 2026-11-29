@@ -16,6 +16,12 @@ test('o catálogo dos modelos: 100 artes com arquivo e miniatura', () => {
     assert.ok(m.nome && m.setor && /^\d{3}-[a-z0-9-]+\.jpg$/.test(m.arquivo), JSON.stringify(m));
     assert.ok(fs.existsSync(new URL(`../modelos-slides/${m.arquivo}`, import.meta.url)), m.arquivo);
     assert.ok(fs.existsSync(new URL(`../modelos-slides/mini/${m.arquivo}`, import.meta.url)), `mini ${m.arquivo}`);
+    // a versão sem o quadrado da logo e sem a faixa (opcional no painel)
+    if (m.semMolduras) {
+      assert.ok(fs.existsSync(new URL(`../modelos-slides/sem/${m.arquivo}`, import.meta.url)), `sem ${m.arquivo}`);
+      assert.ok(fs.existsSync(new URL(`../modelos-slides/sem/mini/${m.arquivo}`, import.meta.url)), `sem mini ${m.arquivo}`);
+    }
+    assert.ok(m.logo && m.faixa, `molduras de ${m.id}`);
   }
 });
 
@@ -42,5 +48,11 @@ test('usar um modelo põe a arte na biblioteca da conta', { timeout: 300000 }, a
   assert.equal(u.data.width, 1920);
   const lib = await R.api('GET', '/api/tvcorp/media');
   assert.ok(JSON.stringify(lib.data).includes(m.nome), 'a arte está na biblioteca');
+  const sem = l.data.find((x) => x.semMolduras);
+  if (sem) {
+    const u2 = await R.api('POST', `/api/tvcorp/modelos-slides/${sem.id}/usar`, { molduras: false, title: 'Sem molduras' });
+    assert.equal(u2.status, 201, JSON.stringify(u2.data));
+    assert.equal(u2.data.title, 'Sem molduras');
+  }
   assert.equal((await R.api('POST', '/api/tvcorp/modelos-slides/999/usar', {})).status, 404);
 });

@@ -137,7 +137,9 @@ export const decideMedia = (m, ok, onSaved) => guard(async () => {
 });
 
 /* os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): por setor; "Usar" põe a arte na biblioteca da conta */
-const PRONTOS = { aberto: false, setor: '', lista: null };
+const PRONTOS = { aberto: false, setor: '', lista: null, molduras: localStorage.getItem('disp.modelos.molduras') === '1' };
+/** A arte do modelo com ou sem as molduras (o quadrado da logo e a faixa de baixo); mini: a miniatura. */
+const arteDo = (m, mini = false) => `/modelos-slides/${!PRONTOS.molduras && m.semMolduras ? 'sem/' : ''}${mini ? 'mini/' : ''}${m.arquivo}`;
 /** A proporção (largura/altura) da logomarca da conta, ou null sem logomarca. */
 async function proporcaoDaLogo() {
   const u = await tblob('/api/tvcorp/settings/logo').catch(() => null);
@@ -148,7 +150,7 @@ async function proporcaoDaLogo() {
  * O desenho para editar um modelo: a arte de fundo (já na biblioteca), a logomarca DENTRO da moldura vazia da arte (m.logo,
  * em %: cabe inteira, centrada, com folga) e o texto centrado na faixa de baixo (m.faixa; letra clara na faixa escura).
  */
-function paginaDoModelo(mediaId, m, aspecto) {
+function paginaDoModelo(mediaId, m, aspecto, molduras = true) {
   const [W, H] = [1920, 1080];
   const L = m.logo || { x: 1.5, y: 2.2, w: 22.5, h: 17 };
   const F = m.faixa || { x: 1, y: 86, w: 98, h: 12 };
@@ -159,7 +161,9 @@ function paginaDoModelo(mediaId, m, aspecto) {
   const th = (size * 1.25 * 100) / H; // a altura da linha de texto, em %
   return { orient: 'land', bg: { type: 'photo', media: mediaId, veil: 0 }, blocks: [
     { ...newBlock('logo', 'land'), x: +(L.x + (L.w - w) / 2).toFixed(2), y: +(L.y + (L.h - h) / 2).toFixed(2), w: +w.toFixed(2) },
-    { ...newBlock('text', 'land'), x: +(F.x + 2).toFixed(2), y: +(F.y + (F.h - th) / 2).toFixed(2), w: +(F.w - 4).toFixed(2), text: 'Seu telefone · seu endereço · @seuperfil', size, bold: true, lh: 1.25, color: m.faixaEscura ? '#ffffff' : '#111111' }] };
+    { ...newBlock('text', 'land'), x: +(F.x + 2).toFixed(2), y: +(F.y + (F.h - th) / 2).toFixed(2), w: +(F.w - 4).toFixed(2), text: 'Seu telefone · seu endereço · @seuperfil', size, bold: true, lh: 1.25,
+      // sem a faixa: letra branca numa tarja escura, para ler em cima de qualquer foto
+      ...(molduras ? { color: m.faixaEscura ? '#ffffff' : '#111111' } : { color: '#ffffff', box: 'box', boxColor: '#000000', boxAlpha: 55, radius: 14, pad: 14 }) }] };
 }
 /**
  * Ver grande na mesma tela: ‹ › (e as setas do teclado) passam pela lista; Esc, Fechar ou o fundo fecham.
@@ -205,8 +209,8 @@ function verGrande(lista, inicio, { usar, editar }) {
   const acao = (fn, m, fechar) => () => { fechar(); fn(m)(); };
   visualizador(lista, inicio, {
     rotulo: 'Modelo de slide',
-    pintar: (m) => ({ el: el('img', { class: 'tc-pr-big', src: `/modelos-slides/${m.arquivo}`, alt: m.nome }), nome: m.nome, info: m.setor }),
-    proximo: (m) => { new Image().src = `/modelos-slides/${m.arquivo}`; },
+    pintar: (m) => ({ el: el('img', { class: 'tc-pr-big', src: arteDo(m), alt: m.nome }), nome: m.nome, info: m.setor }),
+    proximo: (m) => { new Image().src = arteDo(m); },
     botoes: (m, fechar) => [btn('Usar', acao(usar, m, fechar), 'small primary'), btn('Editar', acao(editar, m, fechar), 'small')],
   });
 }
@@ -236,18 +240,19 @@ function modelosProntos(again, images) {
   const setor = el('select', { 'aria-label': 'Setor dos modelos' });
   const conta = el('span', { class: 'dim small' });
   const usar = (m) => guard(async () => {
-    await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: {} });
+    await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { molduras: PRONTOS.molduras } });
     toast(`"${m.nome}" foi para a biblioteca. Ponha numa playlist para ir às telas.`);
     await again();
   });
   const editar = (m) => guard(async () => {
     // a arte vai para a biblioteca como o fundo; o construtor de páginas abre com ela, a logomarca e a faixa de texto
     // (o fundo deste modelo que já está na biblioteca serve de novo: editar duas vezes não duplica a arte)
-    const titulo = `Fundo: ${m.nome}`.slice(0, LIMITS.name);
+    const mold = PRONTOS.molduras || !m.semMolduras;
+    const titulo = `Fundo: ${m.nome}${mold ? '' : ' (sem molduras)'}`.slice(0, LIMITS.name);
     const fundo = images.find((x) => x.title === titulo && !x.fields?.page)
-      || await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { title: titulo } });
+      || await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { title: titulo, molduras: mold } });
     const aspecto = await proporcaoDaLogo();
-    pageBuilder(null, [fundo, ...images.filter((x) => x.id !== fundo.id)], again, { page: paginaDoModelo(fundo.id, m, aspecto), name: m.nome });
+    pageBuilder(null, [fundo, ...images.filter((x) => x.id !== fundo.id)], again, { page: paginaDoModelo(fundo.id, m, aspecto, mold), name: m.nome });
   });
   const visiveis = () => (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || m.setor === PRONTOS.setor);
   const draw = () => {
@@ -255,7 +260,7 @@ function modelosProntos(again, images) {
     conta.textContent = `${l.length} modelo(s)`;
     grid.replaceChildren(...l.map((m, i) => el('div', { class: 'tc-mcard' },
       el('button', { type: 'button', class: 'tc-thumb tc-pr-thumb', title: 'Ver grande', 'aria-label': `Ver grande: ${m.nome}`, onclick: () => verGrande(l, i, { usar, editar }) },
-        el('img', { src: `/modelos-slides/mini/${m.arquivo}`, alt: m.nome, loading: 'lazy' })),
+        el('img', { src: arteDo(m, true), alt: m.nome, loading: 'lazy' })),
       el('div', { class: 'tc-mcard-b' }, el('b', { text: m.nome }), el('div', { class: 'dim small', text: m.setor }),
         el('div', { class: 'pf-btns left' },
           btn('Usar', usar(m), 'small primary'),
@@ -269,9 +274,11 @@ function modelosProntos(again, images) {
     draw();
   };
   setor.addEventListener('change', () => { PRONTOS.setor = setor.value; draw(); });
+  // o quadrado da logo e a faixa de baixo das artes: opcionais (desligados = a arte limpa)
+  const molduras = el('input', { type: 'checkbox', checked: PRONTOS.molduras, onchange: () => { PRONTOS.molduras = molduras.checked; localStorage.setItem('disp.modelos.molduras', molduras.checked ? '1' : '0'); draw(); } });
   const d = el('details', { class: 'tc-prontos-box' },
     el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (100 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
-    el('div', { class: 'pf-bar' }, setor, conta),
+    el('div', { class: 'pf-bar' }, setor, el('label', { class: 'pf-check', title: 'O quadrado vazio para a logomarca (em cima) e a faixa vazia embaixo' }, molduras, el('span', { text: 'Mostrar o quadrado da logo e a faixa de baixo' })), conta),
     note('Usar: a arte entra na sua biblioteca como está (1920×1080). Editar: abre a arte no construtor de páginas para pôr a sua logomarca, telefone, endereço e outros textos; ao salvar, a página pronta vai para a biblioteca. Clique na arte para ver grande e passe pelos modelos com as setas.'),
     grid);
   d.open = PRONTOS.aberto;
