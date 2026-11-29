@@ -9,7 +9,7 @@
  */
 (function (raiz) {
   'use strict';
-  var N = raiz.TelasNucleo, A = raiz.TelasArmazem, P = raiz.TelasPlataforma, F = raiz.TelasFila;
+  var N = raiz.TelasNucleo, A = raiz.TelasArmazem, P = raiz.TelasPlataforma, F = raiz.TelasFila, Lg = raiz.TelasLegenda;
 
   var params = {};
   location.search.replace(/^\?/, '').split('&').forEach(function (p) {
@@ -425,7 +425,24 @@
     if (!forcar && id === est.bloco) return;
     est.bloco = id;
     est.fonte = est.atual.stream.hls && est.online ? 'hls' : 'offline';
+    aplicarGiro(b);
     telaObj.mostrar(est.atual, b);
+  }
+
+  /**
+   * Girar a tela (menu → Girar a tela; o mesmo do app Android): o palco (conteúdo, ao vivo, legenda e alerta) gira 0, 90,
+   * 180 ou 270 graus; com 90/270 ele troca a largura pela altura para ocupar a tela inteira. Automático: o layout em pé
+   * numa TV deitada gira 90.
+   */
+  function aplicarGiro(bloco) {
+    var W = window.innerWidth || 1920, H = window.innerHeight || 1080;
+    var ang = N.anguloGiro(A.ler('giro', N.GIRO_AUTO), 90, !!(bloco && bloco.layout && bloco.layout.retrato), H > W);
+    est.giro = ang;
+    var e = N.estiloGiro(ang, W, H), p = $('palco');
+    if (!p) return;
+    if (!ang) { p.style.left = p.style.top = p.style.width = p.style.height = ''; p.style.webkitTransform = p.style.transform = ''; }
+    else { p.style.left = e.left; p.style.top = e.top; p.style.width = e.width; p.style.height = e.height; p.style.webkitTransform = e.transform; p.style.transform = e.transform; }
+    p.classList.toggle('giro-lado', N.giroTroca(ang));
   }
 
   function alertas(lista) {
@@ -625,6 +642,14 @@
     desenharMenu();
     $('menu').hidden = false;
   }
+  // as linhas dos ajustes: a entrada HDMI, o tamanho da imagem, o giro da tela, a legenda e o diagnóstico
+  var LINHAS = 5, L_MARGEM = 1, L_GIRO = 2, L_LEGENDA = 3, L_DIAG = 4;
+  /** As opções do ajuste Legenda agora: desligada, português e os idiomas do guia do canal no ar (ou a do próprio stream). */
+  function opcoesLegenda() {
+    var leg = ctxTela.legenda, vivo = ctxTela.aoVivo;
+    return Lg.opcoesLegenda(!!(leg && leg.temGuia()), leg ? leg.idiomas() : [], !!(vivo && vivo.legendaPropria));
+  }
+  function escolhaLegenda() { return Lg.limparEscolha(A.ler('legenda', null)); }
   function abrirAjustes() {
     ctxTela.hdmi = ctxTela.hdmi || (raiz.TelasHdmi ? raiz.TelasHdmi.criar() : null);
     var listar = ctxTela.hdmi ? ctxTela.hdmi.entradas : function (cb) { cb(N.entradasHdmi(null)); };
@@ -664,9 +689,32 @@
     var mgs = el2('div', 'menu-opcoes');
     N.MARGENS.forEach(function (v) { mgs.appendChild(el2('div', 'menu-op' + (v === mg ? ' sel' : '') + (menu.linha === 1 && v === mg ? ' foco' : ''), v + '%')); });
     m.appendChild(mgs);
-    m.appendChild(el2('div', 'menu-item' + (menu.linha === 2 ? ' ativo' : ''), (menu.linha === 2 ? '▶ ' : '') + 'Ver o diagnóstico (OK)'));
-    m.appendChild(el2('div', 'menu-dica', (ctxTela.hdmi && ctxTela.hdmi.disponivel() ? '' : 'Esta TV não mostra a entrada HDMI pelo app. ') +
-      '▲ ▼ escolhe o ajuste · ◀ ▶ muda · OK salva a entrada · Voltar fecha. Aumente a margem se a TV cortar as bordas.'));
+    var gi = N.limparGiro(A.ler('giro', N.GIRO_AUTO));
+    m.appendChild(el2('div', 'menu-item' + (menu.linha === L_GIRO ? ' ativo' : ''), 'Girar a tela'));
+    var gs = el2('div', 'menu-opcoes');
+    N.GIROS.forEach(function (v) {
+      gs.appendChild(el2('div', 'menu-op' + (v === gi ? ' sel' : '') + (menu.linha === L_GIRO && v === gi ? ' foco' : ''),
+        v === N.GIRO_AUTO ? 'Automático' : v + '°'));
+    });
+    m.appendChild(gs);
+    var ol = opcoesLegenda(), lv = escolhaLegenda();
+    if (ol.indexOf(lv) < 0) ol.push(lv); // a escolha guardada aparece mesmo fora da lista de agora (outro programa no ar)
+    m.appendChild(el2('div', 'menu-item' + (menu.linha === L_LEGENDA ? ' ativo' : ''), 'Legenda do ao vivo'));
+    var ls = el2('div', 'menu-opcoes');
+    ol.forEach(function (v) {
+      ls.appendChild(el2('div', 'menu-op' + (v === lv ? ' sel' : '') + (menu.linha === L_LEGENDA && v === lv ? ' foco' : ''), Lg.nomeIdioma(v)));
+    });
+    m.appendChild(ls);
+    m.appendChild(el2('div', 'menu-item' + (menu.linha === L_DIAG ? ' ativo' : ''), (menu.linha === L_DIAG ? '▶ ' : '') + 'Ver o diagnóstico (OK)'));
+    var dica = (ctxTela.hdmi && ctxTela.hdmi.disponivel() ? '' : 'Esta TV não mostra a entrada HDMI pelo app. ') +
+      '▲ ▼ escolhe o ajuste · ◀ ▶ muda · OK salva a entrada · Voltar fecha. Aumente a margem se a TV cortar as bordas.';
+    if (menu.linha === L_GIRO) dica = gi === N.GIRO_AUTO ? 'Automático: só o layout em pé gira (90°) numa TV deitada. ◀ ▶ muda, na hora.' : 'A tela gira ' + gi + '° em qualquer layout. Vale nesta TV. ◀ ▶ muda, na hora.';
+    if (menu.linha === L_LEGENDA) {
+      dica = ctxTela.legenda && ctxTela.legenda.temGuia()
+        ? 'Os idiomas do programa no ar (a original e as traduções do canal). ◀ ▶ muda. Vale nesta TV.'
+        : (ol.length > 1 ? 'Este canal não lista traduções: só a legenda que o próprio canal entrega. ◀ ▶ muda.' : 'O ao vivo de agora não traz legenda que esta TV mostre.');
+    }
+    m.appendChild(el2('div', 'menu-dica', dica));
   }
   function fecharMenu() { menu.aberto = false; menu.senha = ''; $('menu').hidden = true; }
   function digitoMenu(d) {
@@ -689,10 +737,29 @@
       desenharMenu();
       return;
     }
-    if (k === 'UP') { menu.linha = (menu.linha + 2) % 3; desenharMenu(); return; }
-    if (k === 'DOWN') { menu.linha = (menu.linha + 1) % 3; desenharMenu(); return; }
-    if (menu.linha === 2) { if (k === 'OK') { fecharMenu(); diagnostico(); } return; }
-    if (menu.linha === 1) {
+    if (k === 'UP') { menu.linha = (menu.linha + LINHAS - 1) % LINHAS; desenharMenu(); return; }
+    if (k === 'DOWN') { menu.linha = (menu.linha + 1) % LINHAS; desenharMenu(); return; }
+    if (menu.linha === L_DIAG) { if (k === 'OK') { fecharMenu(); diagnostico(); } return; }
+    if (menu.linha === L_GIRO) {
+      // o giro: muda e redesenha na hora (fica gravado no aparelho)
+      if (k === 'OK') { fecharMenu(); return; }
+      if (k !== 'LEFT' && k !== 'RIGHT') return;
+      A.gravar('giro', N.proximoGiro(A.ler('giro', N.GIRO_AUTO), k === 'LEFT' ? -1 : 1));
+      desenhar(true);
+      desenharMenu();
+      return;
+    }
+    if (menu.linha === L_LEGENDA) {
+      if (k === 'OK') { fecharMenu(); return; }
+      if (k !== 'LEFT' && k !== 'RIGHT') return;
+      var ol = opcoesLegenda(), j = ol.indexOf(escolhaLegenda());
+      j = j < 0 ? 0 : (j + (k === 'LEFT' ? ol.length - 1 : 1)) % ol.length;
+      A.gravar('legenda', ol[j]);
+      if (ctxTela.legenda) ctxTela.legenda.passo();
+      desenharMenu();
+      return;
+    }
+    if (menu.linha === L_MARGEM) {
       // o tamanho da imagem: muda e redesenha na hora (fica gravado no aparelho)
       var i = N.MARGENS.indexOf(ctxTela.margem());
       if (k === 'LEFT') i = Math.max(0, i - 1);
@@ -754,6 +821,9 @@
         ['Entrada HDMI', 'HDMI ' + ctxTela.hdmiEntrada() + (ctxTela.hdmi && ctxTela.hdmi.disponivel() ? '' : ' (esta TV não mostra pelo app)')],
         ['Menu', 'tecla verde ou ↑ ↑ ↓ ↓ OK (pede a senha)'],
         ['Margem da tela', ctxTela.margem() + '%'],
+        ['Girar a tela', 'escolhido ' + N.rotuloGiro(A.ler('giro', N.GIRO_AUTO), 90) + '; aplicado ' + (est.giro || 0) + '°'],
+        ['Legenda', Lg.nomeIdioma(escolhaLegenda()) + (ctxTela.aoVivo && ctxTela.aoVivo.legendaPropria ? '' : ' (esta TV não mostra a legenda do próprio canal)')],
+        ['Guia das legendas', ctxTela.legenda ? ctxTela.legenda.resumo() : '—'],
         ['Último erro', est.erro || '—']
       ];
       $('diag-lista').innerHTML = '';
@@ -786,7 +856,18 @@
       mudo: function () { return ctxTela.mudo; },
       volume: function () { return ctxTela.volume; },
       agora: function () { return Date.now(); },
-      aoErro: function (m) { erro('ao vivo (' + ctxTela.aoVivo.motor + '): ' + m); }
+      aoErro: function (m) { erro('ao vivo (' + ctxTela.aoVivo.motor + '): ' + m); },
+      giro: function () { return est.giro || 0; },
+      aoTextoLegenda: function (t) { if (ctxTela.legenda) ctxTela.legenda.textoProprio(t); }
+    });
+    ctxTela.giro = function () { return est.giro || 0; };
+    // a legenda do ao vivo: as traduções do guia do canal (ou a do próprio stream), no idioma escolhido no menu
+    ctxTela.legenda = Lg.criar($('legenda-tv'), {
+      hls: function () { return ctxTela.aoVivo.url(); },
+      escolha: function () { return A.ler('legenda', null); },
+      propria: function (sim) { ctxTela.aoVivo.legenda(sim); },
+      retangulo: function () { return ctxTela.aoVivo.retangulo(); },
+      agora: function () { return Date.now(); }
     });
     // a rádio de fundo do layout sem vídeo (layout.audio)
     // a entrada HDMI da TV nas zonas 'hdmi' (só Samsung); a escolhida no menu fica no aparelho (padrão: HDMI 1)

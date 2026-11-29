@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.36';
+  var VERSAO = '1.0.38';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -935,7 +935,60 @@
     return h.hex() === MENU_HASH;
   }
 
+  // ------------------------------------------------------------------ girar a tela (o mesmo do app Android: core/ScreenTurn)
+  // Automático (o de sempre: só o layout em pé numa TV deitada gira, para o lado do automático) ou um giro fixo de 0, 90,
+  // 180 ou 270 graus para qualquer layout: a TV pendurada de cabeça para baixo (180) ou de lado (90/270).
+  var GIRO_AUTO = -1;
+  /** A ordem do ajuste: automático e depois os giros fixos. */
+  var GIROS = [GIRO_AUTO, 0, 90, 180, 270];
+  function limparGiro(v) { var n = Number(v); return v !== null && v !== '' && GIROS.indexOf(n) >= 0 ? n : GIRO_AUTO; }
+  function proximoGiro(v, passo) {
+    var i = GIROS.indexOf(limparGiro(v)), n = GIROS.length;
+    return GIROS[(i + (passo === -1 ? n - 1 : 1)) % n];
+  }
+  /**
+   * O giro da tela em graus. giro: o do ajuste; ladoAuto: o lado do automático (90/270); layoutEmPe: o layout é em pé;
+   * telaEmPe: a saída da TV já é em pé.
+   */
+  function anguloGiro(giro, ladoAuto, layoutEmPe, telaEmPe) {
+    var g = limparGiro(giro);
+    if (g === GIRO_AUTO) return layoutEmPe && !telaEmPe ? (Number(ladoAuto) === 270 ? 270 : 90) : 0;
+    return g;
+  }
+  /** Com 90 ou 270 a tela troca a largura pela altura. */
+  function giroTroca(angulo) { return angulo === 90 || angulo === 270; }
+  function rotuloGiro(giro, ladoAuto) {
+    var g = limparGiro(giro);
+    if (g === GIRO_AUTO) return 'Automático (layout em pé gira ' + (Number(ladoAuto) === 270 ? 270 : 90) + '°)';
+    if (g === 0) return '0° (sem girar)';
+    return g + '°';
+  }
+  /**
+   * O estilo do palco (o contêiner que gira) numa tela W × H (px): com 90/270 ele tem H de largura e W de altura, centrado,
+   * e o rotate() deixa ele ocupando a tela inteira.
+   */
+  function estiloGiro(angulo, W, H) {
+    var a = giroTroca(angulo) ? angulo : (angulo === 180 ? 180 : 0);
+    var w = giroTroca(a) ? H : W, h = giroTroca(a) ? W : H;
+    return { left: Math.round((W - w) / 2) + 'px', top: Math.round((H - h) / 2) + 'px', width: w + 'px', height: h + 'px',
+      transform: a ? 'rotate(' + a + 'deg)' : '' };
+  }
+  /**
+   * Um retângulo em % do palco girado ({x, y, w, h}) em % da tela de verdade: para o que a página não gira (o plano de vídeo
+   * do AVPlay e a janela da entrada HDMI, desenhados pela TV). rotate() do CSS gira no sentido horário.
+   */
+  function retanguloGirado(r, angulo) {
+    var o = {}, k;
+    for (k in r) if (Object.prototype.hasOwnProperty.call(r, k)) o[k] = r[k];
+    if (angulo === 90) { o.x = 100 - (r.y + r.h); o.y = r.x; o.w = r.h; o.h = r.w; }
+    else if (angulo === 270) { o.x = r.y; o.y = 100 - (r.x + r.w); o.w = r.h; o.h = r.w; }
+    else if (angulo === 180) { o.x = 100 - (r.x + r.w); o.y = 100 - (r.y + r.h); }
+    return o;
+  }
+
   return {
+    GIRO_AUTO: GIRO_AUTO, GIROS: GIROS, limparGiro: limparGiro, proximoGiro: proximoGiro, anguloGiro: anguloGiro,
+    giroTroca: giroTroca, rotuloGiro: rotuloGiro, estiloGiro: estiloGiro, retanguloGirado: retanguloGirado,
     MARGENS: MARGENS, limparMargem: limparMargem, janelaMargem: janelaMargem, senhaMenuOk: senhaMenuOk,
     VERSAO: VERSAO, TETO: TETO, ZONAS: ZONAS, ITENS: ITENS,
     urlPermitida: urlPermitida, origem: origem, arquivo: arquivo, lerMarca: lerMarca, lerConfig: lerConfig,

@@ -3,6 +3,12 @@ html, body { margin: 0; height: 100%; overflow: hidden; background: #000; color:
   font-family: "Samsung One", "LG Smart UI", Roboto, "Segoe UI", Arial, sans-serif; }
 [hidden] { display: none !important; }
 
+/* o palco (Girar a tela): a tela inteira sem giro; girado, o app põe tamanho, posição e rotate() (TelasNucleo.estiloGiro) */
+#palco { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; -webkit-transform-origin: 50% 50%; transform-origin: 50% 50%; }
+/* a legenda do ao vivo (as traduções do guia do canal ou a do próprio stream em texto), por cima do vídeo */
+#legenda-tv { position: absolute; z-index: 4; text-align: center; pointer-events: none; font-size: 3.4vh; line-height: 1.25; }
+#legenda-tv span { display: inline-block; max-width: 100%; box-sizing: border-box; padding: .15em .5em; border-radius: .2em;
+  background: rgba(0, 0, 0, .72); color: #fff; white-space: pre-line; word-wrap: break-word; }
 #conteudo { position: absolute; inset: 0; left: 0; top: 0; right: 0; bottom: 0; overflow: hidden; }
 .zona { position: absolute; overflow: hidden; }
 /* videowall: o quadro do conjunto inteiro, maior que a tela e deslocado; #conteudo recorta a janela desta TV */
@@ -133,3 +139,14 @@ img.kenburns { animation: kenburns 10s linear both; transform-origin: 50% 50%; }
 .tvc-z-queue span.tvc-z-qlast { font-size: 2.4vh; opacity: .8; padding: .3vh .8vw; border-radius: 1vh; background: rgba(255, 255, 255, .1); }
 /* DIGITAL ISP: o vídeo ao vivo do YouTube na zona de vídeo */
 iframe.midia.yt { border: 0; display: block; }
+/* Girar a tela de lado (90/270): o palco tem a altura da tela como largura; o que era medido pela largura (vw) passa a
+   ser pela altura (vh), que agora é a largura do palco */
+#palco.giro-lado #alerta { padding: 6vh; }
+#palco.giro-lado #alerta-cabeca { font-size: 3.4vh; margin-bottom: 2vh; }
+#palco.giro-lado #alerta-titulo { font-size: 11vh; margin-bottom: 2vh; }
+#palco.giro-lado #alerta-texto { font-size: 5vh; }
+#palco.giro-lado #codigo { padding: 5vh; }
+#palco.giro-lado #codigo-cabeca { font-size: 2.4vh; margin-bottom: 2vh; }
+#palco.giro-lado #codigo-titulo { font-size: 10vh; margin-bottom: 2vh; }
+#palco.giro-lado #codigo-texto { font-size: 4vh; margin-bottom: 1.5vh; }
+#palco.giro-lado #codigo-local { font-size: 5vh; }
