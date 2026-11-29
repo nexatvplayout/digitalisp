@@ -18,6 +18,7 @@ import { clientesDe, setTipoTopo } from './contas.js';
 const tiposTopo = async () => new Map((await db.all("SELECT tenant_id, tipo FROM isp_conta WHERE tipo = 'final'")).map((x) => [Number(x.tenant_id), x.tipo]));
 const TIPO_OK = (v) => (v === 'final' ? 'final' : 'revenda');
 import { contasComPrefeitura, ligarPrefeitura } from './prefeitura-contas.js';
+import { contasComMarca, ligarMarca } from './marca-contas.js'; // a marca própria (logo e domínio da conta), conta por conta
 import { demoLigada, ligarDemo } from './demo-contas.js'; // os layouts de demonstração, só nas contas ligadas // o módulo Prefeitura, conta por conta
 
 const { fail } = T;
@@ -103,8 +104,9 @@ export function mountPlataforma(app) {
     const c = await countsByTenant();
     const ex = new Map((await db.all('SELECT * FROM isp_revenda')).map((x) => [Number(x.tenant_id), x]));
     const tipos = await tiposTopo();
+    const marcas = await contasComMarca();
     res.json(rows.map((t) => ({
-      ...T.tenantDto(t, plans.get(Number(t.plan_id))), tipo: tipos.get(Number(t.id)) || 'revenda',
+      ...T.tenantDto(t, plans.get(Number(t.plan_id))), tipo: tipos.get(Number(t.id)) || 'revenda', marcaPropria: marcas.has(Number(t.id)),
       ...extrasDto(ex.get(Number(t.id))),
       uso: { telas: c.telas.get(Number(t.id)) || 0, unidades: c.unidades.get(Number(t.id)) || 0, usuarios: c.usuarios.get(Number(t.id)) || 0 },
     })));
@@ -150,6 +152,7 @@ export function mountPlataforma(app) {
     try {
       await saveExtras(id, b);
       if (tipo === 'final') await setTipoTopo(id, 'final');
+      if (b.marcaPropria === true) await ligarMarca(id, true); // a marca própria ligada já na criação
       const adminGroup = await access.createTenantGroups(id);
       await access.createUser({ username: adminUsername, name: text(b.contactName, 80) || adminUsername, password: adminPassword, mustChange: b.mustChange !== false, groupIds: [adminGroup] }, id);
     } catch (err) { // desfaz o cadastro pela metade
@@ -162,9 +165,9 @@ export function mountPlataforma(app) {
       T.invalidateTenants();
       throw err;
     }
-    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code})`);
+    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''})`);
     res.status(201).json({
-      tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo },
+      tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo, marcaPropria: (await contasComMarca()).has(Number(id)) },
       admin: { username: adminUsername, password: generated ? adminPassword : null, mustChange: b.mustChange !== false, note: generated ? 'Senha gerada: mostrada só desta vez.' : 'Senha definida por você.' },
     });
   }));
@@ -173,7 +176,7 @@ export function mountPlataforma(app) {
     const t = await tenantOr404(idParam(req));
     const plan = await T.effectivePlan(t);
     const c = await countsByTenant();
-    res.json({ ...T.tenantDto(t, plan), ...(await loadExtras(t.id)), tipo: (await tiposTopo()).get(Number(t.id)) || 'revenda', plan, admins: await access.tenantAdmins(t.id),
+    res.json({ ...T.tenantDto(t, plan), ...(await loadExtras(t.id)), tipo: (await tiposTopo()).get(Number(t.id)) || 'revenda', marcaPropria: (await contasComMarca()).has(Number(t.id)), plan, admins: await access.tenantAdmins(t.id),
       uso: { telas: c.telas.get(Number(t.id)) || 0, unidades: c.unidades.get(Number(t.id)) || 0, usuarios: c.usuarios.get(Number(t.id)) || 0 } });
   }));
 
@@ -209,14 +212,19 @@ export function mountPlataforma(app) {
     if (tipo !== tipoAtual) await setTipoTopo(t.id, tipo); // antes do resto: com clientes, não vira usuário final
     if (Object.keys(f).length) await T.updateTenant(t.id, f);
     await saveExtras(t.id, b);
+    let marcaMsg = '';
+    if (typeof b.marcaPropria === 'boolean' && b.marcaPropria !== (await contasComMarca()).has(Number(t.id))) {
+      await ligarMarca(t.id, b.marcaPropria);
+      marcaMsg = ` (${b.marcaPropria ? 'ligou' : 'desligou'} a marca própria)`;
+    }
     if (b.status !== undefined) {
       if (!T.TENANT_STATUS.includes(b.status)) throw fail(400, 'Situação inválida.');
       await T.setTenantStatus(t.id, b.status);
     }
     T.invalidateTenants();
-    aud(res, t.id, `alterou a revenda ${t.slug}`);
+    aud(res, t.id, `alterou a revenda ${t.slug}${marcaMsg}`);
     const fresh = await T.getTenant(t.id);
-    res.json({ ...T.tenantDto(fresh, await T.effectivePlan(fresh)), ...(await loadExtras(t.id)), tipo });
+    res.json({ ...T.tenantDto(fresh, await T.effectivePlan(fresh)), ...(await loadExtras(t.id)), tipo, marcaPropria: (await contasComMarca()).has(Number(t.id)) });
   }));
 
   r.post('/tenants/:id/impersonate', A('platform.impersonate'), ah(async (req, res) => {

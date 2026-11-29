@@ -7,6 +7,7 @@ import { el, guard, toast, tapi, tupload, tblob, put, f, opt, label, note, btn, 
 import { THEME_COLORS, THEME_MODES, LIMITS as TL } from '../../shared/telas-tipos.js';
 import { DATE_LIST, DEFAULT_DATES, WEEK_SHORT, LIMITS } from './tvcorp-catalogo.js';
 import { slidePreview } from '../../shared/tvcorp-previa.js';
+import { state } from '../lib.js';
 
 const TZS = [['America/Sao_Paulo', 'Brasília (SP, RJ, MG, Sul, GO, DF, BA, NE)'], ['America/Manaus', 'Manaus (AM, RR, RO, MT, MS)'], ['America/Cuiaba', 'Cuiabá'], ['America/Belem', 'Belém (PA, AP)'],
   ['America/Fortaleza', 'Fortaleza'], ['America/Recife', 'Recife'], ['America/Rio_Branco', 'Rio Branco (AC)'], ['America/Noronha', 'Fernando de Noronha']];
@@ -69,7 +70,12 @@ export default async function paintConfig(box, ctx) {
     el('div', { class: 'card tc-sec' }, el('h3', { text: 'Marca da empresa' }),
       el('div', { class: 'tc-two' },
         el('div', { class: 'pf-grid' },
-          el('div', {}, label('Logomarca'), logoImg, note(s.logo ? 'Logomarca enviada.' : 'Sem logomarca ainda. PNG com fundo transparente, até 512×512.'), logoFile,
+          el('div', {}, label('Logomarca'), logoImg, note(s.logo ? 'Logomarca enviada.' : 'Sem logomarca ainda. PNG com fundo transparente, até 512×512.'),
+            // a marca própria (o plano ou o superadmin): a logomarca vale também no painel, no lugar do logo da DIGITAL ISP
+            note(state.me?.planFeatures?.marcaPropria
+              ? 'Com a marca própria ligada, esta logomarca também aparece no cabeçalho e no menu do painel (o seu e o dos seus clientes finais) e na entrada pelo seu domínio, no lugar do logo da DIGITAL ISP. Depois de trocar, recarregue a página.'
+              : 'Com o módulo "Marca própria", esta logomarca também troca o logo da DIGITAL ISP no painel. Peça a liberação no seu plano.'),
+            logoFile,
             btns(btn(s.logo ? 'Trocar a logomarca' : 'Enviar a logomarca', () => logoFile.click()), s.logo ? btn('Tirar', guard(async () => { await tapi('/api/tvcorp/settings/logo', { method: 'DELETE' }); toast('Logomarca removida.'); await ctx.reload(); }), 'danger') : null)),
           el('div', { class: 'pf-grid two' }, f('Cor', color), f('Claro ou escuro', mode)), f('Fuso horário', tz, 'Vale para a grade, o relógio e a virada do dia nas telas.')),
         el('div', {}, label('Como fica'), pv))),

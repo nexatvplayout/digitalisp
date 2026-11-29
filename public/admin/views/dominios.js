@@ -32,17 +32,20 @@ export async function paintDominios(root) {
   const cards = d.domains.map((x) => {
     const [cls, txt] = ESTADO[x.estado] || ['wait', x.estado];
     return el('div', { class: 'card dm-card' },
-      el('div', { class: 'ig-head' }, el('h3', { text: x.hostname }), el('span', { class: `ig-chip ${cls}`, text: txt })),
+      el('div', { class: 'ig-head' }, el('h3', { text: x.hostname }), el('span', { class: `ig-chip ${cls}`, text: txt }), x.principal ? el('span', { class: 'ig-chip ok', text: 'Principal' }) : null),
+      x.principal ? el('p', { class: 'small', text: `Endereço principal da conta ${x.conta}: os links que o sistema gera (a entrada dos clientes, o totem, o guichê e as salas da senha) saem em https://${x.hostname}.` }) : null,
       el('p', { class: 'small dim', text: `Conta: ${x.conta}${x.estado === 'ativo' ? ` · abre a entrada com a marca dela em https://${x.hostname}` : ''}` }),
       x.estado === 'ativo' ? null : registros(x),
       x.estado === 'aguardando a plataforma' ? el('p', { class: 'small', text: 'Já pode criar o CNAME. A equipe da DIGITAL ISP ainda está ligando a emissão automática do certificado; quando ligar, os registros de verificação aparecem aqui.' }) : null,
       x.lastError ? el('p', { class: 'small ig-res bad', text: x.lastError }) : null,
       el('div', { class: 'pf-btns left' },
+        x.estado === 'ativo' && d.pode && !x.principalEscolhido ? el('button', { type: 'button', class: 'btn small primary', text: 'Usar como principal', onclick: guard(async () => { await api(`/api/dominios/${x.id}/principal`, { method: 'PUT', body: { on: true } }); toast(`${x.hostname} é agora o endereço principal.`); await again(); }) }) : null,
         x.estado === 'ativo' ? el('a', { class: 'btn small', href: `https://${x.hostname}`, target: '_blank', rel: 'noopener', text: 'Abrir' }) : el('button', { type: 'button', class: 'btn small primary', text: 'Verificar agora', onclick: guard(async () => { const r = await api(`/api/dominios/${x.id}/verificar`, { method: 'POST' }); toast(r.estado === 'ativo' ? 'Domínio ativo!' : `Ainda: ${r.estado}. O DNS pode levar de minutos a algumas horas.`); await again(); }) }),
         el('button', { type: 'button', class: 'btn small danger', text: 'Retirar', onclick: guard(async () => { if (!confirm(`Retirar ${x.hostname}? O endereço deixa de abrir o painel.`)) return; await api(`/api/dominios/${x.id}`, { method: 'DELETE' }); await again(); }) })));
   });
   root.replaceChildren(
     el('p', { class: 'dim', text: 'Use o seu próprio endereço para o painel e para a entrada das telas, com a sua marca. Cada conta pode ter até 5 endereços.' }),
+    d.pode ? el('p', { class: 'dim small', text: `O endereço principal é o domínio ATIVO que vai nos links que o sistema gera para você e para os seus clientes (a entrada /c/ dos clientes, o totem, o guichê e as salas da senha). Sem escolha, vale o ativo mais antigo; sem domínio ativo, os links seguem no endereço da DIGITAL ISP. O domínio só fica ativo depois do DNS e do certificado${d.integrado ? '' : ' (e a DIGITAL ISP ainda está ligando o Cloudflare for SaaS, que emite o certificado: até lá nenhum domínio fica ativo)'}.` }) : null,
     d.pode ? el('div', { class: 'card' },
       el('h3', { text: 'Novo domínio' }),
       el('div', { class: 'dm-add' }, host, clientes.length ? para : null, el('button', { type: 'button', class: 'btn primary', text: 'Cadastrar', onclick: add })),

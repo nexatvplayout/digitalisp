@@ -10,6 +10,7 @@
 // POST   /api/dominios                      { hostname, tenantId? (um cliente da revenda) }
 // POST   /api/dominios/:id/verificar         confere no Cloudflare e ativa quando o DNS e o certificado estão prontos
 // DELETE /api/dominios/:id
+// PUT    /api/dominios/:id/principal          { on } o endereço principal da conta (os links que o sistema gera para ela)
 // GET|PUT /api/platform/integracoes/cloudflare  { zoneId, token?, fallback } · POST …/cloudflare/testar
 import express from 'express';
 import { createCipheriv, createDecipheriv, createHash, randomBytes } from 'node:crypto';
@@ -18,6 +19,7 @@ import { config } from './config.js';
 import { invalidateHosts } from './domains.js';
 import * as T from './tenancy.js';
 import { contaOf, clientesDe } from './contas.js';
+import { hostPrincipal, principalEscolhido, definirPrincipal } from './marca-contas.js';
 
 const fail = (status, message) => Object.assign(new Error(message), { status });
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -66,12 +68,30 @@ export async function entradaDoDominio(tenantId) {
   return t ? `/c/${t.slug}` : '/admin/';
 }
 
+/**
+ * O endereço principal (https://<domínio>) dos links que o sistema gera para a conta: o da própria conta e, no cliente final,
+ * o da revenda dele. Só com a marca própria (o plano ou o superadmin) e o domínio ATIVO (verificado no Cloudflare for SaaS);
+ * senão null, e o link segue com o endereço da plataforma.
+ */
+export async function urlPrincipal(tenantId) {
+  const tid = Number(tenantId);
+  if (!Number.isInteger(tid) || tid <= 0) return null;
+  const c = await contaOf(tid).catch(() => null);
+  for (const id of c?.tipo === 'cliente' && c.revendaId ? [tid, c.revendaId] : [tid]) {
+    if (!(await T.hasFeature(id, 'marcaPropria').catch(() => false))) continue;
+    const h = await hostPrincipal(id).catch(() => null);
+    if (h) return `https://${h}`;
+  }
+  return null;
+}
+
 export function mountDominios(app, { needs, needsPlatform }) {
   const M = needs('users.manage');
   const dto = async (r, fallback) => {
     let extra = {}; try { extra = JSON.parse((await db.get('SELECT records FROM isp_dominio_dns WHERE domain_id = ?', [r.id]))?.records || '{}'); } catch { /* sem registros */ }
     const t = await T.getTenant(Number(r.tenant_id));
-    return { id: Number(r.id), hostname: r.hostname, tenantId: Number(r.tenant_id), conta: t?.name || '', status: r.status, estado: extra.estado || (r.status === 'verified' ? 'ativo' : 'aguardando o DNS'), records: extra.records || recordsOf(r.hostname, null, fallback), lastError: r.last_error || null, verifiedAt: r.verified_at ? Number(r.verified_at) : null, createdAt: Number(r.created_at) };
+    const principal = r.status === 'verified' && (await hostPrincipal(Number(r.tenant_id)).catch(() => null)) === r.hostname;
+    return { id: Number(r.id), principal, principalEscolhido: (await principalEscolhido(Number(r.tenant_id))) === Number(r.id), hostname: r.hostname, tenantId: Number(r.tenant_id), conta: t?.name || '', status: r.status, estado: extra.estado || (r.status === 'verified' ? 'ativo' : 'aguardando o DNS'), records: extra.records || recordsOf(r.hostname, null, fallback), lastError: r.last_error || null, verifiedAt: r.verified_at ? Number(r.verified_at) : null, createdAt: Number(r.created_at) };
   };
   const contas = async (tid) => { const c = await contaOf(tid); return c.tipo === 'revenda' ? [tid, ...(await clientesDe(tid))] : [tid]; };
   const own = async (req) => {
@@ -128,12 +148,25 @@ export function mountDominios(app, { needs, needsPlatform }) {
     await verificar(await db.get('SELECT * FROM domains WHERE id = ?', [r.id]));
     res.json(await dto(await db.get('SELECT * FROM domains WHERE id = ?', [r.id]), fallbackOf(c || (await cfg()))));
   }));
+  // o endereço principal: a conta com a marca própria escolhe qual domínio ATIVO vai nos links (o do cliente final, o do
+  // totem, do guichê e das salas da senha); sem escolha, vale o ativo mais antigo
+  app.put('/api/dominios/:id/principal', M, express.json({ limit: '1kb' }), ah(async (req, res) => {
+    const r = await own(req);
+    if (!(await T.hasFeature(Number(r.tenant_id), 'marcaPropria'))) throw fail(402, 'O endereço principal faz parte do módulo "Marca própria". Peça a liberação no seu plano.');
+    const on = req.body?.on !== false;
+    if (on && r.status !== 'verified') throw fail(409, 'Só um domínio ativo pode ser o principal. Termine o DNS e clique em "Verificar agora".');
+    if (on) await definirPrincipal(Number(r.tenant_id), Number(r.id));
+    else if ((await principalEscolhido(Number(r.tenant_id))) === Number(r.id)) await definirPrincipal(Number(r.tenant_id), null);
+    res.locals.audit = on ? `domínio ${r.hostname} é o endereço principal da conta #${r.tenant_id}` : `domínio ${r.hostname} deixou de ser o principal`;
+    res.json(await dto(await db.get('SELECT * FROM domains WHERE id = ?', [r.id]), fallbackOf(await cfg())));
+  }));
   app.delete('/api/dominios/:id', M, ah(async (req, res) => {
     const r = await own(req);
     const c = await cfReady();
     if (c && r.cf_id) await cf(c, 'DELETE', `/zones/${c.zoneId}/custom_hostnames/${r.cf_id}`).catch(() => null);
     await db.run('DELETE FROM isp_dominio_dns WHERE domain_id = ?', [r.id]);
     await db.run('DELETE FROM domains WHERE id = ?', [r.id]);
+    if ((await principalEscolhido(Number(r.tenant_id))) === Number(r.id)) await definirPrincipal(Number(r.tenant_id), null);
     invalidateHosts();
     res.locals.audit = `domínio ${r.hostname} retirado`;
     res.json({ ok: true });

@@ -23,7 +23,7 @@ import { bindContas, assertNovaTela, contaOf, clientesDe } from './contas.js';
 import { lerPermuta, telaNaPermuta } from './tvcorp-permuta.js'; // a PERMUTA: a propaganda obrigatória da revenda nas telas do cliente final
 import { mountRevenda } from './revenda.js';
 import { mountIntegracoes } from './integracoes.js';
-import { mountDominios, entradaDoDominio } from './dominios.js';
+import { mountDominios, entradaDoDominio, urlPrincipal } from './dominios.js';
 import { mountQrcodes } from './qrcodes.js';
 import { hostTenantId } from './domains.js';
 import { mountRadios, loadRadios, audioOf } from './radios.js';
@@ -295,6 +295,7 @@ telas = createTelas({
     ?? (await tenancy.hasFeature(tenantId, 'prefeitura').catch(() => false) ? hlsStream(tenantId, hlsChannels(tenantId)[0]?.id ?? null, req) : null),
   channelsOf: (tenantId) => hlsChannels(tenantId),
   geocode, geocodeAddress: telasGeocoder.find, audit: access.audit, ipOf: clientIp, publicUrl: publicOrigin,
+  urlConta: (tid) => urlPrincipal(tid), // marca própria: os links da senha no domínio principal ativo da conta (server/dominios.js)
   weatherOf: (ibge) => weatherForecast(ibge),
   // os vídeos guardados da prefeitura são as mídias das telas (tvcorp_media, arquivos tvcmedia-* em graphics/)
   mediaUrl: (filename, req) => { const u = storage.url('graphics', filename); return !u ? null : isUrl(u) ? u : `${publicOrigin(req)}${u}`; },

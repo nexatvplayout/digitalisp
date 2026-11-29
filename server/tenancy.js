@@ -10,6 +10,7 @@ import { graphicsBytes } from './storage-graphics.js'; // imagens do cliente con
 // funcionalidades por plano (docs/PLATAFORMA.md, "Funcionalidades por plano"): o catálogo, o mesmo do Superadmin e do painel
 import * as CAT from '../public/shared/funcionalidades.js';
 import { prefeituraLigada } from './prefeitura-contas.js'; // o módulo Prefeitura ligado pelo superadmin, conta por conta
+import { marcaLigadaPara } from './marca-contas.js'; // a marca própria ligada pelo superadmin, conta por conta (o cliente herda da revenda)
 
 export const DAY = 24 * 3600 * 1000;
 export const HOUR = 3600 * 1000;
@@ -148,8 +149,11 @@ export const setPlanHook = (fn) => { planHook = typeof fn === 'function' ? fn : 
 export async function effectivePlan(tenant) {
   const p = (planHook && tenant ? await planHook(tenant, basePlan) : null) || await basePlan(tenant);
   // DIGITAL ISP: o módulo Prefeitura também liga conta por conta pelo superadmin (desligado por padrão em todas)
-  if (tenant && !p.features?.prefeitura && await prefeituraLigada(tenant.id)) return { ...p, features: { ...p.features, prefeitura: true } };
-  return p;
+  let out = p;
+  if (tenant && !out.features?.prefeitura && await prefeituraLigada(tenant.id)) out = { ...out, features: { ...out.features, prefeitura: true } };
+  // a marca própria: o módulo do plano OU a conta (ou a revenda dela) ligada pelo superadmin
+  if (tenant && !out.features?.marcaPropria && await marcaLigadaPara(tenant.id)) out = { ...out, features: { ...out.features, marcaPropria: true } };
+  return out;
 }
 async function basePlan(tenant) {
   const plan = tenant?.plan_id ? await getPlan(Number(tenant.plan_id)) : null;

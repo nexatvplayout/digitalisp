@@ -135,6 +135,8 @@ const alertDto = (a, t, delivered = 0) => ({
  */
 export function createTelas({
   streamOf, channelsOf, geocode, geocodeAddress = null, audit = async () => {}, ipOf = (req) => req.ip, publicUrl, now = () => Date.now(), timers = true,
+  // urlConta(tenantId): o domínio principal ativo da conta com a marca própria (server/dominios.js), para os links da senha
+  urlConta = null,
   // fases 3 e 4: weatherOf(ibge) (server/weather.js), easAiring(tenantId) (o EAS no ar, só leitura), mediaUrl(arquivo, req) e
   // openMedia({ filename }) (os vídeos guardados), hold() (o freio das tarefas de fundo) e notify(tenantId, evento) (o aviso por e-mail)
   weatherOf = null, weatherArt = null, easAiring = () => [], mediaUrl = () => null, openMedia = null, hold = () => null, notify = null,
@@ -276,7 +278,7 @@ export function createTelas({
     forget(tenantId);
     return cfg.tickerItems || [];
   }
-  const senha = createSenha({ available, audit, ipOf, publicUrl, now, timers });
+  const senha = createSenha({ available, audit, ipOf, publicUrl, urlConta, now, timers });
   const conteudo = createConteudo({
     loadDefaults, cached, forget, available, channelsOf, weatherOf, easAiring, mediaUrl, openMedia, hold, notify, audit, now, timers,
     applyAvisos, createAlert: (tenantId, a, opts) => createAlert(tenantId, a, opts),

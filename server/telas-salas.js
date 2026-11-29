@@ -37,10 +37,11 @@ const KEEP_MS = 90 * 86400_000;
 
 /**
  * deps (de createSenha): now, today, queueOf(o), extrasOf, saveExtras, servicesOf, ticketOf, needOn, enabledFor, changed(o,
- * cfg), publicUrl(req), available(tenantId), audit, ipOf, timers, ops: { callNext, close, forward, repeat, requeue, triage }.
+ * cfg), publicUrl(req), baseDe(o, req) (o começo dos links: o domínio da conta ou publicUrl), available(tenantId), audit, ipOf, timers, ops: { callNext, close, forward, repeat, requeue, triage }.
  */
 export function createSalas(deps) {
   const { now, today, queueOf, extrasOf, saveExtras, guardarLink = async () => {}, servicesOf, ticketOf, needOn, enabledFor, changed, publicUrl, available, ipOf, timers, audit = async () => {} } = deps;
+  const baseDe = deps.baseDe || (async (_o, req) => publicUrl(req));
   const ops = deps.ops;
   const T = (o) => Number(o.tenant_id);
 
@@ -340,7 +341,7 @@ export function createSalas(deps) {
     if (!upa.follow || !req) return null;
     const token = C.newToken();
     await db.run('INSERT INTO telas_follow(ticket_id,tenant_id,office_id,token_hash,expires_at) VALUES(?,?,?,?,?)', [ticket.id, T(o), o.id, sha256(token), R.endOfDay(ticket.day)]);
-    return `${publicUrl(req)}/senha/${token}`;
+    return `${await baseDe(o, req)}/senha/${token}`;
   }
 
   /* ---------------------------------------------------------------- indicadores */
@@ -399,8 +400,9 @@ export function createSalas(deps) {
       needOn(o);
       const cur = await roomOf(o, params.rid);
       const token = await newLink(o, 'sala', Number(cur.id), by);
-      await guardarLink(o, `sala:${cur.id}`, `${publicUrl(req)}/reparticao/${token}/sala`);
-      return { status: 201, body: { url: `${publicUrl(req)}/reparticao/${token}/sala` }, log: `prefeitura: endereço da sala "${cur.name}" de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
+      const url = `${await baseDe(o, req)}/reparticao/${token}/sala`;
+      await guardarLink(o, `sala:${cur.id}`, url);
+      return { status: 201, body: { url }, log: `prefeitura: endereço da sala "${cur.name}" de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
     });
     r('get', '/panic', async ({ o }) => ({ body: { panic: (await panicos(o)).slice().reverse().slice(0, 30) } }), true);
     r('get', '/panic/:pid/audio', async ({ o, params }) => {
@@ -470,7 +472,7 @@ export function createSalas(deps) {
     r('post', '/support-link', async ({ o, req, by }) => {
       needOn(o);
       const token = await newLink(o, 'apoio', 0, by);
-      return { status: 201, body: { url: `${publicUrl(req)}/reparticao/${token}/apoio` }, log: `prefeitura: endereço do apoio de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
+      return { status: 201, body: { url: `${await baseDe(o, req)}/reparticao/${token}/apoio` }, log: `prefeitura: endereço do apoio de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
     });
     r('delete', '/support-link', async ({ o }) => { await dropLink(o, 'apoio', 0); return { body: { ok: true }, log: `prefeitura: endereço do apoio de "${o.name}" revogado` }; });
     r('get', '/indicators', async ({ o, req }) => {

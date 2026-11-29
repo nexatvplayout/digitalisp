@@ -23,6 +23,8 @@ import { contaOf, forgetConta, ehDaRevenda, clientesDe, planoClienteDto, usoReve
 import { saveExtras, loadExtras, extrasDto } from './revendas.js';
 import { storage, isUrl } from './storage.js';
 import { lerPermuta, salvarPermuta } from './tvcorp-permuta.js';
+import { urlPrincipal } from './dominios.js'; // a marca própria: o domínio principal ativo da conta (ou da revenda) nos links
+import { hostTenantId } from './domains.js';
 
 const { fail } = T;
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -71,9 +73,11 @@ async function clienteDto(t, extrasRow = null, planos = null, uso = null) {
   };
 }
 
-/** O endereço de entrada do cliente (com a marca da revenda). */
-/** O endereço de entrada de uma conta: o do cliente é dele (/c/<cliente>); a entrada mostra a marca da revenda. */
-const linkCliente = (t) => `${config.platform.publicUrl || ''}/c/${t.slug}`;
+/**
+ * O endereço de entrada de uma conta: o do cliente é dele (/c/<cliente>); a entrada mostra a marca da revenda. Com a marca
+ * própria e um domínio ativo, o link sai no endereço principal (o do cliente ou o da revenda); senão, no da plataforma.
+ */
+const linkCliente = async (t) => `${(await urlPrincipal(t.id).catch(() => null)) || config.platform.publicUrl || ''}/c/${t.slug}`;
 
 /** O e-mail já é login de alguém ou contato de outra conta (revenda ou cliente)? */
 async function emailEmUso(email, { excetoTenant = null, excetoUser = null } = {}) {
@@ -167,7 +171,7 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
       await access.createUser({ username: email, name: text(b.contactName, 80) || f.name, password, mustChange: true, groupIds: [adminGroup] }, id);
       res.locals.audit = `cadastrou o cliente final ${f.name}`;
       const novo = await T.getTenant(id);
-      res.status(201).json({ cliente: await clienteDto(novo), acesso: { link: linkCliente(novo), login: email, senha: password } });
+      res.status(201).json({ cliente: await clienteDto(novo), acesso: { link: await linkCliente(novo), login: email, senha: password } });
     } catch (err) {
       await db.run('DELETE FROM user_groups WHERE group_id IN (SELECT id FROM access_groups WHERE tenant_id = ?)', [id]);
       await db.run('DELETE FROM users WHERE tenant_id = ?', [id]);
@@ -183,7 +187,7 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
   r.get('/clientes/:id', ...R, ah(async (req, res) => {
     const t = await clienteDaRevenda(req);
     const admins = await access.tenantAdmins(t.id);
-    res.set('Cache-Control', 'no-store').json({ ...(await clienteDto(t)), acesso: { link: linkCliente(t), logins: admins.map((a) => a.username) } });
+    res.set('Cache-Control', 'no-store').json({ ...(await clienteDto(t)), acesso: { link: await linkCliente(t), logins: admins.map((a) => a.username) } });
   }));
 
   r.patch('/clientes/:id', ...R, ah(async (req, res) => {
@@ -440,7 +444,26 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
       if (p.on && p.items.length) out.permuta = { scope: p.scope, devices: p.devices, itens: p.items.length };
     }
     else { const rev = await T.getTenant(req.user.tenantId); out.marca = rev ? await marcaDe(rev) : null; out.link = null; }
+    // a marca própria (o plano ou o superadmin): o logo da conta (no cliente final, o da revenda) no cabeçalho e no menu do
+    // painel, no lugar do DIGITAL ISP; sem logo enviada, fica o DIGITAL ISP. urlPrincipal: o domínio ativo dos links
+    out.marcaPropria = await T.hasFeature(req.user.tenantId, 'marcaPropria').catch(() => false);
+    const m = c.tipo === 'cliente' ? out.revenda?.marca : out.marca;
+    out.painel = out.marcaPropria && m?.logo ? { nome: m.nome, logo: m.logo } : null;
+    out.urlPrincipal = out.marcaPropria ? await urlPrincipal(req.user.tenantId).catch(() => null) : null;
     res.set('Cache-Control', 'no-store').json(out);
+  }));
+
+  /* ------------------------------------------------------------------ marca pelo endereço (pública: o login no domínio próprio) */
+  // quem abre painel.suaempresa.com.br/admin vê o login com o logo da conta dona do domínio ATIVO (o Host, ou ?host= quando
+  // a página está noutra origem). Só com a marca própria; sem domínio ativo: 404 e fica a entrada da DIGITAL ISP
+  app.get('/api/marca', ah(async (req, res) => {
+    const h = T.hostHint(req.query?.host) || T.hostHint(req.hostname);
+    const tid = h ? await hostTenantId(h) : null;
+    const t = tid ? await T.getTenant(tid) : null;
+    if (!t || !(await T.hasFeature(t.id, 'marcaPropria').catch(() => false))) return res.status(404).set('Cache-Control', 'no-store').json({ error: 'Endereço sem marca própria.' });
+    const c = await contaOf(t.id);
+    const rev = c.tipo === 'cliente' && c.revendaId ? (await T.getTenant(c.revendaId)) || t : t;
+    res.set('Cache-Control', 'public, max-age=60').json({ ...(await marcaDe(rev)), slug: t.slug });
   }));
 
   /* ------------------------------------------------------------------ marca da revenda (pública: a entrada do cliente) */

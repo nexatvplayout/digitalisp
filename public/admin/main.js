@@ -26,7 +26,10 @@ const TOKEN_KEY = KIND === 'plataforma' ? 'disp.token.plataforma' : PORTA_CLIENT
 // a sessão desta aba (sessionStorage: o painel do cliente aberto pela revenda) vence a guardada no navegador
 const lerToken = () => sessionStorage.getItem(TOKEN_KEY) || store.get(TOKEN_KEY);
 const gravarToken = (t) => { if (sessionStorage.getItem(TOKEN_KEY)) { if (t) sessionStorage.setItem(TOKEN_KEY, t); else sessionStorage.removeItem(TOKEN_KEY); } else store.set(TOKEN_KEY, t); };
-document.title = KIND === 'plataforma' ? 'DIGITAL ISP · Plataforma' : 'DIGITAL ISP · Painel';
+const TITULO = KIND === 'plataforma' ? 'DIGITAL ISP · Plataforma' : 'DIGITAL ISP · Painel';
+document.title = TITULO;
+// o painel aberto no domínio próprio de uma conta (não no da DIGITAL ISP, nem em localhost ou num IP)
+const DOMINIO_PROPRIO = !/(^|\.)digitalisp\.com\.br$|^localhost$|\.localhost$|^[\d.]+$|:/.test(location.hostname);
 
 /* ------------------------------------------------------------------ entrada */
 function showLogin(msg = '') {
@@ -37,6 +40,7 @@ function showLogin(msg = '') {
   const f = $('#loginForm');
   $('#loginKind').textContent = KIND === 'plataforma' ? 'Equipe da plataforma' : PORTA_CLIENTE ? 'Painel das suas telas' : 'Painel da revenda';
   if (PORTA_CLIENTE) marcaDaRevenda();
+  else if (KIND === 'revenda' && DOMINIO_PROPRIO) marcaDaRevenda('/api/marca'); // o login no domínio próprio, com o logo da conta
   $('#fldUser').firstChild.textContent = KIND === 'plataforma' ? 'Usuário' : 'E-mail';
   (f.username.value ? f.password : f.username).focus();
 }
@@ -189,6 +193,8 @@ async function start() {
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)
   for (const n of $$('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
   pollPrefeitura();
+  marcaDoPainel(S.conta?.painel);
+  state.urlPrincipal = S.conta?.urlPrincipal || null; // o domínio ativo dos links (marca própria); senão, o endereço de agora
   const aviso = $('#entrouComo');
   aviso.hidden = !S.conta?.impersonador;
   if (S.conta?.impersonador) aviso.textContent = `Você está no painel do cliente ${state.me.tenant?.name || ''}, aberto pela revenda. Feche esta aba para voltar.`;
@@ -205,12 +211,25 @@ async function start() {
   await route();
 }
 
-/* a marca da revenda na entrada do cliente final (/c/<revenda>) */
-async function marcaDaRevenda() {
+/* a marca própria no painel: o logo da conta (no cliente final, o da revenda) no menu e o nome dela na aba do navegador.
+   Sem marca própria ou sem logo enviada (S.conta.painel = null), fica o DIGITAL ISP */
+const LOGO_DISP = '/marca/svg/logo-horizontal-fundo-escuro.svg';
+function marcaDoPainel(m) {
+  const img = $('.side .brand img');
+  if (!img) return;
+  img.src = m?.logo || LOGO_DISP; img.alt = m?.logo ? m.nome : 'DIGITAL ISP';
+  img.classList.toggle('marca-conta', Boolean(m?.logo));
+  document.title = m?.logo ? m.nome : TITULO;
+}
+
+/* a marca da revenda na entrada do cliente final (/c/<revenda>) ou no domínio próprio (/api/marca, pelo endereço) */
+async function marcaDaRevenda(url = `/api/marca/${PORTA_CLIENTE}`) {
   try {
-    const m = await api(`/api/marca/${PORTA_CLIENTE}`);
+    const m = await api(url);
     const logo = $('#login .login-logo');
-    if (m.logo) { logo.src = m.logo; logo.alt = m.nome; } else if (logo) logo.replaceWith(el('h2', { class: 'login-nome', text: m.nome }));
+    const porDominio = url === '/api/marca';
+    if (porDominio && !m.logo) return; // no domínio próprio sem logo enviada: fica a entrada da DIGITAL ISP
+    if (m.logo) { logo.src = m.logo; logo.alt = m.nome; logo.classList.add('marca-conta'); } else if (logo) logo.replaceWith(el('h2', { class: 'login-nome', text: m.nome }));
     document.title = m.nome;
   } catch { /* revenda inexistente: fica a entrada neutra */ }
 }

@@ -50,7 +50,9 @@ export async function paintResumo(root) {
 
 /* ================================================================== clientes */
 /** O endereço do painel do cliente (/c/<endereço>), para abrir ou copiar e mandar a ele (sem abrir o cadastro). */
-const painelUrl = (c) => `${location.origin}/c/${c.slug}`;
+// com a marca própria e um domínio ativo, o endereço sai no domínio principal da revenda (state.urlPrincipal, de /api/conta)
+const origemLinks = () => state.urlPrincipal || location.origin;
+const painelUrl = (c) => `${origemLinks()}/c/${c.slug}`;
 function painelDe(c) {
   if (!c.slug) return el('span', { class: 'dim', text: '—' });
   const u = painelUrl(c);
@@ -126,9 +128,9 @@ function clienteForm(c, planos, done, box) {
         }) }) : null,
         el('button', { type: 'button', class: 'small', text: 'Fechar', onclick: () => { f.remove(); box.querySelector('.rv-pm')?.remove(); } }))),
     editando ? el('div', { class: 'rv-link' },
-      field('Endereço de entrada deste cliente', el('div', { class: 'rv-slug' }, el('span', { class: 'dim', text: `${location.origin}/c/` }),
+      field('Endereço de entrada deste cliente', el('div', { class: 'rv-slug' }, el('span', { class: 'dim', text: `${origemLinks()}/c/` }),
         inp('slug', c.slug, { pattern: '[a-z0-9-]{1,40}', maxlength: 40, autocomplete: 'off', oninput: (e) => { e.target.value = e.target.value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[^a-z0-9-]+/g, '-'); } }),
-        el('button', { type: 'button', class: 'small', text: 'Copiar', onclick: (e) => { const v = e.target.closest('form').slug.value; navigator.clipboard?.writeText(`${location.origin}/c/${v}`).then(() => toast('Copiado.'), () => {}); } })),
+        el('button', { type: 'button', class: 'small', text: 'Copiar', onclick: (e) => { const v = e.target.closest('form').slug.value; navigator.clipboard?.writeText(`${origemLinks()}/c/${v}`).then(() => toast('Copiado.'), () => {}); } })),
         { hint: 'Letras minúsculas, números e hífen. Se trocar, o endereço antigo deixa de funcionar: avise o cliente.' })) : null,
     sec('Cliente',
       field('Tipo', pessoa),

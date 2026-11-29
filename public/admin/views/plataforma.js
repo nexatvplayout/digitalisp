@@ -97,6 +97,11 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
       field('Dia do vencimento', inp('dia', t?.cobranca?.diaVencimento ?? 10, { type: 'number', min: 1, max: 28 })),
       field('Valor mensal (R$)', inp('valor', centsToInput(t?.cobranca?.valorCents), { inputmode: 'decimal', placeholder: 'vazio = o preço do plano' }))),
     field('Observações', el('textarea', { name: 'notes', rows: 2, maxlength: 1000, text: t?.notes || '' }), { full: true }),
+    // a marca própria (white-label): ligada conta por conta, mesmo sem o módulo no plano; os clientes da revenda herdam
+    el('fieldset', { class: 'rv-sec' }, el('legend', { text: 'Marca própria' }),
+      el('label', { class: 'pl-mod' }, el('input', { type: 'checkbox', name: 'marcaPropria', checked: Boolean(t?.marcaPropria) }),
+        el('span', {}, el('b', { text: 'Marca própria: a conta troca o logo e usa o próprio endereço' }))),
+      el('p', { class: 'hint', text: `A logomarca enviada pela conta (Telas e conteúdo → Configurações) substitui a da DIGITAL ISP no painel dela${fin ? '' : ' e no dos clientes dela'}, e o domínio próprio ativo (Domínio próprio) vira o endereço principal dos links. O domínio só fica ativo com o Cloudflare for SaaS ligado em Integrações.` })),
     // o módulo Prefeitura: desligado por padrão; o superadmin liga para a revenda ou para cada cliente dela
     editing ? prefeituraCard(t) : null,
     editing ? demoCard(t) : null,
@@ -123,7 +128,7 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
       contactEmail: v.contactEmail, phone: v.phone, whatsapp: v.whatsapp,
       address: { zip: v.zip, street: v.street, number: v.number, complement: v.complement, district: v.district, city: p.city || '', state: p.uf || '' },
       uf: p.uf || '', municipio: p.city || '', municipioIbge: p.cityIbge,
-      planCode: v.planCode, status: v.status, notes: v.notes, tipo: v.tipo,
+      planCode: v.planCode, status: v.status, notes: v.notes, tipo: v.tipo, marcaPropria: v.marcaPropria === 'on',
       cobranca: { modo: v.modo, diaVencimento: Number(v.dia) || 10, valorCents: valor },
     };
     if (editing) {

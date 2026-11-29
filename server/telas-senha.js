@@ -52,8 +52,11 @@ const PRIO_WORD = ['normal', 'preferencial (60+)', '80 anos ou mais'];
 
 /**
  * deps: available(tenantId) (o modo prefeitura vale?), audit(entry), ipOf(req), publicUrl(req), now(), timers.
+ * urlConta(tenantId) (opcional): o domínio principal ativo da conta com a marca própria; os links saem nele.
  */
-export function createSenha({ available, audit = async () => {}, ipOf = (req) => req.ip, publicUrl, now = () => Date.now(), timers = true, pingMs = PING_MS }) {
+export function createSenha({ available, audit = async () => {}, ipOf = (req) => req.ip, publicUrl, urlConta = null, now = () => Date.now(), timers = true, pingMs = PING_MS }) {
+  // o começo dos links da repartição (totem, guichê, salas, apoio, acompanhante): o domínio da conta, se houver; senão o de sempre
+  const baseDe = async (o, req) => (urlConta ? await Promise.resolve(urlConta(Number(o.tenant_id))).catch(() => null) : null) || publicUrl(req);
   const today = () => S.localDay(now()).day;
   /** As opções da ordem de chamada (S.rankQueue): a configuração da repartição e as chamadas do dia (a mais nova primeiro). */
   const rankOpts = (cfg, calls) => ({ ratio: cfg.ratio, useRisk: cfg.risk, targets: cfg.targets, ageBoost: cfg.ageBoost, escalate: cfg.escalate, now: now(), sinceP: S.sinceLastPriority(calls.filter((c) => !(cfg.risk && c.risk))) });
@@ -363,7 +366,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     return { ticket: ticketDto({ ...tk, risk, name }) };
   }
 
-  const salas = createSalas({ now, today, queueOf, extrasOf, saveExtras, guardarLink, servicesOf, ticketOf, needOn, enabledFor, changed, publicUrl, available, audit, ipOf, timers,
+  const salas = createSalas({ now, today, queueOf, extrasOf, saveExtras, guardarLink, servicesOf, ticketOf, needOn, enabledFor, changed, publicUrl, baseDe, available, audit, ipOf, timers,
     ops: { callNext, close, forward, repeat, requeue, triage } });
 
   /** O resumo para a recepção e o guichê: as filas, quem espera (na ordem em que será chamado), quem está sendo atendido. */
@@ -433,8 +436,9 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       needOn(o);
       const token = C.newToken();
       await saveExtras(Number(o.tenant_id), Number(o.id), { totemHash: sha256(token), totemAt: now() });
-      await guardarLink(o, 'totem', `${publicUrl(req)}/reparticao/${token}/totem`);
-      return { status: 201, body: { url: `${publicUrl(req)}/reparticao/${token}/totem` }, log: `prefeitura: endereço do totem de senhas de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
+      const url = `${await baseDe(o, req)}/reparticao/${token}/totem`;
+      await guardarLink(o, 'totem', url);
+      return { status: 201, body: { url }, log: `prefeitura: endereço do totem de senhas de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
     });
     reg('delete', '/totem', async ({ o }) => {
       await guardarLink(o, 'totem', null);
@@ -448,8 +452,9 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       const token = C.newToken();
       await db.run('DELETE FROM telas_guiche WHERE office_id = ? AND tenant_id = ?', [o.id, o.tenant_id]);
       await db.run('INSERT INTO telas_guiche(office_id,tenant_id,token_hash,created_by,created_at) VALUES(?,?,?,?,?)', [o.id, o.tenant_id, sha256(token), line(by, 64), now()]);
-      await guardarLink(o, 'guiche', `${publicUrl(req)}/reparticao/${token}/guiche`);
-      return { status: 201, body: { url: `${publicUrl(req)}/reparticao/${token}/guiche` }, log: `prefeitura: endereço do guichê de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
+      const url = `${await baseDe(o, req)}/reparticao/${token}/guiche`;
+      await guardarLink(o, 'guiche', url);
+      return { status: 201, body: { url }, log: `prefeitura: endereço do guichê de "${o.name}" gerado (o anterior deixou de valer)`, noStore: true };
     });
     reg('delete', '/guiche', async ({ o }) => {
       await guardarLink(o, 'guiche', null);
