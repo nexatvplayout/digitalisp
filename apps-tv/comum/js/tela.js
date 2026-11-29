@@ -772,7 +772,8 @@
         c.appendChild(c._aviso);
       };
       // outra TV (LG) ou navegador: sem a janela de TV, a zona fica com o fundo do layout e o aviso (sem buraco na página)
-      if (!ctx.hdmi || !ctx.hdmi.disponivel()) { c.style.background = fundo; aviso('Entrada HDMI ' + n + ' (só na TV Samsung)'); return; }
+      var nome = zona.tvDigital ? 'TV digital' + (zona.canalTv ? ' · canal ' + zona.canalTv : '') : 'Entrada HDMI ' + n;
+      if (!ctx.hdmi || !ctx.hdmi.disponivel()) { c.style.background = fundo; aviso(nome + ' (só na TV Samsung)'); return; }
       var faixas = [[0, 0, 100, zona.y], [0, zona.y + zona.h, 100, 100 - zona.y - zona.h], [0, zona.y, zona.x, zona.h], [zona.x + zona.w, zona.y, 100 - zona.x - zona.w, zona.h]];
       faixas.forEach(function (f) {
         if (f[2] <= 0 || f[3] <= 0) return;
@@ -785,7 +786,17 @@
       document.body.style.background = 'transparent';
       document.documentElement.style.background = 'transparent';
       // a janela de TV não gira com a página (Girar a tela): o retângulo vai para o lugar certo da tela, sem girar a imagem
-      ctx.hdmi.mostrar(n, N.retanguloGirado(N.retanguloNaTela(zona, jan), ctx.giro ? ctx.giro() : 0), function (r) {
+      var rTela = N.retanguloGirado(N.retanguloNaTela(zona, jan), ctx.giro ? ctx.giro() : 0);
+      // a TV digital (antena) no lugar do HDMI, no canal escolhido no layout
+      if (zona.tvDigital && ctx.hdmi.mostrarTv) {
+        ctx.hdmi.mostrarTv(zona.canalTv, rTela, function (r) {
+          if (vez !== vezHdmi) return;
+          if (!r.ok) { aviso(nome + ' indisponível'); if (ctx.aoErro) ctx.aoErro(nome + ': ' + r.motivo); return; }
+          if (r.semSinal) { aviso(nome + ' sem sinal'); if (ctx.aoErro) ctx.aoErro(nome + ' sem sinal'); }
+        });
+        return;
+      }
+      ctx.hdmi.mostrar(n, rTela, function (r) {
         if (vez !== vezHdmi) return; // o layout já mudou
         if (!r.ok) { aviso('Entrada HDMI ' + n + ' indisponível'); if (ctx.aoErro) ctx.aoErro('HDMI ' + n + ': ' + r.motivo); return; }
         if (r.conectada === false) { aviso('Entrada HDMI ' + n + ' sem sinal'); if (ctx.aoErro) ctx.aoErro('HDMI ' + n + ' sem sinal'); }

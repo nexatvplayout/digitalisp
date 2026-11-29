@@ -68,7 +68,7 @@ export const TVC_ZONES = Object.freeze([
   { key: 'queue', label: 'Chamada de senha', desc: 'A senha chamada e as últimas chamadas (quando a unidade tem a chamada de senha).' },
   // DIGITAL ISP: qualquer gadget direto na zona (relógio, clima, agenda, indicadores, avaliações, como chegar, página)
   // DIGITAL ISP: a imagem de uma entrada HDMI da TV (decodificador, câmera, computador); a entrada é escolhida no menu do app da TV
-  { key: 'hdmi', label: 'Entrada HDMI da TV', desc: 'A imagem de uma entrada HDMI da TV (decodificador, câmera, computador). A entrada (HDMI 1, 2, 3…) é escolhida no menu do app da TV Samsung. No máximo uma por layout, sem o vídeo do canal.' },
+  { key: 'hdmi', label: 'Entrada HDMI ou TV digital', desc: 'A imagem de uma entrada HDMI da TV (decodificador, câmera, computador) ou a TV digital da própria TV (antena), no canal escolhido. Escolha a fonte no layout ou no menu do app da TV Samsung. No máximo uma por layout, sem o vídeo do canal.' },
   { key: 'widget', label: 'Gadget', desc: 'Um gadget escolhido na aba Barras e blocos: relógio, clima, agenda, indicadores, avaliações, como chegar, página e outros.', params: ['widget'] },
 ]);
 export const TVC_ZONE = Object.freeze(Object.fromEntries(TVC_ZONES.map((z) => [z.key, z])));

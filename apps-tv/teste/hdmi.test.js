@@ -52,3 +52,13 @@ test('HDMI: entrada sem cabo avisa (conectada false); falha da API volta o motiv
   assert.equal(sem.disponivel(), false);
   assert.equal((await new Promise((ok) => sem.mostrar(1, { x: 0, y: 0, w: 50, h: 50 }, ok))).ok, false);
 });
+
+test('TV digital: o sintonizador da TV no retângulo da zona e o canal 7.1 sintonizado', async () => {
+  const log = [];
+  const tz = tizenFalsa(null, log);
+  tz.tvchannel = { tune: (op, cbs, erro, janela) => { log.push(['tune', op.major, op.minor, janela]); cbs.onsuccess({}, janela); } };
+  const h = carregar(tz);
+  const r = await new Promise((ok) => h.mostrarTv('7.1', { x: 0, y: 0, w: 75, h: 100 }, ok));
+  assert.deepEqual(r, { ok: true });
+  assert.deepEqual(log, [['setSource', 'TV', 1, 'MAIN'], ['show', '0% 0% 75% 100%', 'MAIN', 'BEHIND'], ['tune', 7, 1, 'MAIN']]);
+});

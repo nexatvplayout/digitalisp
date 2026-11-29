@@ -126,7 +126,15 @@ export function cleanZone(z, i = 0) {
   // DIGITAL ISP: o canal ao vivo (aba Ao vivo (HLS)) escolhido no próprio layout; o da tela vence, e sem ele vale o da unidade
   if (kind === 'video' && z.channel != null && z.channel !== '') out.channel = idOf(z.channel, `${what}, canal ao vivo`);
   // DIGITAL ISP: a entrada HDMI da TV escolhida no próprio layout (1 a 4); sem ela, vale a escolhida no menu do app da TV
-  if (kind === 'hdmi' && z.input != null && z.input !== '') {
+  // DIGITAL ISP (29/11): no lugar do HDMI, a TV digital (o sintonizador da própria TV, pela antena) e o canal (7, 7.1, 13.2…)
+  if (kind === 'hdmi' && z.source === 'tv') {
+    out.source = 'tv';
+    if (z.tvChannel != null && z.tvChannel !== '') {
+      const ch = String(z.tvChannel).trim().replace(',', '.').replace('-', '.');
+      if (!/^\d{1,4}(\.\d{1,3})?$/.test(ch)) throw fail(400, `${what}: o canal da TV digital é um número, como 7 ou 7.1.`);
+      out.tvChannel = ch;
+    }
+  } else if (kind === 'hdmi' && z.input != null && z.input !== '') {
     const n = Number(z.input);
     if (!Number.isInteger(n) || n < 1 || n > 4) throw fail(400, `${what}: a entrada HDMI vai de 1 a 4.`);
     out.input = n;

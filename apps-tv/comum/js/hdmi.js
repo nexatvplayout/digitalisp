@@ -34,6 +34,42 @@
       fontes(function (vs) { cb(N.entradasHdmi(vs)); });
     }
 
+    /**
+     * 29/11: a TV digital (o sintonizador da própria TV, pela antena) no retângulo da zona, no canal "7" ou "7.1"
+     * (tizen.tvchannel.tune). Sem canal, fica no que a TV estava. cb({ ok, motivo }).
+     */
+    function mostrarTv(canal, r, cb) {
+      if (!disponivel()) return cb({ ok: false, motivo: 'esta TV não mostra a TV digital pelo app' });
+      var ret = N.retanguloJanela(r);
+      var falhou = function (onde) { return function (e) { cb({ ok: false, motivo: onde + ': ' + ((e && (e.message || e.name)) || e) }); }; };
+      var sintonizar = function () {
+        var tc = tz.tvchannel;
+        if (!canal || !tc || typeof tc.tune !== 'function') return cb({ ok: true });
+        var p = String(canal).split('.');
+        var op = { major: Number(p[0]) };
+        if (p.length > 1) op.minor = Number(p[1]);
+        try {
+          tc.tune(op, {
+            onsuccess: function () { cb({ ok: true }); },
+            onnosignal: function () { cb({ ok: true, semSinal: true }); },
+            onprograminforeceived: function () { /* nada */ }
+          }, falhou('canal ' + canal), 'MAIN');
+        } catch (e) { falhou('canal ' + canal)(e); }
+      };
+      try {
+        tw.setSource({ type: 'TV', number: 1 }, function () {
+          var pronto = function () { aberta = true; sintonizar(); };
+          try {
+            tw.show(pronto, function () {
+              try { tw.show(pronto, falhou('show'), ret, 'MAIN'); } catch (e2) { falhou('show')(e2); }
+            }, ret, 'MAIN', 'BEHIND');
+          } catch (e) {
+            try { tw.show(pronto, falhou('show'), ret, 'MAIN'); } catch (e2) { falhou('show')(e2); }
+          }
+        }, falhou('setSource TV'), 'MAIN');
+      } catch (e) { falhou('setSource TV')(e); }
+    }
+
     function mostrar(n, r, cb) {
       if (!disponivel()) return cb({ ok: false, conectada: null, motivo: 'esta TV não mostra a entrada HDMI pelo app' });
       fontes(function (vs) {
@@ -66,7 +102,7 @@
       try { tw.hide(function () {}, function () {}, 'MAIN'); } catch (e) { /* nada */ }
     }
 
-    return { disponivel: disponivel, entradas: entradas, mostrar: mostrar, esconder: esconder, aberta: function () { return aberta; } };
+    return { disponivel: disponivel, entradas: entradas, mostrar: mostrar, mostrarTv: mostrarTv, esconder: esconder, aberta: function () { return aberta; } };
   }
 
   raiz.TelasHdmi = { criar: criar };

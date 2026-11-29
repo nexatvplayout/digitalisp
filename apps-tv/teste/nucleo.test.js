@@ -525,3 +525,10 @@ test('zona hdmi: a entrada escolhida no layout (1 a 4); sem ela, a do menu', () 
   const p = N.lerConfig(cfg('r', [bl('a', 3), bl('b', null), bl('c', 9)]));
   assert.deepEqual(p.blocos.map((x) => x.layout.zonas[0].entrada), [3, null, null]);
 });
+
+test('zona hdmi com a TV digital: a fonte e o canal chegam à tela (canal que não é número fica de fora)', () => {
+  const z = (id, extra) => Object.assign({ id, kind: 'hdmi', x: 0, y: 0, w: 75, h: 100 }, extra || {});
+  const bl = (id, zones) => ({ id, layout: { zones }, days: [], from: 0, to: 1440, zones: {} });
+  const p = N.lerConfig(cfg('r', [bl('a', [z('h', { source: 'tv', tvChannel: '7.1' })]), bl('b', [z('h', { source: 'tv', tvChannel: 'abc' })]), bl('c', [z('h', { input: 2 })])]));
+  assert.deepEqual(p.blocos.map((b) => [b.layout.zonas[0].tvDigital, b.layout.zonas[0].canalTv, b.layout.zonas[0].entrada]), [[true, '7.1', null], [true, null, null], [false, null, 2]]);
+});

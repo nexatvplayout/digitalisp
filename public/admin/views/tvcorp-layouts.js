@@ -224,8 +224,20 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
     const tickerDlg = () => dialog('Texto rolante: os textos da faixa', el('div', {}, note('Digite os avisos que passam na faixa. Valem para todas as telas da empresa (os mesmos da aba Barras e blocos).', 'small'), faixaCard(D().defaults?.config || {}, async () => { await reload?.(); })), { wide: true });
     const tickPick = (z) => (z.kind === 'ticker' ? btn('Digitar os textos', tickerDlg, 'small primary') : null);
     // a entrada HDMI da zona HDMI: escolhida aqui (vale na TV Samsung); sem escolha, a do menu do app na TV
-    const hdmiPick = (z) => (z.kind === 'hdmi' ? el('select', { 'aria-label': `Entrada HDMI da zona ${z.id}`, onchange: (e) => { if (e.target.value) z.input = Number(e.target.value); else delete z.input; paintPv(); } },
-      opt('', 'Entrada HDMI: a escolhida no menu da TV', z.input == null), ...[1, 2, 3, 4].map((n) => opt(n, `Entrada HDMI ${n}`, Number(z.input) === n))) : null);
+    // a fonte da zona: uma entrada HDMI (1 a 4; sem escolha, a do menu da TV) ou a TV digital da própria TV, com o canal
+    const hdmiPick = (z) => {
+      if (z.kind !== 'hdmi') return null;
+      const canal = el('input', { type: 'text', inputmode: 'decimal', maxlength: '8', value: z.tvChannel || '', placeholder: 'Canal (ex.: 7.1)', 'aria-label': `Canal da TV digital da zona ${z.id}`, class: 'pf-short', hidden: z.source !== 'tv',
+        onchange: (e) => { const v = e.target.value.trim(); if (v) z.tvChannel = v; else delete z.tvChannel; paintPv(); } });
+      const sel = el('select', { 'aria-label': `Fonte da zona ${z.id}`, onchange: (e) => {
+        const v = e.target.value;
+        if (v === 'tv') { z.source = 'tv'; delete z.input; } else { delete z.source; delete z.tvChannel; if (v) z.input = Number(v); else delete z.input; }
+        canal.hidden = v !== 'tv'; paintPv();
+      } },
+      opt('', 'Entrada HDMI: a escolhida no menu da TV', z.input == null && z.source !== 'tv'), ...[1, 2, 3, 4].map((n) => opt(n, `Entrada HDMI ${n}`, z.source !== 'tv' && Number(z.input) === n)),
+      opt('tv', 'TV digital (antena da própria TV)', z.source === 'tv'));
+      return el('span', { class: 'tc-hdmi-pick' }, sel, ' ', canal);
+    };
     const params = (z) => [hdmiPick(z), tickPick(z), chPick(z), fitPick(z), plPick(z), shapePick(z), layer(z), ...(ZONE_KIND[z.kind]?.params || []).map((k) => (k === 'widget' ? widgetPick(z) : k === 'qr' ? qrField(z) : el('input', { type: k === 'qr' ? 'url' : 'text', maxlength: String(PARAM[k][1]), value: z[k] || '', placeholder: PARAM[k][0], 'aria-label': `${PARAM[k][0]} da zona ${z.id}`, onchange: (e) => { z[k] = e.target.value.trim(); paintPv(); } })))];
     const tam = (z) => { const px = quadroPx(st, z); return el('td', { class: 'small', title: z.kind === 'playlist' ? dicaArte({ px }) : '' }, el('b', { text: `${px.w}×${px.h}` }), el('div', { class: 'dim', text: FORMATO_TXT[formatoDe(px)] })); };
     const dicas = st.zones.filter((z) => z.kind === 'playlist').map((z) => note(`Quadro "${z.id}": ${dicaArte({ px: quadroPx(st, z) })}`, 'small'));

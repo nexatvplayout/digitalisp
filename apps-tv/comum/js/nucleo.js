@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.38';
+  var VERSAO = '1.0.39';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -273,7 +273,10 @@
     var preencher = str(o, 'fit') === 'cover';
     // a entrada HDMI escolhida no layout pelo painel (1 a 4); sem ela, a do menu do app
     var entrada = kind === 'hdmi' && [1, 2, 3, 4].indexOf(num(o, 'input', 0)) >= 0 ? num(o, 'input', 0) : null;
-    return { id: id.slice(0, 32), kind: kind, x: x, y: y, w: w, h: h, qr: str(o, 'qr'), overlay: ov, opacidade: op, forma: forma, filete: filete, preencher: preencher, entrada: entrada,
+    // 29/11: a TV digital (o sintonizador da TV) no lugar do HDMI, com o canal "7" ou "7.1"
+    var tvDigital = kind === 'hdmi' && str(o, 'source') === 'tv';
+    var canalTv = tvDigital && /^\d{1,4}(\.\d{1,3})?$/.test(str(o, 'tvChannel') || '') ? str(o, 'tvChannel') : null;
+    return { id: id.slice(0, 32), kind: kind, x: x, y: y, w: w, h: h, qr: str(o, 'qr'), overlay: ov, opacidade: op, forma: forma, filete: filete, preencher: preencher, entrada: entrada, tvDigital: tvDigital, canalTv: canalTv,
       title: umaLinha(str(o, 'title') || '', TETO.titulo), text: limpar(str(o, 'text') || '', TETO.texto) };
   }
 
