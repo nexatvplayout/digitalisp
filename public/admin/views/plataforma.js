@@ -18,9 +18,14 @@ const fmtDoc = (d) => (d && d.length === 14 ? `${d.slice(0, 2)}.${d.slice(2, 5)}
 const fmtPhone = (p) => { const d = String(p || '').replace(/\D/g, ''); return d.length >= 10 ? `(${d.slice(0, 2)}) ${d.slice(2, -4)}-${d.slice(-4)}` : p || ''; };
 
 /* ================================================================== revendas */
-export async function paintRevendas(root) {
+const TIPOS = { revenda: 'Revenda (cria clientes e planos)', final: 'Usuário final (só as telas dele)' };
+
+/** tipo: 'revenda' (menu Revendas) ou 'final' (menu Clientes diretos). */
+export async function paintRevendas(root, tipo = 'revenda') {
+  const fin = tipo === 'final';
   root.replaceChildren(el('p', { class: 'dim', text: 'Carregando…' }));
-  const [ov, list, plans] = await Promise.all([api('/api/platform/overview'), api('/api/platform/tenants'), api('/api/platform/plans')]);
+  const [ov, todas, plans] = await Promise.all([api('/api/platform/overview'), api('/api/platform/tenants'), api('/api/platform/plans')]);
+  const list = todas.filter((t) => (t.tipo || 'revenda') === tipo);
   const q = el('input', { type: 'search', placeholder: 'Buscar por nome, CNPJ, cidade ou e-mail', class: 'rv-search' });
   const tbody = el('tbody');
   const draw = () => {
@@ -34,41 +39,46 @@ export async function paintRevendas(root) {
       el('td', { class: 'num', text: String(t.uso?.unidades ?? 0) }),
       el('td', { class: 'num', text: String(t.uso?.telas ?? 0) }),
       el('td', { text: t.cobranca?.modo === 'sistema' ? 'Pelo sistema' : 'Por fora' }))));
-    if (!rows.length) tbody.replaceChildren(el('tr', {}, el('td', { colspan: 7, class: 'dim', text: s ? 'Nada encontrado.' : 'Nenhuma revenda ainda.' })));
+    if (!rows.length) tbody.replaceChildren(el('tr', {}, el('td', { colspan: 7, class: 'dim', text: s ? 'Nada encontrado.' : fin ? 'Nenhum cliente direto ainda.' : 'Nenhuma revenda ainda.' })));
   };
   q.addEventListener('input', draw);
-  const box = el('div', { id: 'rvForm' });
-  function openForm(t = null) { box.replaceChildren(revendaForm(t, plans, async () => { await paintRevendas(root); })); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
+  const box = el('div', { id: fin ? 'dtForm' : 'rvForm', class: 'rv-formbox' });
+  function openForm(t = null) { box.replaceChildren(revendaForm(t, plans, async () => { await paintRevendas(root, tipo); return root.querySelector('.rv-formbox'); }, t?.tipo || tipo)); box.scrollIntoView({ behavior: 'smooth', block: 'start' }); }
   root.replaceChildren(
-    el('div', { class: 'kpis' }, kpi(ov.revendas, 'revendas'), kpi(ov.unidades, 'clientes finais'), kpi(ov.telas, 'telas')),
+    el('div', { class: 'kpis' }, ...(fin ? [kpi(ov.finais ?? list.length, 'clientes diretos')] : [kpi(ov.revendas, 'revendas'), kpi(ov.unidades, 'clientes finais')]), kpi(ov.telas, 'telas')),
     el('div', { class: 'card', style: 'margin-top:16px' },
-      el('div', { class: 'rv-bar' }, q, el('button', { class: 'primary', type: 'button', text: '+ Nova revenda', onclick: () => openForm(null) })),
+      el('div', { class: 'rv-bar' }, q, el('button', { class: 'primary', type: 'button', text: fin ? '+ Novo cliente direto' : '+ Nova revenda', onclick: () => openForm(null) })),
       el('div', { class: 'rv-scroll' }, el('table', { class: 'rv-table' },
-        el('thead', {}, el('tr', {}, ...['Revenda', 'Cidade', 'Plano', 'Situação', 'Clientes finais', 'Telas', 'Cobrança'].map((h) => el('th', { text: h })))), tbody))),
+        el('thead', {}, el('tr', {}, ...[fin ? 'Cliente' : 'Revenda', 'Cidade', 'Plano', 'Situação', fin ? 'Unidades' : 'Clientes finais', 'Telas', 'Cobrança'].map((h) => el('th', { text: h })))), tbody))),
     box);
   draw();
 }
 
-function revendaForm(t, plans, done) {
+function revendaForm(t, plans, done, tipo = 'revenda') {
   const editing = Boolean(t);
+  const fin = tipo === 'final';
   const a = t?.address || {};
   const active = plans.filter((p) => p.active || p.code === t?.planCode);
   const place = ufCityPicker({ uf: t?.uf || '', cityIbge: t?.municipioIbge ?? null, city: t?.municipio || '', idPrefix: 'rv' });
   const f = el('form', { class: 'card rv-form', novalidate: true });
   const sec = (title, ...kids) => el('fieldset', { class: 'rv-sec' }, el('legend', { text: title }), el('div', { class: 'rv-grid2' }, ...kids));
   f.append(
-    el('div', { class: 'rv-form-head' }, el('h3', { text: editing ? `Revenda: ${t.fantasia || t.name}` : 'Nova revenda' }),
+    el('div', { class: 'rv-form-head' }, el('h3', { text: editing ? `${fin ? 'Cliente direto' : 'Revenda'}: ${t.fantasia || t.name}` : fin ? 'Novo cliente direto' : 'Nova revenda' }),
       el('button', { type: 'button', class: 'small', text: 'Fechar', onclick: () => f.remove() })),
-    sec('Empresa',
-      field('Razão social', inp('name', t?.name, { required: true, maxlength: 80 })),
+    sec('Tipo da conta',
+      field('Esta conta é', el('select', { name: 'tipo', onchange: (e) => { if (!editing) f.parentElement?.replaceChildren(revendaForm(null, plans, done, e.target.value)); } },
+        ...Object.entries(TIPOS).map(([k, v]) => el('option', { value: k, text: v, selected: k === tipo }))),
+        { hint: 'Revenda: tem o menu Revenda para cadastrar os clientes dela e os planos que vende. Usuário final: entra só nas telas e no conteúdo dele.' })),
+    sec(fin ? 'Cliente' : 'Empresa',
+      field(fin ? 'Nome ou razão social' : 'Razão social', inp('name', t?.name, { required: true, maxlength: 80 })),
       field('Nome fantasia', inp('fantasia', t?.fantasia, { maxlength: 80 })),
-      field('CNPJ', inp('document', fmtDoc(t?.document), { required: true, inputmode: 'numeric', placeholder: '00.000.000/0000-00' })),
+      field(fin ? 'CPF ou CNPJ' : 'CNPJ', inp('document', fmtDoc(t?.document), { required: true, inputmode: 'numeric', placeholder: fin ? '000.000.000-00 ou 00.000.000/0000-00' : '00.000.000/0000-00' })),
       field('Site', inp('site', t?.site, { placeholder: 'www.provedor.com.br' })),
-      field('Identificador (endereço dos clientes)', inp('slug', t?.slug, { maxlength: 40, pattern: '[a-z0-9][a-z0-9-]{0,39}', placeholder: 'ex.: meuprovedor' }), { hint: `Os clientes desta revenda entram em ${location.origin}/c/<identificador>. Vazio = sai do nome.` })),
+      field('Identificador (endereço dos clientes)', inp('slug', t?.slug, { maxlength: 40, pattern: '[a-z0-9][a-z0-9-]{0,39}', placeholder: 'ex.: meuprovedor' }), { hint: fin ? 'Vazio = sai do nome.' : `Os clientes desta revenda entram em ${location.origin}/c/<identificador>. Vazio = sai do nome.` })),
     sec('Contato',
       field('Responsável', inp('contactName', t?.contactName, { maxlength: 80 })),
       field('CPF do responsável', inp('respCpf', t?.respCpf, { inputmode: 'numeric' })),
-      field('E-mail', inp('contactEmail', t?.contactEmail, { type: 'email', required: !editing }), { hint: editing ? '' : 'É também o login do administrador da revenda.' }),
+      field('E-mail', inp('contactEmail', t?.contactEmail, { type: 'email', required: !editing }), { hint: editing ? '' : `É também o login do administrador ${fin ? 'do cliente' : 'da revenda'}.` }),
       field('Telefone', inp('phone', fmtPhone(t?.phone), { inputmode: 'tel', placeholder: '(21) 3333-4444' })),
       field('WhatsApp', inp('whatsapp', fmtPhone(t?.whatsapp), { inputmode: 'tel', placeholder: '(21) 99999-8888' }))),
     sec('Endereço',
@@ -92,7 +102,7 @@ function revendaForm(t, plans, done) {
     editing ? demoCard(t) : null,
     // prefeitura (modo órgão público no plano da revenda): o município travado das telas da própria revenda
     editing && plans.find((p) => p.code === t.planCode)?.features?.prefeitura ? municipioCard(`/api/platform/tenants/${t.id}/telas-municipio`, { idPrefix: 'rvm' }) : null,
-    el('div', { class: 'rv-actions' }, el('button', { class: 'primary', type: 'submit', text: editing ? 'Salvar' : 'Cadastrar revenda' }),
+    el('div', { class: 'rv-actions' }, el('button', { class: 'primary', type: 'submit', text: editing ? 'Salvar' : fin ? 'Cadastrar cliente' : 'Cadastrar revenda' }),
       editing ? el('button', { type: 'button', text: 'Nova senha de acesso', onclick: guard(async () => {
         if (!confirm('Gerar uma senha nova para o administrador desta revenda? A senha atual deixa de valer.')) return;
         const r = await api(`/api/platform/tenants/${t.id}/senha`, { method: 'POST', body: {} });
@@ -113,19 +123,19 @@ function revendaForm(t, plans, done) {
       contactEmail: v.contactEmail, phone: v.phone, whatsapp: v.whatsapp,
       address: { zip: v.zip, street: v.street, number: v.number, complement: v.complement, district: v.district, city: p.city || '', state: p.uf || '' },
       uf: p.uf || '', municipio: p.city || '', municipioIbge: p.cityIbge,
-      planCode: v.planCode, status: v.status, notes: v.notes,
+      planCode: v.planCode, status: v.status, notes: v.notes, tipo: v.tipo,
       cobranca: { modo: v.modo, diaVencimento: Number(v.dia) || 10, valorCents: valor },
     };
     if (editing) {
       await api(`/api/platform/tenants/${t.id}`, { method: 'PATCH', body });
-      toast('Revenda salva.');
+      toast(v.tipo !== tipo ? (v.tipo === 'final' ? 'Salvo. A conta passou para Clientes diretos.' : 'Salvo. A conta passou para Revendas.') : fin ? 'Cliente salvo.' : 'Revenda salva.');
       await done();
     } else {
       const r = await api('/api/platform/tenants', { method: 'POST', body: { ...body, adminUsername: v.contactEmail } });
-      toast(`Revenda ${r.tenant.name} cadastrada.`);
-      await done();
+      toast(v.tipo === 'final' ? `Cliente ${r.tenant.name} cadastrado (em Clientes diretos).` : `Revenda ${r.tenant.name} cadastrada (em Revendas).`);
+      const alvo = await done();
       if (r.admin.password) {
-        $('#rvForm')?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: 'Acesso da revenda' }),
+        alvo?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: v.tipo === 'final' ? 'Acesso do cliente' : 'Acesso da revenda' }),
           el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.admin.username }), '.'),
           el('p', { class: 'hint', text: 'Senha inicial (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.admin.password })));
       }

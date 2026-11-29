@@ -38,7 +38,7 @@ function emOrdem(steps) {
 /** O guia de quem entrou: a revenda monta o negócio (dados, marca, planos, clientes); o cliente final monta as telas. */
 export async function guiaConta(tenantId) {
   const c = await contaOf(tenantId);
-  return c.tipo === 'cliente' ? guiaCliente(tenantId) : guiaDaRevenda(tenantId);
+  return c.tipo === 'revenda' ? guiaDaRevenda(tenantId) : guiaCliente(tenantId); // o usuário final direto monta as telas, como o cliente
 }
 
 async function guiaDaRevenda(tenantId) {

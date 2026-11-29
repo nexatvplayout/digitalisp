@@ -13,7 +13,10 @@ import { clientIp } from './clientip.js';
 import { mountFeatureProfiles, storedFeatures } from './funcionalidades.js';
 import { hiddenCodes, setSiteVisible } from './site-planos.js'; // "Mostrar no site" de cada plano
 import { mountRevendas, saveExtras, loadExtras, extrasDto } from './revendas.js';
-import { clientesDe } from './contas.js';
+import { clientesDe, setTipoTopo } from './contas.js';
+/** O tipo das contas do topo: 'final' (usuário final direto) ou 'revenda' (sem linha = revenda). */
+const tiposTopo = async () => new Map((await db.all("SELECT tenant_id, tipo FROM isp_conta WHERE tipo = 'final'")).map((x) => [Number(x.tenant_id), x.tipo]));
+const TIPO_OK = (v) => (v === 'final' ? 'final' : 'revenda');
 import { contasComPrefeitura, ligarPrefeitura } from './prefeitura-contas.js';
 import { demoLigada, ligarDemo } from './demo-contas.js'; // os layouts de demonstração, só nas contas ligadas // o módulo Prefeitura, conta por conta
 
@@ -82,7 +85,8 @@ export function mountPlataforma(app) {
   r.get('/overview', A('platform.view'), ah(async (_req, res) => {
     const n = async (sql) => Number((await db.get(sql))?.n) || 0;
     res.json({
-      revendas: await n(`SELECT COUNT(*) AS n FROM tenants WHERE ${NAO_CLIENTE}`),
+      revendas: await n(`SELECT COUNT(*) AS n FROM tenants WHERE ${NAO_CLIENTE} AND id NOT IN (SELECT tenant_id FROM isp_conta WHERE tipo = 'final')`),
+      finais: await n("SELECT COUNT(*) AS n FROM isp_conta WHERE tipo = 'final'"),
       unidades: await n("SELECT COUNT(*) AS n FROM isp_conta WHERE tipo = 'cliente'"),
       telas: await n('SELECT COUNT(*) AS n FROM telas_devices WHERE revoked_at IS NULL'),
     });
@@ -98,8 +102,9 @@ export function mountPlataforma(app) {
     const plans = new Map((await T.listPlans()).map((p) => [p.id, p]));
     const c = await countsByTenant();
     const ex = new Map((await db.all('SELECT * FROM isp_revenda')).map((x) => [Number(x.tenant_id), x]));
+    const tipos = await tiposTopo();
     res.json(rows.map((t) => ({
-      ...T.tenantDto(t, plans.get(Number(t.plan_id))),
+      ...T.tenantDto(t, plans.get(Number(t.plan_id))), tipo: tipos.get(Number(t.id)) || 'revenda',
       ...extrasDto(ex.get(Number(t.id))),
       uso: { telas: c.telas.get(Number(t.id)) || 0, unidades: c.unidades.get(Number(t.id)) || 0, usuarios: c.usuarios.get(Number(t.id)) || 0 },
     })));
@@ -114,8 +119,9 @@ export function mountPlataforma(app) {
 
   r.post('/tenants', A('platform.tenants'), ah(async (req, res) => {
     const b = req.body || {};
+    const tipo = TIPO_OK(b.tipo);
     const name = text(b.name, 80);
-    if (name.length < 2) throw fail(400, 'Informe o nome da revenda (2 a 80 caracteres).');
+    if (name.length < 2) throw fail(400, `Informe o nome ${tipo === 'final' ? 'do cliente' : 'da revenda'} (2 a 80 caracteres).`);
     const slug = b.slug ? T.validSlug(String(b.slug).trim().toLowerCase()) : await uniqueSlug(name);
     if (await db.get('SELECT id FROM tenants WHERE slug = ?', [slug])) throw fail(409, 'Já existe uma revenda com esse identificador.');
     const settings = await T.getPlatformSettings();
@@ -132,9 +138,10 @@ export function mountPlataforma(app) {
     const status = b.status === 'active' ? 'active' : 'trial';
     const ts = T.now();
     const trialDays = plan.trialDays > 0 ? plan.trialDays : settings.trialDays;
-    // a revenda é sempre pessoa jurídica: CNPJ obrigatório
+    // a revenda é sempre pessoa jurídica: CNPJ obrigatório; o usuário final pode ser CPF ou CNPJ
     const doc = T.cleanDocument(b.document);
-    if (doc.document_type !== 'cnpj') throw fail(400, 'Informe o CNPJ da revenda (a revenda é sempre pessoa jurídica).');
+    if (tipo === 'revenda' && doc.document_type !== 'cnpj') throw fail(400, 'Informe o CNPJ da revenda (a revenda é sempre pessoa jurídica).');
+    if (tipo === 'final' && !doc.document_type) throw fail(400, 'Informe o CPF ou o CNPJ do cliente.');
     const id = await T.insertTenant({
       slug, name, status, plan_id: plan.id, contact_name: text(b.contactName, 80), contact_email: contactEmail, notes: text(b.notes, 1000),
       ...doc, phone: T.cleanPhone(b.phone), address: T.cleanAddress(b.address),
@@ -142,6 +149,7 @@ export function mountPlataforma(app) {
     });
     try {
       await saveExtras(id, b);
+      if (tipo === 'final') await setTipoTopo(id, 'final');
       const adminGroup = await access.createTenantGroups(id);
       await access.createUser({ username: adminUsername, name: text(b.contactName, 80) || adminUsername, password: adminPassword, mustChange: b.mustChange !== false, groupIds: [adminGroup] }, id);
     } catch (err) { // desfaz o cadastro pela metade
@@ -149,13 +157,14 @@ export function mountPlataforma(app) {
       await db.run('DELETE FROM users WHERE tenant_id = ?', [id]);
       await db.run('DELETE FROM access_groups WHERE tenant_id = ?', [id]);
       await db.run('DELETE FROM isp_revenda WHERE tenant_id = ?', [id]);
+      await db.run('DELETE FROM isp_conta WHERE tenant_id = ?', [id]);
       await db.run('DELETE FROM tenants WHERE id = ?', [id]);
       T.invalidateTenants();
       throw err;
     }
-    aud(res, id, `criou a revenda ${slug} (plano ${plan.code})`);
+    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code})`);
     res.status(201).json({
-      tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)) },
+      tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo },
       admin: { username: adminUsername, password: generated ? adminPassword : null, mustChange: b.mustChange !== false, note: generated ? 'Senha gerada: mostrada só desta vez.' : 'Senha definida por você.' },
     });
   }));
@@ -164,7 +173,7 @@ export function mountPlataforma(app) {
     const t = await tenantOr404(idParam(req));
     const plan = await T.effectivePlan(t);
     const c = await countsByTenant();
-    res.json({ ...T.tenantDto(t, plan), ...(await loadExtras(t.id)), plan, admins: await access.tenantAdmins(t.id),
+    res.json({ ...T.tenantDto(t, plan), ...(await loadExtras(t.id)), tipo: (await tiposTopo()).get(Number(t.id)) || 'revenda', plan, admins: await access.tenantAdmins(t.id),
       uso: { telas: c.telas.get(Number(t.id)) || 0, unidades: c.unidades.get(Number(t.id)) || 0, usuarios: c.usuarios.get(Number(t.id)) || 0 } });
   }));
 
@@ -184,9 +193,12 @@ export function mountPlataforma(app) {
     if (b.notes !== undefined) f.notes = text(b.notes, 1000);
     if (b.phone !== undefined) f.phone = T.cleanPhone(b.phone);
     if (b.address !== undefined) f.address = T.cleanAddress(b.address);
+    const tipoAtual = (await tiposTopo()).get(Number(t.id)) || 'revenda';
+    const tipo = b.tipo !== undefined ? TIPO_OK(b.tipo) : tipoAtual;
     if (b.document !== undefined) {
       const doc = T.cleanDocument(b.document);
-      if (doc.document_type !== 'cnpj') throw fail(400, 'Informe o CNPJ da revenda (a revenda é sempre pessoa jurídica).');
+      if (tipo === 'revenda' && doc.document_type !== 'cnpj') throw fail(400, 'Informe o CNPJ da revenda (a revenda é sempre pessoa jurídica).');
+      if (tipo === 'final' && !doc.document_type) throw fail(400, 'Informe o CPF ou o CNPJ do cliente.');
       Object.assign(f, doc);
     }
     if (b.planCode !== undefined) {
@@ -194,6 +206,7 @@ export function mountPlataforma(app) {
       if (!plan || !plan.active) throw fail(400, 'Plano inexistente ou inativo.');
       f.plan_id = plan.id;
     }
+    if (tipo !== tipoAtual) await setTipoTopo(t.id, tipo); // antes do resto: com clientes, não vira usuário final
     if (Object.keys(f).length) await T.updateTenant(t.id, f);
     await saveExtras(t.id, b);
     if (b.status !== undefined) {
@@ -203,7 +216,7 @@ export function mountPlataforma(app) {
     T.invalidateTenants();
     aud(res, t.id, `alterou a revenda ${t.slug}`);
     const fresh = await T.getTenant(t.id);
-    res.json({ ...T.tenantDto(fresh, await T.effectivePlan(fresh)), ...(await loadExtras(t.id)) });
+    res.json({ ...T.tenantDto(fresh, await T.effectivePlan(fresh)), ...(await loadExtras(t.id)), tipo });
   }));
 
   r.post('/tenants/:id/impersonate', A('platform.impersonate'), ah(async (req, res) => {

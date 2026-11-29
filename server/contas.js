@@ -25,6 +25,22 @@ export async function contaOf(tenantId) {
   if (cache.size > 5000) cache.clear();
   return v;
 }
+/**
+ * O tipo de uma conta do topo (criada no superadmin): 'revenda' (cria clientes e planos) ou 'final' (o usuário final
+ * direto da plataforma: só as telas dele, sem clientes nem planos). Só acrescenta ou troca a linha da própria conta.
+ */
+export async function setTipoTopo(tenantId, tipo) {
+  const id = Number(tenantId);
+  if (tipo !== 'revenda' && tipo !== 'final') throw Object.assign(new Error('Tipo de conta inválido.'), { status: 400 });
+  const cur = await contaOf(id);
+  if (cur.tipo === 'cliente') throw Object.assign(new Error('Esta conta é cliente de uma revenda.'), { status: 400 });
+  if (cur.tipo === tipo) return;
+  if (tipo === 'final' && (await clientesDe(id)).length) throw Object.assign(new Error('Esta revenda tem clientes. Tire os clientes dela antes de mudar para usuário final.'), { status: 409 });
+  const r = await db.get('SELECT tenant_id FROM isp_conta WHERE tenant_id = ?', [id]);
+  if (r) await db.run('UPDATE isp_conta SET tipo = ? WHERE tenant_id = ?', [tipo, id]);
+  else await db.run('INSERT INTO isp_conta(tenant_id, tipo, revenda_id, pessoa, plano_cliente_id, created_at) VALUES(?,?,?,?,?,?)', [id, tipo, null, 'pj', null, Date.now()]);
+  forgetConta(id);
+}
 export const forgetConta = (id) => (id == null ? cache.clear() : cache.delete(Number(id)));
 export const isCliente = async (tenantId) => (await contaOf(tenantId)).tipo === 'cliente';
 /** O cliente é desta revenda? */

@@ -79,7 +79,9 @@ const VIEWS = {
   guia: { area: null, load: async () => (await guiaMod()).paintGuia($('#gdPanel'), S.kind, { onChange: faixaGuia }) },
   tvcorp: { area: ['revenda', 'cliente'], load: async (sub) => (await tvcorp()).load(sub), leave: () => tvcorpMod?.leave?.() },
   prefeitura: { area: ['revenda', 'cliente'], when: temPrefeitura, load: async (sub) => (await prefeitura()).load(sub), leave: () => prefMod?.leave?.() },
-  revendas: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#rvPanel')) },
+  revendas: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#rvPanel'), 'revenda') },
+  // o usuário final direto da plataforma (sem clientes nem planos): o mesmo cadastro, em outro menu
+  diretos: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#dtPanel'), 'final') },
   planos: { area: 'plataforma', load: async () => (await plat()).paintPlanos($('#plPanel')) },
   integracoes: { area: 'plataforma', load: async () => (await import('./views/integracoes.js')).paintIntegracoes($('#igPanel')) },
   cobrancas: { area: 'plataforma', load: async () => (await plat()).paintCobrancas($('#cbPanel')) },
@@ -180,7 +182,8 @@ async function start() {
   }
   if (KIND === 'revenda') {
     S.conta = await api('/api/conta').catch(() => ({ tipo: 'revenda' }));
-    S.area = S.conta.tipo === 'cliente' ? 'cliente' : 'revenda';
+    // o usuário final direto (tipo final) entra como o cliente: só as telas dele, sem o menu Revenda
+    S.area = S.conta.tipo === 'cliente' || S.conta.tipo === 'final' ? 'cliente' : 'revenda';
   }
   for (const n of $$('[data-area]')) n.hidden = !n.dataset.area.split(' ').includes(S.area) || (n.hasAttribute('data-pref') && !temPrefeitura());
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)
