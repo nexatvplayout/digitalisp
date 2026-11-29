@@ -653,3 +653,24 @@
 .tvc-sl.tvc-photo-s .tvc-sl-photo { width: 32%; }
 .tvc-sl.tvc-photo-l .tvc-sl-photo, .tvc-sl.tvc-photo-xl .tvc-sl-photo { width: 52%; }
 .tvc-port .tvc-sl-photo { width: auto; flex: 0 0 38%; order: -1; }
+/* 29/11: o quadro (combustível, loteria, futebol, balança) — sem grid nem gap no flex (as TVs de 2018 não têm) */
+.tvc-it-board { display: flex; flex-direction: column; justify-content: flex-start; }
+.tvc-bd-sub { font-size: 3.2cqw; color: var(--tdim); margin-top: 0.8cqw; }
+.tvc-bd-balls { display: flex; flex-wrap: wrap; justify-content: center; margin: 2cqw 0 1cqw; }
+.tvc-bd-ball { display: inline-flex; align-items: center; justify-content: center; width: 8.4cqw; height: 8.4cqw; margin: 0.6cqw; border-radius: 50%; background: var(--tc); color: #fff; font-weight: 800; font-size: 4cqw; }
+.tvc-bd-balls.b2 .tvc-bd-ball { background: transparent; border: 0.4cqw solid var(--tc); color: var(--tfg); }
+.tvc-it-board.n0 .tvc-bd-balls .tvc-bd-ball, .look-lottery .tvc-bd-ball { box-shadow: 0 0.4cqw 1cqw rgba(0,0,0,.35); }
+.tvc-bd-tiles { display: flex; margin-top: 2cqw; }
+.tvc-bd-tile { flex: 1 1 0; display: flex; flex-direction: column; align-items: center; justify-content: center; padding: 2cqw 1cqw; margin: 0 0.6cqw; border-radius: 1.2cqw; background: var(--tpanel, rgba(255,255,255,.08)); }
+.tvc-bd-tile span { font-size: 3cqw; color: var(--tdim); }
+.tvc-bd-tile b { font-size: 7cqw; color: var(--tfg); line-height: 1.1; }
+.tvc-bd-tile.hl { background: var(--tc); } .tvc-bd-tile.hl span, .tvc-bd-tile.hl b { color: #fff; }
+.tvc-bd-tab { width: 100%; border-collapse: separate; border-spacing: 0 0.6cqw; margin-top: 1.4cqw; font-size: 3.6cqw; color: var(--tfg); }
+.tvc-bd-tab th { font-size: 2.6cqw; color: var(--tdim); text-align: left; font-weight: 600; padding: 0 1.2cqw; }
+.tvc-bd-tab td { padding: 1cqw 1.2cqw; background: var(--tpanel, rgba(255,255,255,.06)); }
+.tvc-bd-tab td:first-child { border-radius: 1cqw 0 0 1cqw; } .tvc-bd-tab td:last-child { border-radius: 0 1cqw 1cqw 0; text-align: right; font-weight: 700; }
+.tvc-bd-tab tr.hl td { background: var(--tc); color: #fff; }
+.tvc-it-board.n10 .tvc-bd-tab, .tvc-it-board.n11 .tvc-bd-tab, .tvc-it-board.n12 .tvc-bd-tab { font-size: 2.8cqw; }
+.look-fuel .tvc-bd-tab { font-size: 5cqw; } .look-fuel .tvc-bd-tab td:last-child { font-size: 6cqw; }
+.look-football .tvc-bd-tab.c5 td:first-child { width: 8%; text-align: center; }
+.look-football .tvc-bd-tab.c4 td:nth-child(2) { text-align: center; font-weight: 800; } .look-football .tvc-bd-tab.c4 td:last-child { font-weight: 600; font-size: 2.8cqw; }

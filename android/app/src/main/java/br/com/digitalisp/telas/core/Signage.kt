@@ -69,6 +69,14 @@ data class SignReview(val name: String, val text: String, val stars: Int)
 /** Como chegar: endereço, referência, horário e telefone. */
 data class SignPlace(val address: String, val reference: String, val hours: String, val phone: String)
 
+/** 29/11: o quadro (combustível, loteria, futebol, balança): subtítulo, bolas, blocos grandes, tabela e rodapé. */
+data class SignBoardRow(val cells: List<String>, val hl: Boolean)
+data class SignBoardTile(val label: String, val value: String, val hl: Boolean)
+data class SignBoard(
+    val look: String, val sub: String, val balls: List<String>, val balls2: List<String>, val tiles: List<SignBoardTile>,
+    val head: List<String>, val rows: List<SignBoardRow>, val foot: String,
+)
+
 /** Aniversariante: só nome e dia/mês (sem ano, LGPD). Foto só quando o servidor manda (consentimento marcado). */
 data class SignPerson(val name: String, val day: Int, val month: Int, val sector: String = "", val photo: SignageFile? = null)
 
@@ -166,6 +174,7 @@ data class SignageItem(
     val reviews: List<SignReview> = emptyList(),
     val kpis: List<SignKpi> = emptyList(),
     val place: SignPlace? = null,
+    val board: SignBoard? = null,
     /** página da internet: o endereço e a recarga (minutos; 0 = não recarrega) */
     val webUrl: String? = null,
     val refreshMin: Int = 0,
@@ -219,7 +228,7 @@ object Signage {
         "image", "slide", "post", "birthdays", "kpi", "news", "quotes", "menu",
         "countdown", "safety", "worldclock", "text", "clock", "weather", "qr", "logo",
         // DIGITAL ISP
-        "video", "agenda", "reviews", "dashboard", "directions", "web",
+        "video", "agenda", "reviews", "dashboard", "directions", "web", "board",
     )
     val TRANSITIONS = setOf("fade", "slide", "zoom")
     val WEATHER_CONDS = setOf("clear", "partly", "cloudy", "fog", "rain", "storm")
@@ -658,6 +667,19 @@ object Signage {
             "directions" -> {
                 val p = SignPlace(txt(o, "address", 160).replace('\n', ' '), txt(o, "reference", 120).replace('\n', ' '), txt(o, "hours", 120).replace('\n', ' '), txt(o, "phone", 40).replace('\n', ' '))
                 if (p.address.isEmpty()) null else base.copy(title = txt(o, "title", MAX_TITLE).replace('\n', ' '), place = p, qr = qrText(ConfigParser.str(o, "qr")))
+            }
+            "board" -> {
+                fun strs(a: org.json.JSONArray?, n: Int, max: Int): List<String> { val l = ArrayList<String>(); if (a != null) for (i in 0 until minOf(a.length(), n)) l.add(a.optString(i, "").replace('\n', ' ').take(max)); return l }
+                val rows = ArrayList<SignBoardRow>()
+                o.optJSONArray("rows")?.let { a -> for (i in 0 until minOf(a.length(), 12)) a.optJSONObject(i)?.let { r -> rows.add(SignBoardRow(strs(r.optJSONArray("c"), 6, 60), r.optBoolean("hl", false))) } }
+                val tiles = ArrayList<SignBoardTile>()
+                o.optJSONArray("tiles")?.let { a -> for (i in 0 until minOf(a.length(), 4)) a.optJSONObject(i)?.let { t -> tiles.add(SignBoardTile(txt(t, "label", 30).replace('\n', ' '), txt(t, "value", 30).replace('\n', ' '), t.optBoolean("hl", false))) } }
+                val b = SignBoard(
+                    look = ConfigParser.str(o, "look").orEmpty().take(20), sub = txt(o, "sub", 120).replace('\n', ' '),
+                    balls = strs(o.optJSONArray("balls"), 20, 4), balls2 = strs(o.optJSONArray("balls2"), 20, 4), tiles = tiles,
+                    head = strs(o.optJSONArray("head"), 6, 20), rows = rows, foot = txt(o, "foot", 120).replace('\n', ' '),
+                )
+                if (b.rows.isEmpty() && b.balls.isEmpty() && b.tiles.isEmpty()) null else base.copy(title = txt(o, "title", MAX_TITLE).replace('\n', ' '), board = b)
             }
             "web" -> httpsOrNull(ConfigParser.str(o, "url"))?.let { base.copy(webUrl = it, refreshMin = int(o, "refreshMin", 0).coerceIn(0, 1440)) }
             "slide" -> {

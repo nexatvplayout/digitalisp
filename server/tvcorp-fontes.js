@@ -56,7 +56,13 @@ export function cleanFeed(kind, b, { partial = false, cur = null } = {}) {
     const c = b?.config && typeof b.config === 'object' ? b.config : {};
     if (kind === 'rss') {
       const source = c.source ?? 'own';
-      if (source === 'own') out.config = { source, url: cleanHttpsUrl(c.url, 'Endereço do RSS') || (() => { throw fail(400, 'Endereço do RSS: informe o endereço https:// do feed da empresa.'); })(), credit: line(c.credit, 60) };
+      // DIGITAL ISP (29/11): os posts do Instagram da empresa (conta profissional), pelo token de acesso de longa duração
+      // (Instagram API com o login do Instagram). O token fica só no servidor: o painel recebe só "hasToken".
+      if (source === 'instagram') {
+        const token = String(c.token ?? '').trim() || cur?.token || '';
+        if (!/^[A-Za-z0-9_.|-]{40,600}$/.test(token)) throw fail(400, 'Instagram: cole o token de acesso da conta (Meta for Developers → Instagram → Gerar token).');
+        out.config = { source, token, credit: line(c.credit, 60) || 'Instagram' };
+      } else if (source === 'own') out.config = { source, url: cleanHttpsUrl(c.url, 'Endereço do RSS') || (() => { throw fail(400, 'Endereço do RSS: informe o endereço https:// do feed da empresa.'); })(), credit: line(c.credit, 60) };
       else if (NEWS.has(source)) out.config = { source };
       else throw fail(400, 'Fonte de notícias fora da lista permitida.');
       // DIGITAL ISP: quantos segundos cada notícia fica na tela antes da próxima (5 a 120; padrão 12)
@@ -84,7 +90,7 @@ export function cleanFeed(kind, b, { partial = false, cur = null } = {}) {
 }
 /** O crédito que vai à tela ("Fonte: …"). */
 export function feedCredit(kind, config) {
-  if (kind === 'rss') return config.source === 'own' ? (config.credit || 'Comunicação da empresa') : NEWS.get(config.source)?.credit || 'Notícias';
+  if (kind === 'rss') return config.source === 'own' || config.source === 'instagram' ? (config.credit || (config.source === 'instagram' ? 'Instagram' : 'Comunicação da empresa')) : NEWS.get(config.source)?.credit || 'Notícias';
   if (kind === 'quotes') return QUOTE_PROVIDERS[config.provider] || 'Cotações';
   return '';
 }
@@ -121,6 +127,25 @@ export async function fetchFeed(feed, deps = {}) {
   const { fetcher = safeFetch, weatherOf = null, trafficOf = null, now = () => Date.now() } = deps;
   const config = typeof feed.config === 'string' ? JSON.parse(feed.config || '{}') : feed.config || {};
   const t = now();
+  if (feed.kind === 'rss' && config.source === 'instagram') {
+    // os últimos posts: a foto (ou a capa do vídeo) e a primeira linha da legenda; o token é renovado (vale 60 dias)
+    const api = 'https://graph.instagram.com';
+    let token = config.token;
+    let renewed = null;
+    try {
+      const rr = JSON.parse(await getText(`${api}/refresh_access_token?grant_type=ig_refresh_token&access_token=${encodeURIComponent(token)}`, { fetcher, accept: 'application/json' }));
+      if (rr?.access_token && rr.access_token !== token) { token = rr.access_token; renewed = token; }
+    } catch { /* token novo (menos de 24 h) não renova: segue o atual */ }
+    let j;
+    try { j = JSON.parse(await getText(`${api}/me/media?fields=id,caption,media_type,media_url,thumbnail_url,permalink,timestamp&limit=${FEED_LIMITS.items}&access_token=${encodeURIComponent(token)}`, { fetcher, accept: 'application/json' })); } catch (e) { throw fail(502, `Instagram não respondeu: confira o token (${e.message})`); }
+    const items = (j?.data || []).map((p) => {
+      const cap = String(p.caption || '').split('\n').map((x) => x.trim()).find(Boolean) || 'Novo post';
+      const img = p.media_type === 'VIDEO' ? p.thumbnail_url : p.media_url;
+      return { title: line(cap, FEED_LIMITS.title), at: Date.parse(p.timestamp) || null, link: /^https:\/\//.test(String(p.permalink || '')) ? String(p.permalink).slice(0, 500) : null, ...(/^https:\/\//.test(String(img || '')) ? { image: String(img).slice(0, 1500) } : {}) };
+    }).filter((i) => i.image).slice(0, FEED_LIMITS.items);
+    if (!items.length) throw fail(502, 'Instagram: nenhum post com foto nesta conta.');
+    return { source: feedCredit('rss', config), at: t, items, ...(renewed ? { _token: renewed } : {}) };
+  }
   if (feed.kind === 'rss') {
     const url = config.source === 'own' ? config.url : NEWS.get(config.source)?.url;
     if (!url) throw fail(400, 'Fonte de notícias fora da lista permitida.');

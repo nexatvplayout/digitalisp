@@ -99,7 +99,9 @@ export const TVC_REF_KIND_KEYS = Object.freeze(TVC_REF_KINDS.map((k) => k.key));
 /** Os itens que a tela recebe (contrato §4.1 zones[...][].kind). */
 export const TVC_ITEM_KINDS = Object.freeze(['image', 'slide', 'birthdays', 'kpi', 'news', 'quotes', 'post', 'menu', 'countdown', 'safety', 'worldclock',
   // DIGITAL ISP: os gadgets novos
-  'weather', 'clock', 'agenda', 'reviews', 'dashboard', 'directions', 'web']);
+  'weather', 'clock', 'agenda', 'reviews', 'dashboard', 'directions', 'web',
+  // DIGITAL ISP (29/11): o quadro (combustível, loteria, futebol e balança): título, linhas, bolas e destaques
+  'board']);
 
 /**
  * O id do item na tela (o mesmo que volta em plays[].ref): m<id> mídia, p<id> comunicado, k<id> indicador, w<id> widget,
@@ -957,6 +959,11 @@ export const TVC_WIDGETS = Object.freeze([
   { key: 'safety', label: 'Dias sem acidente' },
   { key: 'worldclock', label: 'Relógio mundial' },
   { key: 'menu', label: 'Cardápio da semana' },
+  // os quadros (server/quadros.js)
+  { key: 'fuel', label: 'Preços de combustível' },
+  { key: 'lottery', label: 'Resultado da loteria' },
+  { key: 'football', label: 'Futebol: tabela e jogos' },
+  { key: 'scale', label: 'Balança (peso e preço)' },
 ]);
 export const TVC_WIDGET_KEYS = Object.freeze(TVC_WIDGETS.map((w) => w.key));
 

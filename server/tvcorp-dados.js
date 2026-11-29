@@ -30,6 +30,7 @@ import { localParts, validTz } from './tz.js';
 import * as R from './tvcorp-rh.js';
 import * as F from './tvcorp-fontes.js';
 import { safeFetch } from './web/net.js';
+import { QUADRO_KINDS, cleanQuadro, cleanReading, boardOf } from './quadros.js'; // combustível, loteria, futebol e balança (o item board)
 import { cleanRemoteUrl, sheetCsvUrl, remoteCached, icsEvents, sheetMenu, REMOTE } from './fontes-remotas.js';
 import { DATES, DATE_KINDS, cleanDateKeys, datesOn, upcomingDates } from '../public/shared/tvcorp-datas.js';
 
@@ -58,6 +59,8 @@ export const WIDGET_KINDS = Object.freeze({
   // DIGITAL ISP (os gadgets da tela)
   weather: 'Clima e previsão', clock: 'Relógio', agenda: 'Agenda e salas', reviews: 'Avaliações e depoimentos',
   dashboard: 'Painel de indicadores', directions: 'Como chegar', web: 'Página da internet',
+  // os quadros (server/quadros.js): viram o item board na tela
+  ...QUADRO_KINDS,
 });
 /** Os limites dos gadgets novos. */
 export const GADGET_LIMITS = Object.freeze({ agendaEvents: 40, agendaShown: 6, reviews: 12, dashboardKpis: 6, webRefreshMin: 5, webRefreshMax: 1440 });
@@ -96,6 +99,12 @@ export function cleanWidget(kind, b, { partial = false, cur = null } = {}) {
   if (!partial || has('name')) out.name = line(b?.name, 60) || WIDGET_KINDS[kind];
   if (partial && !has('data')) return out;
   const d = b?.data && typeof b.data === 'object' ? b.data : {};
+  if (Object.hasOwn(QUADRO_KINDS, kind)) {
+    out.data = cleanQuadro(kind, d);
+    // a balança guarda a última leitura (a do sistema da balança) quando o painel só muda o título
+    if (kind === 'scale' && !out.data.reading && cur?.reading) out.data.reading = cur.reading;
+    return out;
+  }
   if (kind === 'countdown') {
     const at = Math.round(Number(d.at));
     if (!Number.isFinite(at) || at < 946684800000) throw fail(400, 'Contador: a data e a hora do evento.');
@@ -293,6 +302,8 @@ export function createTvcorpDados({
       await db.run('UPDATE tvcorp_feeds SET tried_at = ? WHERE id = ?', [t, row.id]);
       try {
         const cache = await F.fetchFeed(row, fetchDeps());
+        // o token do Instagram renovado (vale mais 60 dias) volta para a configuração, nunca para o cache
+        if (cache?._token) { const cfg = { ...j(row.config, {}), token: cache._token }; delete cache._token; await db.run('UPDATE tvcorp_feeds SET config = ? WHERE id = ?', [JSON.stringify(cfg), row.id]); row.config = JSON.stringify(cfg); }
         if (row.kind === 'rss' && newsImages && Array.isArray(cache?.items)) cache.items = await newsImages.enrich(cache.items).catch(() => cache.items);
         await db.run('UPDATE tvcorp_feeds SET cache = ?, fetched_at = ?, last_error = NULL WHERE id = ?', [JSON.stringify(cache), now(), row.id]);
         return { ok: true, cache };
@@ -348,7 +359,7 @@ export function createTvcorpDados({
   const feedDto = (f) => {
     const cache = j(f.cache, null);
     return {
-      id: Number(f.id), kind: f.kind, kindLabel: F.FEED_KINDS[f.kind], name: f.name, config: j(f.config, {}), refreshMin: Number(f.refresh_min), enabled: Boolean(Number(f.enabled)),
+      id: Number(f.id), kind: f.kind, kindLabel: F.FEED_KINDS[f.kind], name: f.name, config: (({ token, ...c }) => (token ? { ...c, hasToken: true } : c))(j(f.config, {})), refreshMin: Number(f.refresh_min), enabled: Boolean(Number(f.enabled)),
       fetchedAt: num(f.fetched_at), triedAt: num(f.tried_at), lastError: f.last_error || null, stale: !f.fetched_at || now() - Number(f.fetched_at) > F.FEED_LIMITS.staleMs,
       credit: F.feedCredit(f.kind, j(f.config, {})), preview: cache,
     };
@@ -482,7 +493,7 @@ export function createTvcorpDados({
     }));
     app.patch(`${P}/feeds/:id`, M, ah(async (req, res) => {
       const cur = await own('tvcorp_feeds', req.params.id, req.tenantId, 'Fonte');
-      const f = F.cleanFeed(cur.kind, req.body, { partial: true });
+      const f = F.cleanFeed(cur.kind, req.body, { partial: true, cur: j(cur.config, {}) }); // cur: o token do Instagram fica quando o painel não manda outro
       if (cur.kind === 'weather' && f.config) for (const id of f.config.offices) await officeOk(req.tenantId, id);
       const set = { ...f, ...(f.config ? { config: JSON.stringify(f.config) } : {}) };
       const changedSource = f.config && JSON.stringify(f.config) !== JSON.stringify(j(cur.config, {}));
@@ -727,6 +738,12 @@ export function createTvcorpDados({
       if (!n) throw fail(400, 'Não achei a coluna "item" (ou prato, produto) na planilha. Ponha na primeira linha: item, preço, descrição e, se quiser, dia.');
       res.json({ ok: true, count: n, sample: Object.values(days).flat().slice(0, 3) });
     }));
+    // a prévia de um quadro no editor (a loteria e o futebol buscam o resultado de verdade)
+    app.post(`${P}/widgets/previa`, M, ah(async (req, res) => {
+      const kind = req.body?.kind;
+      if (!Object.hasOwn(QUADRO_KINDS, kind)) throw fail(400, 'Só os quadros têm prévia aqui.');
+      res.json({ item: await boardOf('previa', kind, cleanQuadro(kind, req.body?.data || {}), { fetcher: fetcher || safeFetch, now: now() }) });
+    }));
     app.post(`${P}/widgets`, M, ah(async (req, res) => {
       const kind = req.body?.kind;
       const w = cleanWidget(kind, req.body);
@@ -739,7 +756,7 @@ export function createTvcorpDados({
     }));
     app.patch(`${P}/widgets/:id`, M, ah(async (req, res) => {
       const cur = await own('tvcorp_widgets', req.params.id, req.tenantId, 'Widget');
-      const w = cleanWidget(cur.kind, req.body, { partial: true });
+      const w = cleanWidget(cur.kind, req.body, { partial: true, cur: j(cur.data, {}) });
       if (cur.kind === 'web' && w.data && (await checkWeb(w.data.url)) === false) w.data.embeddable = false;
       const set = { ...w, ...(w.data ? { data: JSON.stringify(w.data) } : {}) };
       if (Object.keys(set).length) await db.run(`UPDATE tvcorp_widgets SET ${Object.keys(set).map((k) => `${k} = ?`).join(', ')}, updated_at = ? WHERE id = ? AND tenant_id = ?`, [...Object.values(set), now(), cur.id, req.tenantId]);
@@ -982,6 +999,17 @@ export function createTvcorpDados({
       await audit({ username: by(req).slice(0, 64), action: 'POST /api/tvcorp-api/posts', detail: `tvcorp: comunicado "${row.title}" publicado pela integração (#${row.id})`, status: 201, ip: ipOf(req), tenantId: req.tenantId });
       res.status(201).json(postDto(row));
     }));
+    // os quadros pela integração: a leitura da balança ({ product, kg, pricePerKg }) e os preços do posto ({ items: [{ name, price }] })
+    app.post('/api/tvcorp-api/widgets/:id', A, ah(async (req, res) => {
+      const w = await own('tvcorp_widgets', req.params.id, req.tenantId, 'Widget');
+      const cur = j(w.data, {});
+      let data;
+      if (w.kind === 'scale') data = { ...cur, reading: cleanReading(req.body || {}, now()) };
+      else if (w.kind === 'fuel') data = cleanQuadro('fuel', { ...cur, items: req.body?.items });
+      else throw fail(409, 'Pela integração, só a balança e os preços de combustível.');
+      await db.run('UPDATE tvcorp_widgets SET data = ?, updated_at = ? WHERE id = ? AND tenant_id = ?', [JSON.stringify(data), now(), w.id, req.tenantId]);
+      res.json(widgetDto(await db.get('SELECT * FROM tvcorp_widgets WHERE id = ?', [w.id])));
+    }));
     app.post('/api/tvcorp-api/kpis/:id/value', A, ah(async (req, res) => {
       const k = await own('tvcorp_kpis', req.params.id, req.tenantId, 'Indicador');
       if (!['api', 'manual'].includes(k.source)) throw fail(409, 'Este indicador é lido de uma planilha ou JSON: mude a fonte para "Sistema da empresa (API)".');
@@ -1154,6 +1182,7 @@ export function createTvcorpDados({
           return items.length ? { id: `w${d.id}`, kind: 'dashboard', title: d.data.title, items } : null;
         }
         if (d.kind === 'directions') return { id: `w${d.id}`, kind: 'directions', ...d.data };
+        if (Object.hasOwn(QUADRO_KINDS, d.kind)) return boardOf(`w${d.id}`, d.kind, d.data, { fetcher: fetcher || safeFetch, now: t });
         if (d.kind === 'web') return { id: `w${d.id}`, kind: 'web', url: d.data.url, refreshMin: d.data.refreshMin || 0, ...(d.data.embeddable === false ? { embeddable: false } : {}) };
         return null;
       }

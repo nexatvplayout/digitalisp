@@ -255,6 +255,7 @@ class SignItemView(
             "reviews" -> { background(w, h); reviews(box(w, h)) }
             "dashboard" -> { background(w, h); dashboard(box(w, h)) }
             "directions" -> { background(w, h); directions(box(w, h)) }
+            "board" -> { background(w, h); board(box(w, h)) }
             else -> background(w, h)
         }
     }
@@ -569,6 +570,123 @@ class SignItemView(
             y += slot
         }
         if (qrUrl != null && qrSide > 40f) qr(qrUrl, r.right - qrSide, y0 + ((r.bottom - y0) - qrSide * 1.2f) / 2, qrSide)
+    }
+
+    /** 29/11: o quadro (combustível, loteria, futebol, balança): título, subtítulo, bolas, blocos grandes, tabela e rodapé. */
+    private fun board(r: RectF) {
+        val b = item.board ?: return
+        var y = header(r, "", item.title, look.accent, 0.08f)
+        val base = minOf(r.width(), r.height() * 1.4f)
+        if (b.sub.isNotEmpty()) {
+            val l = SignText.fit(b.sub, r.width().toInt(), (base * 0.08f).toInt(), base * 0.035f, base * 0.025f, look.dim, false, 1)
+            val yy = y
+            ops += { c -> SignText.draw(c, l, r.left, yy) }
+            y += l.height + base * 0.015f
+        }
+        val footL = if (b.foot.isNotEmpty()) SignText.fit(b.foot, r.width().toInt(), (base * 0.05f).toInt(), base * 0.025f, base * 0.018f, look.dim, false, 1) else null
+        val bottom = r.bottom - (footL?.height ?: 0) - (if (footL != null) base * 0.01f else 0f)
+        // as bolas (loteria): uma fileira centrada, que quebra em duas se não couber
+        for ((k, list) in listOf(b.balls, b.balls2).withIndex()) {
+            if (list.isEmpty()) continue
+            val per = if (list.size > 10) (list.size + 1) / 2 else list.size
+            val d = minOf(r.width() / (per * 1.18f), base * 0.11f)
+            val lines = (list.size + per - 1) / per
+            val top = y
+            for ((i, n) in list.withIndex()) {
+                val row = i / per
+                val col = i % per
+                val inRow = if (row == lines - 1) list.size - row * per else per
+                val x0 = r.left + (r.width() - inRow * d * 1.18f) / 2 + col * d * 1.18f + d * 0.09f
+                val cy = top + row * d * 1.15f + d / 2
+                val tl = SignText.fit(n, d.toInt(), d.toInt(), d * 0.45f, d * 0.25f, if (k == 0) look.onAccent else look.text, true, 1)
+                ops += { c ->
+                    paint.style = if (k == 0) Paint.Style.FILL else Paint.Style.STROKE
+                    paint.strokeWidth = d * 0.07f
+                    paint.color = look.accent
+                    c.drawCircle(x0 + d / 2, cy, d / 2 * (if (k == 0) 1f else 0.93f), paint)
+                    paint.style = Paint.Style.FILL
+                    SignText.draw(c, tl, x0 + (d - tl.width) / 2, cy - tl.height / 2)
+                }
+            }
+            y += lines * d * 1.15f + base * 0.02f
+        }
+        // os blocos grandes (balança): lado a lado, o destacado na cor
+        if (b.tiles.isNotEmpty()) {
+            val gap = base * 0.02f
+            val tw = (r.width() - gap * (b.tiles.size - 1)) / b.tiles.size
+            val th = minOf(bottom - y, base * 0.42f)
+            for ((i, t) in b.tiles.withIndex()) {
+                val cell = RectF(r.left + i * (tw + gap), y, r.left + i * (tw + gap) + tw, y + th)
+                val fg = if (t.hl) look.onAccent else look.text
+                val lab = SignText.fit(t.label, (tw * 0.9f).toInt(), (th * 0.25f).toInt(), base * 0.04f, base * 0.025f, if (t.hl) look.onAccent else look.dim, false, 1)
+                val v = SignText.fit(t.value, (tw * 0.92f).toInt(), (th * 0.55f).toInt(), base * 0.12f, base * 0.04f, fg, true, 1)
+                ops += { c ->
+                    paint.style = Paint.Style.FILL
+                    paint.color = if (t.hl) look.accent else look.panel
+                    c.drawRoundRect(cell, gap, gap, paint)
+                    val total = lab.height + v.height
+                    val ty = cell.top + (cell.height() - total) / 2
+                    SignText.draw(c, lab, cell.left + (cell.width() - lab.width) / 2, ty)
+                    SignText.draw(c, v, cell.left + (cell.width() - v.width) / 2, ty + lab.height)
+                }
+            }
+            y += th + gap
+        }
+        // a tabela: o cabeçalho pequeno e as linhas em faixas (a destacada na cor); a 1ª coluna à esquerda, a última à direita
+        if (b.rows.isNotEmpty()) {
+            val ncol = maxOf(b.head.size, b.rows.maxOf { it.cells.size }, 1)
+            val weights = FloatArray(ncol) { if (it == 0 && ncol <= 3) 1.6f else 1f }
+            if (b.look == "football" && ncol == 5) { weights[0] = 0.5f; weights[1] = 3.2f }
+            if (b.look == "football" && ncol == 4) { weights[0] = 2f; weights[1] = 1f; weights[2] = 2f; weights[3] = 1.4f }
+            val wsum = weights.sum()
+            val pad = base * 0.015f
+            val headH = if (b.head.isNotEmpty()) base * 0.045f else 0f
+            val slot = ((bottom - y - headH) / b.rows.size).coerceAtMost(base * 0.13f)
+            val px = (slot * 0.5f).coerceAtMost(base * (if (b.look == "fuel") 0.075f else 0.05f))
+            fun colX(i: Int): Pair<Float, Float> {
+                var x = r.left
+                for (k in 0 until i) x += r.width() * weights[k] / wsum
+                return x to r.width() * weights[i] / wsum
+            }
+            if (b.head.isNotEmpty()) {
+                val yy = y
+                for ((i, hx) in b.head.withIndex()) {
+                    if (i >= ncol) break
+                    val (x, w) = colX(i)
+                    val l = SignText.fit(hx, (w - pad * 2).toInt().coerceAtLeast(1), headH.toInt().coerceAtLeast(1), px * 0.6f, px * 0.4f, look.dim, true, 1)
+                    val lx = if (i == ncol - 1 && i > 0) x + w - pad - l.width else x + pad
+                    ops += { c -> SignText.draw(c, l, lx, yy) }
+                }
+                y += headH
+            }
+            for (row in b.rows) {
+                val band = RectF(r.left, y + slot * 0.06f, r.right, y + slot * 0.94f)
+                val fg = if (row.hl) look.onAccent else look.text
+                val cells = row.cells.take(ncol)
+                val ls = cells.mapIndexed { i, s ->
+                    val (_, w) = colX(i)
+                    val bold = i == ncol - 1 || (b.look == "football" && ncol == 4 && i == 1)
+                    SignText.fit(s, (w - pad * 2).toInt().coerceAtLeast(1), (band.height() * 0.9f).toInt().coerceAtLeast(1), px, px * 0.5f, fg, bold, 1)
+                }
+                ops += { c ->
+                    paint.style = Paint.Style.FILL
+                    paint.color = if (row.hl) look.accent else look.panel
+                    c.drawRoundRect(band, pad, pad, paint)
+                    for ((i, l) in ls.withIndex()) {
+                        val (x, w) = colX(i)
+                        val center = b.look == "football" && ((ncol == 4 && i == 1) || (ncol == 5 && i == 0))
+                        val lx = when {
+                            center -> x + (w - l.width) / 2
+                            i == ncol - 1 && i > 0 -> x + w - pad - l.width
+                            else -> x + pad
+                        }
+                        SignText.draw(c, l, lx, band.top + (band.height() - l.height) / 2)
+                    }
+                }
+                y += slot
+            }
+        }
+        footL?.let { l -> ops += { c -> SignText.draw(c, l, r.left, r.bottom - l.height) } }
     }
 
     private fun dashboard(r: RectF) {

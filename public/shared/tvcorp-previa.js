@@ -334,6 +334,18 @@ export function itemPreview(it = {}, opts = {}) {
         list.length ? h('ul', 'tvc-ag-list', list.map((e) => h('li', '', h('span', 'tvc-ag-when', h('b', '', e.date === today ? 'Hoje' : brDate(e.date).slice(0, 5)), e.time ? h('small', '', `${e.time}${e.end ? `–${e.end}` : ''}`) : null),
           h('span', 'tvc-ag-what', h('b', '', e.title), e.place ? h('small', '', e.place) : null)))) : h('div', 'tvc-it-x', 'Nenhum compromisso pela frente'));
     }
+    case 'board': {
+      // 29/11: o quadro (combustível, loteria, futebol, balança): título, subtítulo, bolas, blocos grandes, tabela e rodapé
+      const rows = (it.rows || []).slice(0, 12);
+      const ncol = Math.max(it.head?.length || 0, ...rows.map((r) => (r.c || []).length), 1);
+      const balls = (list, cls) => (list?.length ? h('div', `tvc-bd-balls ${cls}`, list.map((b) => h('span', 'tvc-bd-ball', String(b)))) : null);
+      return box(`tvc-it-board look-${it.look || 'table'} n${rows.length}`, h('div', 'tvc-it-t', it.title || ''), it.sub ? h('div', 'tvc-bd-sub', it.sub) : null,
+        balls(it.balls, 'b1'), balls(it.balls2, 'b2'),
+        it.tiles?.length ? h('div', 'tvc-bd-tiles', it.tiles.map((t) => h('div', `tvc-bd-tile${t.hl ? ' hl' : ''}`, h('span', '', t.label || ''), h('b', '', t.value || '')))) : null,
+        rows.length ? h('table', `tvc-bd-tab c${ncol}`, it.head?.length ? h('thead', '', h('tr', '', it.head.map((x) => h('th', '', x)))) : null,
+          h('tbody', '', rows.map((r) => h('tr', r.hl ? 'hl' : '', (r.c || []).map((x) => h('td', '', String(x ?? ''))))))) : null,
+        it.foot ? h('div', 'tvc-it-credit', it.foot) : null);
+    }
     case 'reviews': {
       const list = (it.items || []).slice(0, 3);
       const qr = it.qr ? qrSvg(it.qr, 'tvc-sl-qrc') : null;

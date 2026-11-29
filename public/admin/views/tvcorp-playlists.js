@@ -2,6 +2,7 @@
 // a validade (início e fim), os dias e a faixa de horário por item, e os itens automáticos (aniversariantes, notícias e
 // cotações, indicadores, comunicados, contador e outros widgets). Montar arrastando ou pelas setas.
 // Rotas: GET/POST/PATCH/DELETE /api/tvcorp/playlists[/:id] e PUT /api/tvcorp/playlists/:id/items (a lista inteira).
+import { boardLocal, boardExemplo } from '../../shared/quadros.js'; // os quadros da tela
 import {
   el, guard, toast, tapi, tblob, put, f, opt, table, label, note, empty, btn, btns, chip, dialog, D, listOf, when, dayText,
 } from './tvcorp-base.js';
@@ -91,6 +92,9 @@ export const zoneName = (tz) => ZONE_NAMES.get(tz) || String(tz).split('/').pop(
 export const learnZones = (list) => { for (const z of list || []) ZONE_NAMES.set(z.tz, z.label); };
 export function widgetItem(w, { kpis = [], feeds = [] } = {}) {
   const d = w?.data || {};
+  // os quadros (29/11): combustível e balança desenhados aqui; loteria e futebol com um exemplo (o resultado vem do servidor)
+  if (['fuel', 'scale'].includes(w?.kind)) return boardLocal('w', w.kind, d) || { kind: 'text', text: w.name };
+  if (['lottery', 'football'].includes(w?.kind)) return boardExemplo(w.kind, d);
   // DIGITAL ISP: os gadgets novos (o painel não tem os dados ao vivo do clima: usa o último da fonte, ou um exemplo)
   if (w?.kind === 'weather') {
     const f = feeds.find((x) => x.id === Number(d.feedId)) || feeds.find((x) => x.kind === 'weather'); const c = f?.preview || {};

@@ -11,6 +11,7 @@ let CAT = { news: [], currencies: {}, ptax: [], providers: {} };
 
 function detail(x) {
   const c = x.config || {};
+  if (x.kind === 'rss' && c.source === 'instagram') return `Instagram${c.credit && c.credit !== 'Instagram' ? ` · ${c.credit}` : ''}`;
   if (x.kind === 'rss') return c.source && c.source !== 'own' ? CAT.news.find((p) => p.key === c.source)?.name || c.source : c.url || '—';
   if (x.kind === 'quotes') return `${CAT.providers[c.provider] || ''}: ${(c.currencies || []).map((k) => CAT.currencies[k] || k).join(', ')}`;
   if (x.kind === 'weather') return `${c.city || ''}${c.uf ? `/${c.uf}` : ''} · ${c.offices?.length ? `${c.offices.length} unidade(s)` : 'todas as unidades'}`;
@@ -56,16 +57,19 @@ function editFeed(x, reload, kindKey = 'rss') {
     const k = kindSel.value;
     if (k === 'rss') {
       const cur = c.source || (x ? 'own' : CAT.news[0]?.key || 'own');
-      const src = el('select', {}, ...CAT.news.map((p) => opt(p.key, p.name, cur === p.key)), opt('own', 'Endereço próprio da empresa (https)', cur === 'own'));
+      const src = el('select', {}, ...CAT.news.map((p) => opt(p.key, p.name, cur === p.key)), opt('own', 'Endereço próprio da empresa (https)', cur === 'own'), opt('instagram', 'Instagram da empresa (os últimos posts)', cur === 'instagram'));
       const url = el('input', { type: 'url', maxlength: '500', value: c.url || '', placeholder: 'https://…/feed' });
       const credit = el('input', { type: 'text', maxlength: '60', value: c.credit || '', placeholder: 'Ex.: Blog da empresa' });
       const hint = note('');
-      const sync = () => { const own = src.value === 'own'; url.disabled = !own; credit.disabled = !own; const p = CAT.news.find((y) => y.key === src.value); hint.textContent = p ? `Uso livre com o crédito. Na tela: "Fonte: ${p.credit}".` : 'Só o RSS da própria empresa (intranet, blog). Portais comerciais de notícia pedem contrato de licença: não cadastre.'; if (p && !name.value) name.value = p.name; };
+      // Instagram (29/11): o token de acesso da conta profissional; o servidor guarda e renova sozinho (nunca volta para o painel)
+      const token = el('input', { type: 'password', autocomplete: 'off', maxlength: '600', placeholder: c.hasToken ? 'Token guardado (cole outro para trocar)' : 'Cole o token de acesso' });
+      const tokenF = f('Token do Instagram', token, 'No Meta for Developers, crie um app com a "API do Instagram com login do Instagram", ligue a sua conta profissional e gere o token. A tela mostra a foto e a primeira linha da legenda dos últimos posts e o servidor renova o token sozinho.');
+      const sync = () => { const ig = src.value === 'instagram'; tokenF.hidden = !ig; url.closest?.('label') && (url.closest('label').hidden = ig); const own = src.value === 'own' || ig; url.disabled = src.value !== 'own'; credit.disabled = !own; const p = CAT.news.find((y) => y.key === src.value); hint.textContent = p ? `Uso livre com o crédito. Na tela: "Fonte: ${p.credit}".` : ig ? 'Só o Instagram da própria empresa. No crédito, ponha o @ do perfil (ex.: @minhaloja).' : 'Só o RSS da própria empresa (intranet, blog). Portais comerciais de notícia pedem contrato de licença: não cadastre.'; if (p && !name.value) name.value = p.name; };
       src.addEventListener('change', sync); sync();
       const each = el('input', { type: 'number', min: '5', max: '120', value: String(c.secondsEach ?? 12) });
-      put(box, f('Fonte', src), f('Endereço', url), f('Crédito na tela', credit), f('Cada notícia fica na tela (segundos, 5 a 120)', each), hint);
+      put(box, f('Fonte', src), f('Endereço', url), tokenF, f('Crédito na tela', credit), f('Cada notícia fica na tela (segundos, 5 a 120)', each), hint);
       const segs = () => Math.max(5, Math.min(120, Math.round(Number(each.value) || 12)));
-      read = () => { if (src.value !== 'own') return { source: src.value, secondsEach: segs() }; if (!/^https:\/\//.test(url.value.trim())) throw new Error('O endereço precisa começar com https://'); return { source: 'own', url: url.value.trim(), credit: credit.value.trim(), secondsEach: segs() }; };
+      read = () => { if (src.value === 'instagram') { if (!token.value.trim() && !c.hasToken) throw new Error('Cole o token de acesso do Instagram.'); return { source: 'instagram', ...(token.value.trim() ? { token: token.value.trim() } : {}), credit: credit.value.trim(), secondsEach: segs() }; } if (src.value !== 'own') return { source: src.value, secondsEach: segs() }; if (!/^https:\/\//.test(url.value.trim())) throw new Error('O endereço precisa começar com https://'); return { source: 'own', url: url.value.trim(), credit: credit.value.trim(), secondsEach: segs() }; };
     } else if (k === 'quotes') {
       const picks = new Set(c.currencies || ['USD', 'EUR']);
       const provider = el('select', {}, ...Object.entries(CAT.providers).map(([k, l]) => opt(k, l, (c.provider || 'awesome') === k)));

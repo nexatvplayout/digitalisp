@@ -10,6 +10,7 @@ import { WIDGET_KINDS, widgetLabel, WEEK_SHORT } from './tvcorp-catalogo.js';
 import { widgetItem, learnZones } from './tvcorp-playlists.js';
 import { themeOf } from './tvcorp-midias.js';
 import { faixaCard } from './tvcorp-faixa.js';
+import { LOTERIAS, LIGAS, COMBUSTIVEIS } from '../../shared/quadros.js'; // os quadros (combustível, loteria, futebol, balança)
 
 const MENU_DAYS = [1, 2, 3, 4, 5, 6, 0];
 
@@ -21,7 +22,15 @@ function editWidget(w, reload, kindKey = 'countdown', preset = {}) {
   const name = el('input', { type: 'text', maxlength: '80', value: w?.name || '', placeholder: 'Nome no painel' });
   const box = el('div', { class: 'pf-grid' }); const pv = el('div', {});
   let read = () => ({});
-  const paintPv = () => { try { put(pv, itemPreview(widgetItem({ kind, name: name.value, data: read() }, { kpis: KPIS, feeds: FEEDS }), { theme: themeOf() })); } catch { /* campo pela metade */ } };
+  let pvSeq = 0;
+  const paintPv = () => {
+    try { put(pv, itemPreview(widgetItem({ kind, name: name.value, data: read() }, { kpis: KPIS, feeds: FEEDS }), { theme: themeOf() })); } catch { /* campo pela metade */ }
+    // loteria e futebol: o resultado de verdade, buscado no servidor (o exemplo fica até chegar)
+    if (kind === 'lottery' || kind === 'football') {
+      const my = ++pvSeq;
+      tapi('/api/tvcorp/widgets/previa', { method: 'POST', body: { kind, data: read() } }).then((r) => { if (my === pvSeq && r?.item) put(pv, itemPreview(r.item, { theme: themeOf() })); }, () => {});
+    }
+  };
   if (kind === 'countdown') {
     const title = el('input', { type: 'text', maxlength: '60', value: d.title || '', placeholder: 'Ex.: Faltam para a SIPAT' });
     const target = el('input', { type: 'datetime-local', value: toLocalInput(d.at) });
@@ -77,6 +86,30 @@ function editWidget(w, reload, kindKey = 'countdown', preset = {}) {
       const [time, end] = hr.split('-').map((x) => x.trim()).map((x) => (/^\d{1,2}:\d{2}$/.test(x) ? x.padStart(5, '0') : ''));
       return { date: m ? `${y}-${String(m[2]).padStart(2, '0')}-${String(m[1]).padStart(2, '0')}` : dt, ...(time ? { time } : {}), ...(end ? { end } : {}), title: what, place };
     }) });
+  } else if (kind === 'fuel') {
+    const title = el('input', { type: 'text', maxlength: '60', value: d.title || '', placeholder: 'Preços de hoje' });
+    const items = el('textarea', { rows: '6', placeholder: 'Um por linha: combustível | preço\nGasolina comum | 5,899\nEtanol | 3,999' });
+    items.value = (d.items?.length ? d.items : COMBUSTIVEIS.slice(0, 4).map((n) => ({ name: n, price: '' }))).map((x) => `${x.name} | ${x.price !== '' && x.price != null ? String(x.price).replace('.', ',') : ''}${x.hl ? ' | destaque' : ''}`).join('\n');
+    const note2 = el('input', { type: 'text', maxlength: '80', value: d.note || '', placeholder: 'Preço por litro' });
+    const pay = el('input', { type: 'text', maxlength: '60', value: d.payment || '', placeholder: 'Ex.: Pix e débito (opcional)' });
+    put(box, f('Título', title), f('Combustíveis e preços (até 10)', items, 'Escreva "| destaque" no fim da linha para pôr na cor da empresa (ex.: a promoção). O sistema do posto também pode mandar os preços pela API (Configurações → Integração).'), f('Linha de baixo', note2), f('Formas de pagamento', pay));
+    read = () => ({ title: title.value.trim(), items: lines(items.value).map((l) => { const [nm = '', pr = '', hl = ''] = l.split('|').map((x) => x.trim()); return { name: nm, price: pr, ...(/destaque/i.test(hl) ? { hl: true } : {}) }; }).filter((x) => x.name && x.price), note: note2.value.trim(), payment: pay.value.trim() });
+  } else if (kind === 'lottery') {
+    const game = el('select', {}, ...LOTERIAS.map((l) => opt(l.key, l.label, (d.game || 'megasena') === l.key)));
+    const title = el('input', { type: 'text', maxlength: '60', value: d.title || '', placeholder: 'Vazio = o nome do jogo' });
+    put(box, f('Jogo', game), f('Título', title), note('A tela mostra o último resultado oficial da CAIXA (as dezenas, quem ganhou e a estimativa do próximo sorteio), conferido a cada 15 minutos. Crie um gadget por jogo e ponha todos na mesma playlist.'));
+    read = () => ({ game: game.value, title: title.value.trim() });
+  } else if (kind === 'football') {
+    const league = el('select', {}, ...LIGAS.map((l) => opt(l.key, l.label, (d.league || 'bra.1') === l.key)));
+    const mode = el('select', {}, opt('table', 'Tabela de classificação', d.mode !== 'games'), opt('games', 'Jogos da rodada (placar)', d.mode === 'games'));
+    const rows = el('input', { type: 'number', min: '4', max: '20', value: String(d.rows || 10) });
+    const title = el('input', { type: 'text', maxlength: '60', value: d.title || '', placeholder: 'Vazio = o nome do campeonato' });
+    put(box, f('Campeonato', league), f('Mostrar', mode), f('Linhas (4 a 20)', rows), f('Título', title), note('Placar e classificação públicos (ESPN), conferidos a cada 15 minutos. Nas copas sem tabela, a tela mostra os jogos.'));
+    read = () => ({ league: league.value, mode: mode.value, rows: Number(rows.value) || 10, title: title.value.trim() });
+  } else if (kind === 'scale') {
+    const title = el('input', { type: 'text', maxlength: '60', value: d.title || '', placeholder: 'Balança' });
+    put(box, f('Título', title), note(`O sistema da balança manda cada pesagem para a tela pela API: POST /api/tvcorp-api/widgets/${w?.id ?? '<número do gadget>'} com { "product": "Picanha", "kg": 0.742, "pricePerKg": 89.90 } e a chave de integração (Configurações → Integração). A tela mostra o produto, o peso, o preço do quilo e o total.`));
+    read = () => ({ title: title.value.trim() });
   } else if (kind === 'reviews') {
     const title = el('input', { type: 'text', maxlength: '60', value: d.title || '', placeholder: 'O que dizem os clientes' });
     const rv = el('textarea', { rows: '6', placeholder: 'Um por linha: nome | estrelas (1 a 5) | depoimento\nAna P. | 5 | Atendimento excelente e entrega rápida!' });
@@ -132,6 +165,7 @@ function editWidget(w, reload, kindKey = 'countdown', preset = {}) {
       if (kind === 'dashboard' && !data.kpis.length) throw new Error('Escolha pelo menos um indicador.');
       if (kind === 'web' && !/^https:\/\//.test(data.url)) throw new Error('O endereço precisa começar com https://');
       if (kind === 'directions' && data.address.length < 4) throw new Error('Escreva o endereço.');
+      if (kind === 'fuel' && !data.items.length) throw new Error('Escreva ao menos um combustível com o preço (ex.: Gasolina comum | 5,899).');
       const body = { kind, name: name.value.trim() || widgetLabel(kind), data };
       const saved = w ? await tapi(`/api/tvcorp/widgets/${w.id}`, { method: 'PATCH', body }) : await tapi('/api/tvcorp/widgets', { method: 'POST', body });
       // a página que recusa ser aberta dentro de outra (o servidor conferiu os cabeçalhos do site ao salvar)
@@ -140,6 +174,14 @@ function editWidget(w, reload, kindKey = 'countdown', preset = {}) {
       await reload();
     },
   });
+}
+
+/** Loteria e futebol no cartão do gadget: o exemplo e, quando chega, o resultado de verdade (do servidor). */
+function quadroCard(w) {
+  if (w.kind !== 'lottery' && w.kind !== 'football') return null;
+  const box = el('div', {}, itemPreview(widgetItem(w), { theme: themeOf() }));
+  tapi('/api/tvcorp/widgets/previa', { method: 'POST', body: { kind: w.kind, data: w.data } }).then((r) => { if (r?.item) put(box, itemPreview(r.item, { theme: themeOf() })); }, () => {});
+  return box;
 }
 
 /** DIGITAL ISP: a aba Gadgets (menu próprio): só os blocos informativos, sem as barras. */
@@ -175,7 +217,7 @@ export default async function paintBarras(box, ctx, only = null) {
       note('Os gadgets da tela: contador para eventos e promoções, relógio (digital ou analógico), clima com previsão, agenda e salas, painel de indicadores, avaliações de clientes, como chegar, página da internet, dias sem acidente, relógio mundial e cardápio da semana. Entram numa playlist (item "Gadget") ou direto numa zona do layout (zona "Gadget").'),
       btns(...WIDGET_KINDS.map((k) => btn(`+ ${k.label}`, () => editWidget(null, again, k.key), 'small')), btn('+ Dias desde (um marco)', () => editWidget(null, again, 'safety', { mode: 'since' }), 'small')),
       widgets.length ? el('div', { class: 'tc-wgrid' }, ...widgets.map((w) => el('div', { class: 'tc-wcard' },
-        itemPreview(widgetItem(w, { kpis: KPIS, feeds: FEEDS }), { theme: themeOf() }),
+        quadroCard(w) || itemPreview(widgetItem(w, { kpis: KPIS, feeds: FEEDS }), { theme: themeOf() }),
         el('div', { class: 'tc-lcard-b' }, chip(widgetLabel(w.kind)), ' ', el('b', { text: w.name }), el('div', { class: 'dim small', text: `atualizado ${when(w.updatedAt)}` }),
           btns(btn('Editar', () => editWidget(w, again), 'small'), btn('Apagar', guard(async () => { if (!confirm(`Apagar "${w.name}"? Sai das playlists.`)) return; await tapi(`/api/tvcorp/widgets/${w.id}`, { method: 'DELETE' }); await again(); }), 'small danger'))))))
         : empty('Nenhum widget ainda.')));
