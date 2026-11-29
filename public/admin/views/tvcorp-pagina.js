@@ -57,8 +57,9 @@ function toJpeg(page, imgs) {
  * O construtor. m: a mídia que já existe (imagem com fields.page) ou null. images: as imagens da biblioteca. onSaved(): depois
  * de gravar. preset: a chave do modelo de partida (PAGE_PRESETS) quando é nova.
  */
-export function pageBuilder(m, images, onSaved, { preset = 'aviso' } = {}) {
-  const st = { page: pageOf(m) || (PAGE_PRESET[preset] || PAGE_PRESETS[0]).page(), sel: 0, rects: [] };
+export function pageBuilder(m, images, onSaved, { preset = 'aviso', page = null, name = '' } = {}) {
+  // page: um desenho pronto (o modelo de slide do DIGITAL ISP com a arte de fundo); name: o nome sugerido
+  const st = { page: pageOf(m) || cleanPage(page) || (PAGE_PRESET[preset] || PAGE_PRESETS[0]).page(), sel: 0, rects: [] };
   const firstText = () => Math.max(0, st.page.blocks.findIndex((b) => TEXT_TYPES.has(b.type)));
   st.sel = firstText(); // abre no primeiro texto: os botões de formatação já aparecem
   const pics = images.filter((i) => i.id !== m?.id && !i.fields?.page);
@@ -204,7 +205,7 @@ export function pageBuilder(m, images, onSaved, { preset = 'aviso' } = {}) {
   cv.addEventListener('pointerup', drop); cv.addEventListener('pointercancel', drop);
 
   /* ---- nome, tempo e dono */
-  const title = el('input', { type: 'text', maxlength: String(LIMITS.name), value: m?.title || '', placeholder: 'Nome na biblioteca (só no painel)' });
+  const title = el('input', { type: 'text', maxlength: String(LIMITS.name), value: m?.title || name || '', placeholder: 'Nome na biblioteca (só no painel)' });
   const seconds = el('input', { type: 'number', min: String(LIMITS.secondsMin), max: String(LIMITS.secondsMax), value: String(m?.seconds ?? 12) });
   const office = el('select', {}, opt('', 'Empresa toda', m?.officeId == null), ...(D()?.offices || []).map((o) => opt(o.id, o.name, m?.officeId === o.id)));
   const stage = el('div', { class: 'tc-pg-stage' }, cv);

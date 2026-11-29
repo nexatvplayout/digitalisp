@@ -648,3 +648,8 @@
 .tvc-sl.tvc-art-foto-pm-prov-camera { background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.6) 100%), url(/tvcorp/arte/foto-pm-prov-camera.jpg); }
 .tvc-sl.tvc-art-foto-pm-prov-tv { background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.6) 100%), url(/tvcorp/arte/foto-pm-prov-tv.jpg); }
 .tvc-sl.tvc-art-foto-pm-prov-campo { background-image: linear-gradient(90deg, rgba(0, 0, 0, 0.82) 0%, rgba(0, 0, 0, 0.6) 100%), url(/tvcorp/arte/foto-pm-prov-campo.jpg); }
+/* a imagem do campo Imagem no modelo geral: à direita, 42% da largura e a altura toda (como a TV); em pé, em cima */
+.tvc-sl-photo { flex: none; align-self: stretch; width: 42%; border-radius: 1.2cqw; overflow: hidden; }
+.tvc-sl.tvc-photo-s .tvc-sl-photo { width: 32%; }
+.tvc-sl.tvc-photo-l .tvc-sl-photo, .tvc-sl.tvc-photo-xl .tvc-sl-photo { width: 52%; }
+.tvc-port .tvc-sl-photo { width: auto; flex: 0 0 38%; order: -1; }

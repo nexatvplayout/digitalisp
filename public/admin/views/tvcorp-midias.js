@@ -10,7 +10,7 @@ import {
 import { slidePreview } from '../../shared/tvcorp-previa.js';
 import { SLIDE_TEMPLATES, SLIDE_TEMPLATE, LIMITS, ARTS } from './tvcorp-catalogo.js';
 import { pageBuilder } from './tvcorp-pagina.js';
-import { PAGE_PRESETS } from '../../shared/pagina.js';
+import { PAGE_PRESETS, newBlock } from '../../shared/pagina.js';
 
 const V = { kind: '', status: '', office: '' };
 const ACCEPT = ['image/jpeg', 'image/png', 'image/webp'];
@@ -138,23 +138,69 @@ export const decideMedia = (m, ok, onSaved) => guard(async () => {
 
 /* os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): por setor; "Usar" põe a arte na biblioteca da conta */
 const PRONTOS = { aberto: false, setor: '', lista: null };
-function modelosProntos(again) {
+/** O desenho para editar um modelo: a arte de fundo (já na biblioteca) com o lugar da logomarca e uma faixa de texto. */
+const paginaDoModelo = (mediaId) => ({ orient: 'land', bg: { type: 'photo', media: mediaId, veil: 0 }, blocks: [
+  { ...newBlock('logo', 'land'), x: 2, y: 3, w: 11 },
+  { ...newBlock('text', 'land'), x: 3, y: 86, w: 94, text: 'Seu telefone · seu endereço · @seuperfil', size: 40, bold: true, color: '#111111', box: 'box', boxColor: '#ffffff', boxAlpha: 100, radius: 16, pad: 16 }] });
+/** A arte grande na mesma tela, com ‹ › (e as setas do teclado) para passar pelos modelos da lista; Esc ou o fundo fecha. */
+function verGrande(lista, inicio, { usar, editar }) {
+  let i = inicio;
+  const img = el('img', { class: 'tc-pr-big', alt: '' });
+  const nome = el('b', {});
+  const pos = el('span', { class: 'dim small' });
+  const ir = (d) => { i = (i + d + lista.length) % lista.length; mostrar(); };
+  const fechar = () => { box.remove(); document.removeEventListener('keydown', tecla, true); };
+  const acao = (fn) => () => { fechar(); fn(lista[i])(); };
+  const mostrar = () => {
+    const m = lista[i];
+    img.src = `/modelos-slides/${m.arquivo}`; img.alt = m.nome;
+    nome.textContent = m.nome; pos.textContent = ` · ${m.setor} · ${i + 1} de ${lista.length}`;
+    // a próxima já vai carregando
+    const n = lista[(i + 1) % lista.length]; if (n) new Image().src = `/modelos-slides/${n.arquivo}`;
+  };
+  const tecla = (e) => {
+    if (e.key === 'ArrowRight') { e.preventDefault(); ir(1); }
+    else if (e.key === 'ArrowLeft') { e.preventDefault(); ir(-1); }
+    else if (e.key === 'Escape') { e.preventDefault(); fechar(); }
+  };
+  const box = el('div', { class: 'tc-pr-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Modelo de slide', onclick: (e) => { if (e.target === box) fechar(); } },
+    el('button', { type: 'button', class: 'tc-pr-nav prev', 'aria-label': 'Modelo anterior', onclick: () => ir(-1) }, '‹'),
+    el('div', { class: 'tc-pr-stage' }, img,
+      el('div', { class: 'tc-pr-bar' }, el('div', {}, nome, pos),
+        el('div', { class: 'pf-btns' }, btn('Usar', acao(usar), 'small primary'), btn('Editar', acao(editar), 'small'), btn('Fechar', fechar, 'small')))),
+    el('button', { type: 'button', class: 'tc-pr-nav next', 'aria-label': 'Próximo modelo', onclick: () => ir(1) }, '›'));
+  document.addEventListener('keydown', tecla, true);
+  document.body.append(box);
+  mostrar();
+  box.querySelector('.tc-pr-nav.next').focus();
+}
+
+function modelosProntos(again, images) {
   const grid = el('div', { class: 'tc-mgrid tc-prontos' });
   const setor = el('select', { 'aria-label': 'Setor dos modelos' });
   const conta = el('span', { class: 'dim small' });
+  const usar = (m) => guard(async () => {
+    await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: {} });
+    toast(`"${m.nome}" foi para a biblioteca. Ponha numa playlist para ir às telas.`);
+    await again();
+  });
+  const editar = (m) => guard(async () => {
+    // a arte vai para a biblioteca como o fundo; o construtor de páginas abre com ela, a logomarca e a faixa de texto
+    const fundo = await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { title: `Fundo: ${m.nome}` } });
+    pageBuilder(null, [fundo, ...images], again, { page: paginaDoModelo(fundo.id), name: m.nome });
+  });
+  const visiveis = () => (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || m.setor === PRONTOS.setor);
   const draw = () => {
-    const l = (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || m.setor === PRONTOS.setor);
+    const l = visiveis();
     conta.textContent = `${l.length} modelo(s)`;
-    grid.replaceChildren(...l.map((m) => el('div', { class: 'tc-mcard' },
-      el('div', { class: 'tc-thumb' }, el('img', { src: `/modelos-slides/mini/${m.arquivo}`, alt: m.nome, loading: 'lazy' })),
+    grid.replaceChildren(...l.map((m, i) => el('div', { class: 'tc-mcard' },
+      el('button', { type: 'button', class: 'tc-thumb tc-pr-thumb', title: 'Ver grande', 'aria-label': `Ver grande: ${m.nome}`, onclick: () => verGrande(l, i, { usar, editar }) },
+        el('img', { src: `/modelos-slides/mini/${m.arquivo}`, alt: m.nome, loading: 'lazy' })),
       el('div', { class: 'tc-mcard-b' }, el('b', { text: m.nome }), el('div', { class: 'dim small', text: m.setor }),
         el('div', { class: 'pf-btns left' },
-          btn('Usar', guard(async () => {
-            await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: {} });
-            toast(`"${m.nome}" foi para a biblioteca. Ponha numa playlist para ir às telas.`);
-            await again();
-          }), 'small primary'),
-          el('a', { class: 'small', href: `/modelos-slides/${m.arquivo}`, target: '_blank', rel: 'noopener', text: 'Ver grande' }))))));
+          btn('Usar', usar(m), 'small primary'),
+          btn('Editar', editar(m), 'small'),
+          btn('Ver grande', () => verGrande(l, i, { usar, editar }), 'small'))))));
   };
   const carregar = async () => {
     if (!PRONTOS.lista) { const l = await tapi('/api/tvcorp/modelos-slides').catch(() => null); PRONTOS.lista = Array.isArray(l) ? l : []; }
@@ -166,7 +212,7 @@ function modelosProntos(again) {
   const d = el('details', { class: 'tc-prontos-box' },
     el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (100 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
     el('div', { class: 'pf-bar' }, setor, conta),
-    note('Clique em Usar: a arte entra na sua biblioteca como uma imagem sua (1920×1080) e depois vai para as playlists.'),
+    note('Usar: a arte entra na sua biblioteca como está (1920×1080). Editar: abre a arte no construtor de páginas para pôr a sua logomarca, telefone, endereço e outros textos; ao salvar, a página pronta vai para a biblioteca. Clique na arte para ver grande e passe pelos modelos com as setas.'),
     grid);
   d.open = PRONTOS.aberto;
   if (d.open) carregar();
@@ -236,7 +282,7 @@ export default async function paintMidias(box, ctx) {
     label('Modelos de slide'),
     el('div', { class: 'tc-tpls' }, ...SLIDE_TEMPLATES.map((t) => el('button', { class: 'tc-tpl', type: 'button', title: `Novo slide: ${t.label}`, onclick: () => slideEditor(null, images, again, { template: t.key }) },
       slidePreview(t.key, t.sample, { theme: themeOf() }), el('span', { text: t.label })))),
-    modelosProntos(again),
+    modelosProntos(again, images),
     label(`Na biblioteca (${shown.length})`),
     cards.length ? el('div', { class: 'tc-mgrid' }, ...cards) : empty(all.length ? 'Nada com esses filtros.' : 'A biblioteca está vazia. Envie uma imagem ou crie um slide a partir de um modelo.'));
 }

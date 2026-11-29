@@ -366,3 +366,11 @@ iframe.tc-yt { display: block; width: 100%; height: 100%; border: 0; background:
 .tc-prontos-box[open] > summary { margin-bottom: 10px; }
 .tc-prontos { margin-top: 10px; }
 .tc-prontos .tc-mcard-b a { align-self: center; }
+/* o modelo grande na mesma tela, com as setas para os outros */
+.tc-pr-thumb { border: 0; padding: 0; width: 100%; cursor: zoom-in; }
+.tc-pr-lb { position: fixed; inset: 0; z-index: 1000; background: rgba(2, 6, 14, 0.92); display: flex; align-items: center; justify-content: center; gap: 12px; padding: 16px; }
+.tc-pr-stage { display: flex; flex-direction: column; gap: 10px; max-width: min(1600px, calc(100vw - 140px)); }
+.tc-pr-big { width: 100%; max-height: calc(100vh - 110px); object-fit: contain; border-radius: 10px; background: #000; }
+.tc-pr-bar { display: flex; align-items: center; justify-content: space-between; gap: 12px; flex-wrap: wrap; color: #fff; }
+.tc-pr-nav { flex: none; width: 52px; height: 52px; border-radius: 50%; border: 1px solid rgba(255, 255, 255, 0.3); background: rgba(255, 255, 255, 0.1); color: #fff; font-size: 34px; line-height: 1; cursor: pointer; }
+.tc-pr-nav:hover, .tc-pr-nav:focus-visible { background: rgba(255, 255, 255, 0.25); }

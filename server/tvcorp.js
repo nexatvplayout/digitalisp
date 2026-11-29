@@ -742,7 +742,7 @@ export function createTvcorp({
       if (!m) throw fail(404, 'Modelo inexistente.');
       const buf = await fs.promises.readFile(path.join(MODELOS.dir, m.arquivo)).catch(() => { throw fail(404, 'O arquivo do modelo não está disponível.'); });
       const officeId = await officeIdOf(req.body?.officeId, req.tenantId);
-      const id = await storeImage(req.tenantId, buf, { officeId, title: line(m.nome, L.title), seconds: req.body?.seconds, by: who(req) });
+      const id = await storeImage(req.tenantId, buf, { officeId, title: line(req.body?.title || m.nome, L.title), seconds: req.body?.seconds, by: who(req) });
       const r = await own('tvcorp_media', id, req.tenantId, 'Mídia');
       res.locals.audit = `tv corporativa: modelo de slide "${m.nome}" (#${id}) posto na biblioteca`;
       noStore(res).status(201).json(mediaDto(r));

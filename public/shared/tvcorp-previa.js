@@ -110,6 +110,8 @@ export function slidePreview(template, fields = {}, opts = {}) {
   const caption = f.caption || (template === 'imagem-com-legenda' ? f.title : '');
   const img = opts.image ? Object.assign(h('img', 'tvc-sl-img'), { alt: '', src: opts.image }) : null;
   const qr = f.qr ? qrSvg(f.qr, 'tvc-sl-qrc') : null;
+  // a imagem do campo Imagem no modelo geral (comunicado, segurança, evento, vaga…): ao lado, como a TV desenha (SignageViews.generic)
+  const photo = opts.image ? h('div', 'tvc-sl-photo', Object.assign(h('img', 'tvc-sl-img'), { alt: '', src: opts.image })) : null;
   const title = h('div', 'tvc-sl-t', f.title || '');
   switch (template) {
     case 'boas-vindas': case 'reconhecimento':
@@ -122,7 +124,7 @@ export function slidePreview(template, fields = {}, opts = {}) {
     case 'evento': {
       const day = String(f.target || f.date || '').slice(0, 10); const d = daysUntil(day);
       add(n, h('div', 'tvc-sl-body', title, f.place ? h('div', 'tvc-sl-x', f.place) : null, f.text ? h('div', 'tvc-sl-x', f.text) : null),
-        h('div', 'tvc-sl-count', d == null ? h('span', 'tvc-sl-x', 'Escolha a data') : [h('b', '', String(d)), h('span', '', d === 1 ? 'dia' : 'dias'), h('small', '', `${brDate(day)}${String(f.target || '').length > 10 ? ` · ${String(f.target).slice(11, 16)}` : ''}`)]), qr);
+        h('div', 'tvc-sl-count', d == null ? h('span', 'tvc-sl-x', 'Escolha a data') : [h('b', '', String(d)), h('span', '', d === 1 ? 'dia' : 'dias'), h('small', '', `${brDate(day)}${String(f.target || '').length > 10 ? ` · ${String(f.target).slice(11, 16)}` : ''}`)]), qr, photo);
       break;
     }
     case 'indicador': {
@@ -152,11 +154,11 @@ export function slidePreview(template, fields = {}, opts = {}) {
       add(n, h('div', 'tvc-sl-body', title, h('div', 'tvc-sl-handle', f.handle || '@perfil'), f.text ? h('div', 'tvc-sl-x', f.text) : null, f.site ? h('div', 'tvc-sl-x tvc-sl-small', f.site) : null), qr);
       break;
     case 'seguranca':
-      add(n, h('div', 'tvc-sl-body', h('div', 'tvc-sl-tag', 'SEGURANÇA'), title, f.text ? h('div', 'tvc-sl-x', f.text) : null, Array.isArray(f.lines) && lines.length ? h('ul', 'tvc-sl-list', lines.map((x) => h('li', '', x))) : null), qr);
+      add(n, h('div', 'tvc-sl-body', h('div', 'tvc-sl-tag', 'SEGURANÇA'), title, f.text ? h('div', 'tvc-sl-x', f.text) : null, Array.isArray(f.lines) && lines.length ? h('ul', 'tvc-sl-list', lines.map((x) => h('li', '', x))) : null), qr, photo);
       break;
     default: // comunicado, vaga, qr, data-comemorativa
       add(n, h('div', 'tvc-sl-body', template === 'vaga' ? h('div', 'tvc-sl-tag', 'VAGA INTERNA') : null, title, f.area ? h('div', 'tvc-sl-x', f.area) : null, f.text ? h('div', 'tvc-sl-x', f.text) : null,
-        f.until ? h('div', 'tvc-sl-x', `Inscrições até ${brDate(f.until)}`) : f.date ? h('div', 'tvc-sl-x', brDate(f.date)) : null), qr);
+        f.until ? h('div', 'tvc-sl-x', `Inscrições até ${brDate(f.until)}`) : f.date ? h('div', 'tvc-sl-x', brDate(f.date)) : null), qr, photo);
   }
   fitSlide(n);
   return n;
