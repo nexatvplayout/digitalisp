@@ -138,41 +138,97 @@ export const decideMedia = (m, ok, onSaved) => guard(async () => {
 
 /* os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): por setor; "Usar" põe a arte na biblioteca da conta */
 const PRONTOS = { aberto: false, setor: '', lista: null };
-/** O desenho para editar um modelo: a arte de fundo (já na biblioteca) com o lugar da logomarca e uma faixa de texto. */
-const paginaDoModelo = (mediaId) => ({ orient: 'land', bg: { type: 'photo', media: mediaId, veil: 0 }, blocks: [
-  { ...newBlock('logo', 'land'), x: 2, y: 3, w: 11 },
-  { ...newBlock('text', 'land'), x: 3, y: 86, w: 94, text: 'Seu telefone · seu endereço · @seuperfil', size: 40, bold: true, color: '#111111', box: 'box', boxColor: '#ffffff', boxAlpha: 100, radius: 16, pad: 16 }] });
-/** A arte grande na mesma tela, com ‹ › (e as setas do teclado) para passar pelos modelos da lista; Esc ou o fundo fecha. */
-function verGrande(lista, inicio, { usar, editar }) {
-  let i = inicio;
-  const img = el('img', { class: 'tc-pr-big', alt: '' });
+/** A proporção (largura/altura) da logomarca da conta, ou null sem logomarca. */
+async function proporcaoDaLogo() {
+  const u = await tblob('/api/tvcorp/settings/logo').catch(() => null);
+  if (!u) return null;
+  return new Promise((ok) => { const i = new Image(); i.onload = () => ok(i.naturalWidth && i.naturalHeight ? i.naturalWidth / i.naturalHeight : null); i.onerror = () => ok(null); i.src = u; });
+}
+/**
+ * O desenho para editar um modelo: a arte de fundo (já na biblioteca), a logomarca DENTRO da moldura vazia da arte (m.logo,
+ * em %: cabe inteira, centrada, com folga) e o texto centrado na faixa de baixo (m.faixa; letra clara na faixa escura).
+ */
+function paginaDoModelo(mediaId, m, aspecto) {
+  const [W, H] = [1920, 1080];
+  const L = m.logo || { x: 1.5, y: 2.2, w: 22.5, h: 17 };
+  const F = m.faixa || { x: 1, y: 86, w: 98, h: 12 };
+  const a = aspecto || 2.5;
+  const w = Math.min(L.w * 0.86, (L.h * 0.8 * H * a) / W); // a largura (em % da tela) que cabe na moldura
+  const h = (w * W) / a / H;
+  const size = Math.round(Math.min(44, F.h * H / 100 * 0.42));
+  const th = (size * 1.25 * 100) / H; // a altura da linha de texto, em %
+  return { orient: 'land', bg: { type: 'photo', media: mediaId, veil: 0 }, blocks: [
+    { ...newBlock('logo', 'land'), x: +(L.x + (L.w - w) / 2).toFixed(2), y: +(L.y + (L.h - h) / 2).toFixed(2), w: +w.toFixed(2) },
+    { ...newBlock('text', 'land'), x: +(F.x + 2).toFixed(2), y: +(F.y + (F.h - th) / 2).toFixed(2), w: +(F.w - 4).toFixed(2), text: 'Seu telefone · seu endereço · @seuperfil', size, bold: true, lh: 1.25, color: m.faixaEscura ? '#ffffff' : '#111111' }] };
+}
+/**
+ * Ver grande na mesma tela: ‹ › (e as setas do teclado) passam pela lista; Esc, Fechar ou o fundo fecham.
+ * pintar(item) -> { el, nome, info }: o desenho grande do item (pode ser promessa); botoes(item, fechar) -> os botões da barra.
+ * proximo(item): já vai buscando o seguinte (opcional).
+ */
+function visualizador(lista, inicio, { pintar, botoes = () => [], proximo = null, rotulo = 'Ver grande' }) {
+  let i = inicio; let vez = 0;
+  const palco = el('div', { class: 'tc-pr-big-box' });
   const nome = el('b', {});
   const pos = el('span', { class: 'dim small' });
+  const acoes = el('div', { class: 'pf-btns' });
   const ir = (d) => { i = (i + d + lista.length) % lista.length; mostrar(); };
   const fechar = () => { box.remove(); document.removeEventListener('keydown', tecla, true); };
-  const acao = (fn) => () => { fechar(); fn(lista[i])(); };
-  const mostrar = () => {
-    const m = lista[i];
-    img.src = `/modelos-slides/${m.arquivo}`; img.alt = m.nome;
-    nome.textContent = m.nome; pos.textContent = ` · ${m.setor} · ${i + 1} de ${lista.length}`;
-    // a próxima já vai carregando
-    const n = lista[(i + 1) % lista.length]; if (n) new Image().src = `/modelos-slides/${n.arquivo}`;
+  const mostrar = async () => {
+    const it = lista[i]; const esta = ++vez;
+    palco.replaceChildren(el('span', { class: 'dim', text: 'Carregando…' }));
+    acoes.replaceChildren(...botoes(it, fechar).filter(Boolean), btn('Fechar', fechar, 'small'));
+    const r = await pintar(it);
+    if (esta !== vez) return; // passou para outro enquanto carregava
+    palco.replaceChildren(r.el);
+    nome.textContent = r.nome; pos.textContent = ` · ${r.info ? `${r.info} · ` : ''}${i + 1} de ${lista.length}`;
+    if (proximo && lista.length > 1) proximo(lista[(i + 1) % lista.length]);
   };
   const tecla = (e) => {
+    if (e.target?.closest?.('input, textarea, select')) return;
     if (e.key === 'ArrowRight') { e.preventDefault(); ir(1); }
     else if (e.key === 'ArrowLeft') { e.preventDefault(); ir(-1); }
     else if (e.key === 'Escape') { e.preventDefault(); fechar(); }
   };
-  const box = el('div', { class: 'tc-pr-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': 'Modelo de slide', onclick: (e) => { if (e.target === box) fechar(); } },
-    el('button', { type: 'button', class: 'tc-pr-nav prev', 'aria-label': 'Modelo anterior', onclick: () => ir(-1) }, '‹'),
-    el('div', { class: 'tc-pr-stage' }, img,
-      el('div', { class: 'tc-pr-bar' }, el('div', {}, nome, pos),
-        el('div', { class: 'pf-btns' }, btn('Usar', acao(usar), 'small primary'), btn('Editar', acao(editar), 'small'), btn('Fechar', fechar, 'small')))),
-    el('button', { type: 'button', class: 'tc-pr-nav next', 'aria-label': 'Próximo modelo', onclick: () => ir(1) }, '›'));
+  const box = el('div', { class: 'tc-pr-lb', role: 'dialog', 'aria-modal': 'true', 'aria-label': rotulo, onclick: (e) => { if (e.target === box) fechar(); } },
+    el('button', { type: 'button', class: 'tc-pr-nav prev', 'aria-label': 'Anterior', onclick: () => ir(-1) }, '‹'),
+    el('div', { class: 'tc-pr-stage' }, palco, el('div', { class: 'tc-pr-bar' }, el('div', {}, nome, pos), acoes)),
+    el('button', { type: 'button', class: 'tc-pr-nav next', 'aria-label': 'Próximo', onclick: () => ir(1) }, '›'));
   document.addEventListener('keydown', tecla, true);
   document.body.append(box);
   mostrar();
   box.querySelector('.tc-pr-nav.next').focus();
+}
+
+/** O modelo pronto grande, com Usar e Editar. */
+function verGrande(lista, inicio, { usar, editar }) {
+  const acao = (fn, m, fechar) => () => { fechar(); fn(m)(); };
+  visualizador(lista, inicio, {
+    rotulo: 'Modelo de slide',
+    pintar: (m) => ({ el: el('img', { class: 'tc-pr-big', src: `/modelos-slides/${m.arquivo}`, alt: m.nome }), nome: m.nome, info: m.setor }),
+    proximo: (m) => { new Image().src = `/modelos-slides/${m.arquivo}`; },
+    botoes: (m, fechar) => [btn('Usar', acao(usar, m, fechar), 'small primary'), btn('Editar', acao(editar, m, fechar), 'small')],
+  });
+}
+
+/** A mídia da biblioteca grande: a imagem inteira, o slide desenhado ou a miniatura do vídeo; com Editar. */
+function verMidia(lista, inicio, { editar }) {
+  const blobs = new Map();
+  const blob = (u) => { if (!blobs.has(u)) blobs.set(u, tblob(u).catch(() => null)); return blobs.get(u); };
+  visualizador(lista, inicio, {
+    rotulo: 'Mídia da biblioteca',
+    pintar: async (m) => {
+      const info = m.kind === 'video' ? `Vídeo · ${mmss(m.seconds)}` : m.kind === 'slide' ? `Slide · ${SLIDE_TEMPLATE[m.template]?.label || m.template}` : m.fields?.page ? 'Página' : 'Imagem';
+      if (m.kind === 'slide') {
+        const u = m.fields?.image ? await blob(`/api/tvcorp/media/${m.fields.image}/file`) : null;
+        return { el: el('div', { class: 'tc-pr-slide' }, slidePreview(m.template, m.fields, { theme: themeOf(), image: u })), nome: m.title || '—', info };
+      }
+      const u = m.kind === 'video' ? (m.poster ? await blob(m.poster) : null) : await blob(`/api/tvcorp/media/${m.id}/file`);
+      return { el: u ? el('img', { class: 'tc-pr-big', src: u, alt: m.title || '' }) : el('span', { class: 'dim', text: 'Sem imagem para mostrar.' }), nome: m.title || '—', info };
+    },
+    proximo: (m) => { if (m.kind === 'image') blob(`/api/tvcorp/media/${m.id}/file`); },
+    botoes: (m, fechar) => [m.status === 'processing' ? null : btn('Editar', () => { fechar(); editar(m); }, 'small primary')],
+  });
 }
 
 function modelosProntos(again, images) {
@@ -186,8 +242,12 @@ function modelosProntos(again, images) {
   });
   const editar = (m) => guard(async () => {
     // a arte vai para a biblioteca como o fundo; o construtor de páginas abre com ela, a logomarca e a faixa de texto
-    const fundo = await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { title: `Fundo: ${m.nome}` } });
-    pageBuilder(null, [fundo, ...images], again, { page: paginaDoModelo(fundo.id), name: m.nome });
+    // (o fundo deste modelo que já está na biblioteca serve de novo: editar duas vezes não duplica a arte)
+    const titulo = `Fundo: ${m.nome}`.slice(0, LIMITS.name);
+    const fundo = images.find((x) => x.title === titulo && !x.fields?.page)
+      || await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { title: titulo } });
+    const aspecto = await proporcaoDaLogo();
+    pageBuilder(null, [fundo, ...images.filter((x) => x.id !== fundo.id)], again, { page: paginaDoModelo(fundo.id, m, aspecto), name: m.nome });
   });
   const visiveis = () => (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || m.setor === PRONTOS.setor);
   const draw = () => {
@@ -239,8 +299,11 @@ export default async function paintMidias(box, ctx) {
     ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer?.files?.length) upload(e.dataTransfer.files); } },
   el('b', { text: 'Arraste imagens ou vídeos para cá' }), el('span', { class: 'dim small', text: 'ou clique para escolher. Imagem: JPEG, PNG ou WebP até 15 MB (o servidor ajusta para a tela e tira os dados escondidos). Vídeo: MP4, MOV ou WebM até 500 MB e 10 minutos (o servidor converte para um MP4 que toda TV toca).' }));
   const sel = (key, first, options) => el('select', { 'aria-label': first, onchange: (e) => { V[key] = e.target.value; ctx.repaint(); } }, opt('', first, !V[key]), ...options.map(([v, t]) => opt(v, t, V[key] === String(v))));
-  const cards = shown.map((m) => {
-    const thumb = el('div', { class: `tc-thumb${m.height > m.width ? ' port' : ''}` });
+  const abrirEditor = (m) => (m.kind === 'slide' ? slideEditor(m, images, again) : m.fields?.page ? pageBuilder(m, images, again) : m.kind === 'video' ? editVideo(m, again) : editImage(m, again));
+  const cards = shown.map((m, idx) => {
+    // clicar na miniatura abre grande na mesma tela (‹ › passam pelas mídias da lista)
+    const thumb = el('div', { class: `tc-thumb tc-pr-thumb${m.height > m.width ? ' port' : ''}`, role: 'button', tabindex: '0', title: 'Ver grande', 'aria-label': `Ver grande: ${m.title || ''}`,
+      onclick: () => verMidia(shown, idx, { editar: abrirEditor }), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); verMidia(shown, idx, { editar: abrirEditor }); } } });
     if (m.kind === 'slide') {
       put(thumb, slidePreview(m.template, m.fields, { theme: themeOf() }));
       // o slide com foto (boas-vindas, reconhecimento…): a miniatura busca a imagem pela sessão e redesenha com ela
@@ -265,7 +328,7 @@ export default async function paintMidias(box, ctx) {
         el('div', { class: 'pf-btns left' },
           m.status === 'pending' ? btn('Aprovar', decideMedia(m, true, again), 'small primary') : null,
           m.status === 'pending' ? btn('Devolver', decideMedia(m, false, again), 'small') : null,
-          m.status === 'processing' ? null : btn('Editar', () => (m.kind === 'slide' ? slideEditor(m, images, again) : m.fields?.page ? pageBuilder(m, images, again) : m.kind === 'video' ? editVideo(m, again) : editImage(m, again)), 'small'),
+          m.status === 'processing' ? null : btn('Editar', () => abrirEditor(m), 'small'),
           btn('Apagar', guard(async () => { if (!confirm(`Apagar "${m.title}"? Sai das playlists e das telas.`)) return; await tapi(`/api/tvcorp/media/${m.id}`, { method: 'DELETE' }); toast('Apagado.'); await again(); }), 'small danger'))));
   });
   put(box,

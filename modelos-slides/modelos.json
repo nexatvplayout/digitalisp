@@ -5,7 +5,20 @@
   "nome": "Clínica - Bem-vindo",
   "titulo": "Bem-vindo à nossa clínica",
   "subtitulo": "Cuidamos de você com carinho",
-  "arquivo": "001-clinica-bem-vindo.jpg"
+  "arquivo": "001-clinica-bem-vindo.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3,
+   "w": 21.9,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0.6,
+   "y": 86.3,
+   "w": 98.8,
+   "h": 12.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "002",
@@ -13,7 +26,20 @@
   "nome": "Clínica - Agende sua consulta",
   "titulo": "Agende sua consulta",
   "subtitulo": "Atendimento com hora marcada",
-  "arquivo": "002-clinica-agende-sua-consulta.jpg"
+  "arquivo": "002-clinica-agende-sua-consulta.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 2.2,
+   "w": 30.2,
+   "h": 18.5
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 14.1
+  },
+  "faixaEscura": true
  },
  {
   "id": "003",
@@ -21,7 +47,20 @@
   "nome": "Hospital - Higienize as mãos",
   "titulo": "Higienize as mãos",
   "subtitulo": "Proteja você e quem está ao seu lado",
-  "arquivo": "003-hospital-higienize-as-maos.jpg"
+  "arquivo": "003-hospital-higienize-as-maos.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.3,
+   "w": 21.3,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "004",
@@ -29,7 +68,20 @@
   "nome": "Odontologia - Sorria",
   "titulo": "Seu sorriso merece cuidado",
   "subtitulo": "Consultas, limpeza e clareamento",
-  "arquivo": "004-odontologia-sorria.jpg"
+  "arquivo": "004-odontologia-sorria.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.3,
+   "w": 29.2,
+   "h": 17.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 83.7,
+   "w": 100,
+   "h": 16.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "005",
@@ -37,7 +89,20 @@
   "nome": "Laboratório - Exames",
   "titulo": "Resultados de exames online",
   "subtitulo": "Rápido, seguro e sem filas",
-  "arquivo": "005-laboratorio-exames.jpg"
+  "arquivo": "005-laboratorio-exames.jpg",
+  "logo": {
+   "x": 2.7,
+   "y": 4.1,
+   "w": 28.3,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 88.5,
+   "w": 100,
+   "h": 11.5
+  },
+  "faixaEscura": true
  },
  {
   "id": "006",
@@ -45,7 +110,20 @@
   "nome": "Vacinação",
   "titulo": "Vacinação em dia",
   "subtitulo": "Proteja quem você ama",
-  "arquivo": "006-vacinacao.jpg"
+  "arquivo": "006-vacinacao.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 21.7,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 1,
+   "y": 84.1,
+   "w": 97.9,
+   "h": 13
+  },
+  "faixaEscura": false
  },
  {
   "id": "007",
@@ -53,7 +131,20 @@
   "nome": "Outubro Rosa",
   "titulo": "Outubro Rosa",
   "subtitulo": "Previna-se: faça seu exame",
-  "arquivo": "007-outubro-rosa.jpg"
+  "arquivo": "007-outubro-rosa.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 22.9,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 1,
+   "y": 85.6,
+   "w": 97.9,
+   "h": 12.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "008",
@@ -61,7 +152,20 @@
   "nome": "Novembro Azul",
   "titulo": "Novembro Azul",
   "subtitulo": "Cuide-se: a prevenção salva vidas",
-  "arquivo": "008-novembro-azul.jpg"
+  "arquivo": "008-novembro-azul.jpg",
+  "logo": {
+   "x": 2.9,
+   "y": 3.3,
+   "w": 22.5,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0.2,
+   "y": 88.5,
+   "w": 99.6,
+   "h": 11.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "009",
@@ -69,7 +173,20 @@
   "nome": "Fast food - Hambúrguer",
   "titulo": "Hambúrguer artesanal",
   "subtitulo": "Peça o seu agora",
-  "arquivo": "009-fast-food-hamburguer.jpg"
+  "arquivo": "009-fast-food-hamburguer.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.3,
+   "w": 25.2,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 88.9,
+   "w": 100,
+   "h": 11.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "010",
@@ -77,7 +194,20 @@
   "nome": "Fast food - Combo",
   "titulo": "Combo do dia",
   "subtitulo": "Lanche + batata + refri",
-  "arquivo": "010-fast-food-combo.jpg"
+  "arquivo": "010-fast-food-combo.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 22.7,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 14.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "011",
@@ -85,7 +215,20 @@
   "nome": "Pizzaria",
   "titulo": "Pizza quentinha saindo do forno",
   "subtitulo": "Delivery e retirada",
-  "arquivo": "011-pizzaria.jpg"
+  "arquivo": "011-pizzaria.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.6,
+   "w": 22.9,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0.2,
+   "y": 86.7,
+   "w": 99.6,
+   "h": 11.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "012",
@@ -93,7 +236,20 @@
   "nome": "Açaí",
   "titulo": "Açaí do jeito que você gosta",
   "subtitulo": "Monte o seu",
-  "arquivo": "012-acai.jpg"
+  "arquivo": "012-acai.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3,
+   "w": 22.9,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "013",
@@ -101,7 +257,20 @@
   "nome": "Sorveteria",
   "titulo": "Refresque seu dia",
   "subtitulo": "Sorvetes e milk-shakes",
-  "arquivo": "013-sorveteria.jpg"
+  "arquivo": "013-sorveteria.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.2,
+   "w": 26.5,
+   "h": 17
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "014",
@@ -109,7 +278,20 @@
   "nome": "Cafeteria",
   "titulo": "Um café para começar bem",
   "subtitulo": "Expresso, cappuccino e mais",
-  "arquivo": "014-cafeteria.jpg"
+  "arquivo": "014-cafeteria.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.6,
+   "w": 26.9,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "015",
@@ -117,7 +299,20 @@
   "nome": "Padaria - Pão quentinho",
   "titulo": "Pão quentinho toda hora",
   "subtitulo": "Fornadas fresquinhas o dia todo",
-  "arquivo": "015-padaria-pao-quentinho.jpg"
+  "arquivo": "015-padaria-pao-quentinho.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 25.6,
+   "h": 18.1
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 14.8
+  },
+  "faixaEscura": false
  },
  {
   "id": "016",
@@ -125,7 +320,20 @@
   "nome": "Padaria - Café da manhã",
   "titulo": "Café da manhã completo",
   "subtitulo": "Venha tomar café com a gente",
-  "arquivo": "016-padaria-cafe-da-manha.jpg"
+  "arquivo": "016-padaria-cafe-da-manha.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 26.3,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 79.3,
+   "w": 100,
+   "h": 20.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "017",
@@ -133,7 +341,20 @@
   "nome": "Confeitaria - Bolos",
   "titulo": "Bolos para todas as ocasiões",
   "subtitulo": "Encomende o seu",
-  "arquivo": "017-confeitaria-bolos.jpg"
+  "arquivo": "017-confeitaria-bolos.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.6,
+   "w": 26.3,
+   "h": 14.1
+  },
+  "faixa": {
+   "x": 1,
+   "y": 85.2,
+   "w": 97.9,
+   "h": 12.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "018",
@@ -141,7 +362,20 @@
   "nome": "Restaurante - Prato do dia",
   "titulo": "Prato do dia",
   "subtitulo": "Comida caseira feita com carinho",
-  "arquivo": "018-restaurante-prato-do-dia.jpg"
+  "arquivo": "018-restaurante-prato-do-dia.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 22.5,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 99.8,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "019",
@@ -149,7 +383,20 @@
   "nome": "Restaurante - Self-service",
   "titulo": "Self-service por quilo",
   "subtitulo": "Variedade todos os dias",
-  "arquivo": "019-restaurante-self-service.jpg"
+  "arquivo": "019-restaurante-self-service.jpg",
+  "logo": {
+   "x": 2.9,
+   "y": 3.3,
+   "w": 24.6,
+   "h": 17.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.3,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "020",
@@ -157,7 +404,20 @@
   "nome": "Churrascaria",
   "titulo": "Churrasco de verdade",
   "subtitulo": "Rodízio completo",
-  "arquivo": "020-churrascaria.jpg"
+  "arquivo": "020-churrascaria.jpg",
+  "logo": {
+   "x": 2.7,
+   "y": 4.4,
+   "w": 23.5,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "021",
@@ -165,7 +425,20 @@
   "nome": "Japonês - Sushi",
   "titulo": "Sushi fresquinho",
   "subtitulo": "Combinados especiais",
-  "arquivo": "021-japones-sushi.jpg"
+  "arquivo": "021-japones-sushi.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.3,
+   "w": 22.5,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0.2,
+   "y": 87,
+   "w": 99.6,
+   "h": 12.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "022",
@@ -173,7 +446,20 @@
   "nome": "Bar - Happy hour",
   "titulo": "Happy hour",
   "subtitulo": "Chope gelado e petiscos",
-  "arquivo": "022-bar-happy-hour.jpg"
+  "arquivo": "022-bar-happy-hour.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 1.9,
+   "w": 23.5,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.7,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "023",
@@ -181,7 +467,20 @@
   "nome": "Academia - Treine hoje",
   "titulo": "Seu treino começa agora",
   "subtitulo": "Foco, força e disciplina",
-  "arquivo": "023-academia-treine-hoje.jpg"
+  "arquivo": "023-academia-treine-hoje.jpg",
+  "logo": {
+   "x": 2.9,
+   "y": 4.4,
+   "w": 26.7,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.7,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "024",
@@ -189,7 +488,20 @@
   "nome": "Academia - Matrículas abertas",
   "titulo": "Matrículas abertas",
   "subtitulo": "Venha treinar com a gente",
-  "arquivo": "024-academia-matriculas-abertas.jpg"
+  "arquivo": "024-academia-matriculas-abertas.jpg",
+  "logo": {
+   "x": 1.3,
+   "y": 2.2,
+   "w": 25.8,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "025",
@@ -197,7 +509,20 @@
   "nome": "Academia - Hidrate-se",
   "titulo": "Hidrate-se",
   "subtitulo": "Beba água durante o treino",
-  "arquivo": "025-academia-hidrate-se.jpg"
+  "arquivo": "025-academia-hidrate-se.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3.3,
+   "w": 25.2,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.7,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "026",
@@ -205,7 +530,20 @@
   "nome": "Farmácia - Cuide da saúde",
   "titulo": "Cuide da sua saúde",
   "subtitulo": "Medicamentos e perfumaria",
-  "arquivo": "026-farmacia-cuide-da-saude.jpg"
+  "arquivo": "026-farmacia-cuide-da-saude.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 31.3,
+   "h": 17.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 83,
+   "w": 100,
+   "h": 17
+  },
+  "faixaEscura": false
  },
  {
   "id": "027",
@@ -213,7 +551,20 @@
   "nome": "Farmácia - Pressão",
   "titulo": "Meça sua pressão aqui",
   "subtitulo": "Serviço farmacêutico",
-  "arquivo": "027-farmacia-pressao.jpg"
+  "arquivo": "027-farmacia-pressao.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 2.6,
+   "w": 24.2,
+   "h": 12.6
+  },
+  "faixa": {
+   "x": 1.3,
+   "y": 84.4,
+   "w": 97.5,
+   "h": 12.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "028",
@@ -221,7 +572,20 @@
   "nome": "Farmácia - Beleza",
   "titulo": "Beleza e bem-estar",
   "subtitulo": "Dermocosméticos com desconto",
-  "arquivo": "028-farmacia-beleza.jpg"
+  "arquivo": "028-farmacia-beleza.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.6,
+   "w": 28.1,
+   "h": 17.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 87.8,
+   "w": 100,
+   "h": 12.2
+  },
+  "faixaEscura": true
  },
  {
   "id": "029",
@@ -229,7 +593,20 @@
   "nome": "Supermercado - Hortifrúti",
   "titulo": "Hortifrúti fresquinho",
   "subtitulo": "Frutas e verduras todos os dias",
-  "arquivo": "029-supermercado-hortifruti.jpg"
+  "arquivo": "029-supermercado-hortifruti.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 22.9,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 14.8
+  },
+  "faixaEscura": false
  },
  {
   "id": "030",
@@ -237,7 +614,20 @@
   "nome": "Supermercado - Açougue",
   "titulo": "Carnes selecionadas",
   "subtitulo": "Qualidade que você vê",
-  "arquivo": "030-supermercado-acougue.jpg"
+  "arquivo": "030-supermercado-acougue.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.3,
+   "w": 25.8,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "031",
@@ -245,7 +635,20 @@
   "nome": "Supermercado - Ofertas da semana",
   "titulo": "Ofertas da semana",
   "subtitulo": "Preços baixos todo dia",
-  "arquivo": "031-supermercado-ofertas-da-semana.jpg"
+  "arquivo": "031-supermercado-ofertas-da-semana.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3.3,
+   "w": 24.4,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 1.7,
+   "y": 85.9,
+   "w": 96.7,
+   "h": 11.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "032",
@@ -253,7 +656,20 @@
   "nome": "Supermercado - Bebidas",
   "titulo": "Bebidas geladas",
   "subtitulo": "Cervejas, sucos e refrigerantes",
-  "arquivo": "032-supermercado-bebidas.jpg"
+  "arquivo": "032-supermercado-bebidas.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.2,
+   "w": 22.5,
+   "h": 14.1
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.3,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "033",
@@ -261,7 +677,20 @@
   "nome": "Hortifrúti - Feira",
   "titulo": "Dia de feira",
   "subtitulo": "Direto do produtor",
-  "arquivo": "033-hortifruti-feira.jpg"
+  "arquivo": "033-hortifruti-feira.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 2.6,
+   "w": 23.5,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.1,
+   "w": 100,
+   "h": 15.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "034",
@@ -269,7 +698,20 @@
   "nome": "Pet shop",
   "titulo": "Banho e tosa",
   "subtitulo": "Seu pet cheiroso e feliz",
-  "arquivo": "034-pet-shop.jpg"
+  "arquivo": "034-pet-shop.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 1.9,
+   "w": 24.8,
+   "h": 17.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "035",
@@ -277,7 +719,20 @@
   "nome": "Veterinária",
   "titulo": "Clínica veterinária",
   "subtitulo": "Cuidado com quem te ama",
-  "arquivo": "035-veterinaria.jpg"
+  "arquivo": "035-veterinaria.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 29.8,
+   "h": 18.1
+  },
+  "faixa": {
+   "x": 0.8,
+   "y": 87.8,
+   "w": 98.3,
+   "h": 10.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "036",
@@ -285,7 +740,20 @@
   "nome": "Barbearia",
   "titulo": "Corte e barba",
   "subtitulo": "Estilo que faz a diferença",
-  "arquivo": "036-barbearia.jpg"
+  "arquivo": "036-barbearia.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.7,
+   "w": 28.1,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 1,
+   "y": 86,
+   "w": 98,
+   "h": 12
+  },
+  "faixaEscura": false
  },
  {
   "id": "037",
@@ -293,7 +761,20 @@
   "nome": "Salão de beleza",
   "titulo": "Realce sua beleza",
   "subtitulo": "Cabelo, unhas e maquiagem",
-  "arquivo": "037-salao-de-beleza.jpg"
+  "arquivo": "037-salao-de-beleza.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 26.9,
+   "h": 19.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "038",
@@ -301,7 +782,20 @@
   "nome": "Estética",
   "titulo": "Estética e bem-estar",
   "subtitulo": "Limpeza de pele e massagem",
-  "arquivo": "038-estetica.jpg"
+  "arquivo": "038-estetica.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 4.1,
+   "w": 26.7,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": true
  },
  {
   "id": "039",
@@ -309,7 +803,20 @@
   "nome": "Ótica",
   "titulo": "Enxergue melhor",
   "subtitulo": "Exame de vista e armações",
-  "arquivo": "039-otica.jpg"
+  "arquivo": "039-otica.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 1.9,
+   "w": 30.8,
+   "h": 19.3
+  },
+  "faixa": {
+   "x": 0.2,
+   "y": 84.4,
+   "w": 99.6,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "040",
@@ -317,7 +824,20 @@
   "nome": "Moda - Nova coleção",
   "titulo": "Nova coleção",
   "subtitulo": "Chegou a estação",
-  "arquivo": "040-moda-nova-colecao.jpg"
+  "arquivo": "040-moda-nova-colecao.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.2,
+   "w": 27.3,
+   "h": 13.7
+  },
+  "faixa": {
+   "x": 1,
+   "y": 86,
+   "w": 98,
+   "h": 12
+  },
+  "faixaEscura": false
  },
  {
   "id": "041",
@@ -325,7 +845,20 @@
   "nome": "Calçados",
   "titulo": "Pisando com estilo",
   "subtitulo": "Tênis, sapatos e sandálias",
-  "arquivo": "041-calcados.jpg"
+  "arquivo": "041-calcados.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 26.5,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "042",
@@ -333,7 +866,20 @@
   "nome": "Loja de móveis",
   "titulo": "Sua casa mais bonita",
   "subtitulo": "Móveis e decoração",
-  "arquivo": "042-loja-de-moveis.jpg"
+  "arquivo": "042-loja-de-moveis.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 26.9,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.3,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "043",
@@ -341,7 +887,20 @@
   "nome": "Material de construção",
   "titulo": "Tudo para sua obra",
   "subtitulo": "Do alicerce ao acabamento",
-  "arquivo": "043-material-de-construcao.jpg"
+  "arquivo": "043-material-de-construcao.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.6,
+   "w": 29,
+   "h": 17.4
+  },
+  "faixa": {
+   "x": 0.8,
+   "y": 86.7,
+   "w": 98.5,
+   "h": 11.5
+  },
+  "faixaEscura": false
  },
  {
   "id": "044",
@@ -349,7 +908,20 @@
   "nome": "Oficina mecânica",
   "titulo": "Revisão completa",
   "subtitulo": "Seu carro em boas mãos",
-  "arquivo": "044-oficina-mecanica.jpg"
+  "arquivo": "044-oficina-mecanica.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 25,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "045",
@@ -357,7 +929,20 @@
   "nome": "Lava-jato",
   "titulo": "Lavagem completa",
   "subtitulo": "Seu carro brilhando",
-  "arquivo": "045-lava-jato.jpg"
+  "arquivo": "045-lava-jato.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.3,
+   "w": 24.8,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "046",
@@ -365,7 +950,20 @@
   "nome": "Posto de combustível",
   "titulo": "Abasteça aqui",
   "subtitulo": "Conveniência 24 horas",
-  "arquivo": "046-posto-de-combustivel.jpg"
+  "arquivo": "046-posto-de-combustivel.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 29.4,
+   "h": 17.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.7,
+   "w": 100,
+   "h": 11.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "047",
@@ -373,7 +971,20 @@
   "nome": "Imobiliária",
   "titulo": "Encontre seu novo lar",
   "subtitulo": "Venda e aluguel",
-  "arquivo": "047-imobiliaria.jpg"
+  "arquivo": "047-imobiliaria.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.3,
+   "w": 25,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 15.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "048",
@@ -381,7 +992,20 @@
   "nome": "Hotel - Bem-vindo",
   "titulo": "Bem-vindo, hóspede",
   "subtitulo": "Tenha uma ótima estadia",
-  "arquivo": "048-hotel-bem-vindo.jpg"
+  "arquivo": "048-hotel-bem-vindo.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3,
+   "w": 24.8,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 14.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "049",
@@ -389,7 +1013,20 @@
   "nome": "Escola - Bem-vindos",
   "titulo": "Bem-vindos à nossa escola",
   "subtitulo": "Aprender é uma aventura",
-  "arquivo": "049-escola-bem-vindos.jpg"
+  "arquivo": "049-escola-bem-vindos.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.6,
+   "w": 21.5,
+   "h": 17.4
+  },
+  "faixa": {
+   "x": 1,
+   "y": 85.9,
+   "w": 97.9,
+   "h": 11.5
+  },
+  "faixaEscura": false
  },
  {
   "id": "050",
@@ -397,7 +1034,20 @@
   "nome": "Escola - Matrículas",
   "titulo": "Matrículas abertas",
   "subtitulo": "Garanta a vaga do seu filho",
-  "arquivo": "050-escola-matriculas.jpg"
+  "arquivo": "050-escola-matriculas.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 1.9,
+   "w": 25.2,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0.8,
+   "y": 85.6,
+   "w": 98.3,
+   "h": 13
+  },
+  "faixaEscura": false
  },
  {
   "id": "051",
@@ -405,7 +1055,20 @@
   "nome": "Escola - Volta às aulas",
   "titulo": "Volta às aulas",
   "subtitulo": "Um novo ano de conquistas",
-  "arquivo": "051-escola-volta-as-aulas.jpg"
+  "arquivo": "051-escola-volta-as-aulas.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.6,
+   "w": 23.1,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 14.8
+  },
+  "faixaEscura": false
  },
  {
   "id": "052",
@@ -413,7 +1076,20 @@
   "nome": "Faculdade - Vestibular",
   "titulo": "Vestibular aberto",
   "subtitulo": "Comece seu futuro aqui",
-  "arquivo": "052-faculdade-vestibular.jpg"
+  "arquivo": "052-faculdade-vestibular.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3,
+   "w": 25.4,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "053",
@@ -421,7 +1097,20 @@
   "nome": "Curso de idiomas",
   "titulo": "Fale outro idioma",
   "subtitulo": "Turmas para todas as idades",
-  "arquivo": "053-curso-de-idiomas.jpg"
+  "arquivo": "053-curso-de-idiomas.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 3,
+   "w": 29.4,
+   "h": 17.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "054",
@@ -429,7 +1118,20 @@
   "nome": "Igreja - Bem-vindo",
   "titulo": "Seja bem-vindo à casa de Deus",
   "subtitulo": "Culto todos os domingos",
-  "arquivo": "054-igreja-bem-vindo.jpg"
+  "arquivo": "054-igreja-bem-vindo.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.3,
+   "w": 20.8,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "055",
@@ -437,7 +1139,20 @@
   "nome": "Igreja - Palavra",
   "titulo": "Palavra do dia",
   "subtitulo": "Que a paz esteja com você",
-  "arquivo": "055-igreja-palavra.jpg"
+  "arquivo": "055-igreja-palavra.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.6,
+   "w": 21.9,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "056",
@@ -445,7 +1160,20 @@
   "nome": "Igreja - Louvor",
   "titulo": "Noite de louvor",
   "subtitulo": "Venha adorar conosco",
-  "arquivo": "056-igreja-louvor.jpg"
+  "arquivo": "056-igreja-louvor.jpg",
+  "logo": {
+   "x": 2.9,
+   "y": 2.6,
+   "w": 22.7,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "057",
@@ -453,7 +1181,20 @@
   "nome": "Prefeitura - Avisos",
   "titulo": "Prefeitura informa",
   "subtitulo": "Fique por dentro dos serviços",
-  "arquivo": "057-prefeitura-avisos.jpg"
+  "arquivo": "057-prefeitura-avisos.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.3,
+   "w": 25.4,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 87.8,
+   "w": 100,
+   "h": 10.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "058",
@@ -461,7 +1202,20 @@
   "nome": "Prefeitura - IPTU",
   "titulo": "IPTU em dia",
   "subtitulo": "Pague com desconto à vista",
-  "arquivo": "058-prefeitura-iptu.jpg"
+  "arquivo": "058-prefeitura-iptu.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3.7,
+   "w": 27.5,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 83,
+   "w": 100,
+   "h": 17
+  },
+  "faixaEscura": false
  },
  {
   "id": "059",
@@ -469,7 +1223,20 @@
   "nome": "Prefeitura - Dengue",
   "titulo": "Combata a dengue",
   "subtitulo": "Não deixe água parada",
-  "arquivo": "059-prefeitura-dengue.jpg"
+  "arquivo": "059-prefeitura-dengue.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3,
+   "w": 26.3,
+   "h": 17
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "060",
@@ -477,7 +1244,20 @@
   "nome": "Prefeitura - Coleta seletiva",
   "titulo": "Coleta seletiva",
   "subtitulo": "Separe o lixo reciclável",
-  "arquivo": "060-prefeitura-coleta-seletiva.jpg"
+  "arquivo": "060-prefeitura-coleta-seletiva.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 2.6,
+   "w": 25.8,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "061",
@@ -485,7 +1265,20 @@
   "nome": "Provedor - Internet fibra",
   "titulo": "Internet fibra óptica",
   "subtitulo": "Velocidade de verdade na sua casa",
-  "arquivo": "061-provedor-internet-fibra.jpg"
+  "arquivo": "061-provedor-internet-fibra.jpg",
+  "logo": {
+   "x": 3.1,
+   "y": 4.4,
+   "w": 27.1,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 15.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "062",
@@ -493,7 +1286,20 @@
   "nome": "Provedor - Planos",
   "titulo": "Planos de internet",
   "subtitulo": "Conexão estável para toda a família",
-  "arquivo": "062-provedor-planos.jpg"
+  "arquivo": "062-provedor-planos.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.2,
+   "w": 25.6,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 83.3,
+   "w": 100,
+   "h": 16.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "063",
@@ -501,7 +1307,20 @@
   "nome": "Provedor - Wi-Fi",
   "titulo": "Wi-Fi em todos os cômodos",
   "subtitulo": "Mais alcance, menos queda",
-  "arquivo": "063-provedor-wi-fi.jpg"
+  "arquivo": "063-provedor-wi-fi.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 25.6,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 14.8
+  },
+  "faixaEscura": false
  },
  {
   "id": "064",
@@ -509,7 +1328,20 @@
   "nome": "Provedor - Gamer",
   "titulo": "Ping baixo para gamers",
   "subtitulo": "Jogue sem travar",
-  "arquivo": "064-provedor-gamer.jpg"
+  "arquivo": "064-provedor-gamer.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3,
+   "w": 26.3,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 14.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "065",
@@ -517,7 +1349,20 @@
   "nome": "Provedor - Suporte",
   "titulo": "Suporte técnico",
   "subtitulo": "Estamos aqui para ajudar",
-  "arquivo": "065-provedor-suporte.jpg"
+  "arquivo": "065-provedor-suporte.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.3,
+   "w": 24.8,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "066",
@@ -525,7 +1370,20 @@
   "nome": "Provedor - TV e streaming",
   "titulo": "Filmes e séries sem travar",
   "subtitulo": "Streaming em alta definição",
-  "arquivo": "066-provedor-tv-e-streaming.jpg"
+  "arquivo": "066-provedor-tv-e-streaming.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.3,
+   "w": 27.9,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "067",
@@ -533,7 +1391,20 @@
   "nome": "Natal",
   "titulo": "Feliz Natal",
   "subtitulo": "Paz, amor e união",
-  "arquivo": "067-natal.jpg"
+  "arquivo": "067-natal.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 3,
+   "w": 21.3,
+   "h": 13.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 87,
+   "w": 100,
+   "h": 11.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "068",
@@ -541,7 +1412,20 @@
   "nome": "Ano Novo",
   "titulo": "Feliz Ano Novo",
   "subtitulo": "Que venham novas conquistas",
-  "arquivo": "068-ano-novo.jpg"
+  "arquivo": "068-ano-novo.jpg",
+  "logo": {
+   "x": 2.5,
+   "y": 3.7,
+   "w": 23.3,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 1,
+   "y": 86,
+   "w": 98,
+   "h": 12
+  },
+  "faixaEscura": false
  },
  {
   "id": "069",
@@ -549,7 +1433,20 @@
   "nome": "Páscoa",
   "titulo": "Feliz Páscoa",
   "subtitulo": "Renovação e esperança",
-  "arquivo": "069-pascoa.jpg"
+  "arquivo": "069-pascoa.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.2,
+   "w": 22.5,
+   "h": 17
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 13
+  },
+  "faixaEscura": false
  },
  {
   "id": "070",
@@ -557,7 +1454,20 @@
   "nome": "Dia das Mães",
   "titulo": "Feliz Dia das Mães",
   "subtitulo": "Amor que não tem medida",
-  "arquivo": "070-dia-das-maes.jpg"
+  "arquivo": "070-dia-das-maes.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.2,
+   "w": 21.7,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 1,
+   "y": 86,
+   "w": 98,
+   "h": 12
+  },
+  "faixaEscura": false
  },
  {
   "id": "071",
@@ -565,7 +1475,20 @@
   "nome": "Dia dos Pais",
   "titulo": "Feliz Dia dos Pais",
   "subtitulo": "Obrigado por tudo, pai",
-  "arquivo": "071-dia-dos-pais.jpg"
+  "arquivo": "071-dia-dos-pais.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3,
+   "w": 22.9,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0.2,
+   "y": 85.6,
+   "w": 99.6,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "072",
@@ -573,7 +1496,20 @@
   "nome": "Dia dos Namorados",
   "titulo": "Dia dos Namorados",
   "subtitulo": "Celebre o amor",
-  "arquivo": "072-dia-dos-namorados.jpg"
+  "arquivo": "072-dia-dos-namorados.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3,
+   "w": 23.1,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.3,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "073",
@@ -581,7 +1517,20 @@
   "nome": "Dia das Crianças",
   "titulo": "Feliz Dia das Crianças",
   "subtitulo": "Brincar é coisa séria",
-  "arquivo": "073-dia-das-criancas.jpg"
+  "arquivo": "073-dia-das-criancas.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.6,
+   "w": 24.4,
+   "h": 16.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 83,
+   "w": 100,
+   "h": 15.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "074",
@@ -589,7 +1538,20 @@
   "nome": "Carnaval",
   "titulo": "Carnaval",
   "subtitulo": "Alegria e folia",
-  "arquivo": "074-carnaval.jpg"
+  "arquivo": "074-carnaval.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 24,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "075",
@@ -597,7 +1559,20 @@
   "nome": "Festa Junina",
   "titulo": "Arraiá",
   "subtitulo": "Festa junina com quentão e pipoca",
-  "arquivo": "075-festa-junina.jpg"
+  "arquivo": "075-festa-junina.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.2,
+   "w": 24.2,
+   "h": 17.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.6,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "076",
@@ -605,7 +1580,20 @@
   "nome": "Black Friday",
   "titulo": "Black Friday",
   "subtitulo": "Descontos imperdíveis",
-  "arquivo": "076-black-friday.jpg"
+  "arquivo": "076-black-friday.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 27.5,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 1,
+   "y": 87.4,
+   "w": 97.9,
+   "h": 9.3
+  },
+  "faixaEscura": true
  },
  {
   "id": "077",
@@ -613,7 +1601,20 @@
   "nome": "Promoção relâmpago",
   "titulo": "Promoção relâmpago",
   "subtitulo": "Só hoje, aproveite",
-  "arquivo": "077-promocao-relampago.jpg"
+  "arquivo": "077-promocao-relampago.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.6,
+   "w": 23.1,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 14.8
+  },
+  "faixaEscura": false
  },
  {
   "id": "078",
@@ -621,7 +1622,20 @@
   "nome": "Liquidação",
   "titulo": "Liquidação total",
   "subtitulo": "Até 50% de desconto",
-  "arquivo": "078-liquidacao.jpg"
+  "arquivo": "078-liquidacao.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3.3,
+   "w": 21.9,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 88.5,
+   "w": 100,
+   "h": 11.5
+  },
+  "faixaEscura": false
  },
  {
   "id": "079",
@@ -629,7 +1643,20 @@
   "nome": "Desconto especial",
   "titulo": "Desconto especial",
   "subtitulo": "Válido enquanto durarem os estoques",
-  "arquivo": "079-desconto-especial.jpg"
+  "arquivo": "079-desconto-especial.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3,
+   "w": 26.9,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 0.6,
+   "y": 85.2,
+   "w": 98.8,
+   "h": 13
+  },
+  "faixaEscura": false
  },
  {
   "id": "080",
@@ -637,7 +1664,20 @@
   "nome": "Fidelidade",
   "titulo": "Programa de fidelidade",
   "subtitulo": "Junte pontos e ganhe prêmios",
-  "arquivo": "080-fidelidade.jpg"
+  "arquivo": "080-fidelidade.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.6,
+   "w": 29.2,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 1.5,
+   "y": 84.4,
+   "w": 97.1,
+   "h": 12.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "081",
@@ -645,7 +1685,20 @@
   "nome": "Boas-vindas - Recepção",
   "titulo": "Seja bem-vindo",
   "subtitulo": "É um prazer receber você",
-  "arquivo": "081-boas-vindas-recepcao.jpg"
+  "arquivo": "081-boas-vindas-recepcao.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3.3,
+   "w": 22.5,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 14.4
+  },
+  "faixaEscura": false
  },
  {
   "id": "082",
@@ -653,7 +1706,20 @@
   "nome": "Boas-vindas - Visitantes",
   "titulo": "Olá, visitante",
   "subtitulo": "Faça seu cadastro na recepção",
-  "arquivo": "082-boas-vindas-visitantes.jpg"
+  "arquivo": "082-boas-vindas-visitantes.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.2,
+   "w": 27.3,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 0,
+   "y": 87.8,
+   "w": 100,
+   "h": 12.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "083",
@@ -661,7 +1727,20 @@
   "nome": "Aviso - Wi-Fi gratuito",
   "titulo": "Wi-Fi gratuito",
   "subtitulo": "Peça a senha no balcão",
-  "arquivo": "083-aviso-wi-fi-gratuito.jpg"
+  "arquivo": "083-aviso-wi-fi-gratuito.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 2.2,
+   "w": 22.7,
+   "h": 15.6
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "084",
@@ -669,7 +1748,20 @@
   "nome": "Aviso - Silêncio",
   "titulo": "Por favor, silêncio",
   "subtitulo": "Ambiente de concentração",
-  "arquivo": "084-aviso-silencio.jpg"
+  "arquivo": "084-aviso-silencio.jpg",
+  "logo": {
+   "x": 1.5,
+   "y": 2.2,
+   "w": 22.3,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 1,
+   "y": 86,
+   "w": 98,
+   "h": 12
+  },
+  "faixaEscura": false
  },
  {
   "id": "085",
@@ -677,7 +1769,20 @@
   "nome": "Aviso - Horário de funcionamento",
   "titulo": "Horário de funcionamento",
   "subtitulo": "Estamos abertos para você",
-  "arquivo": "085-aviso-horario-de-funcionamento.jpg"
+  "arquivo": "085-aviso-horario-de-funcionamento.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3,
+   "w": 26.9,
+   "h": 17
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.7,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "086",
@@ -685,7 +1790,20 @@
   "nome": "Aviso - Formas de pagamento",
   "titulo": "Aceitamos cartão e Pix",
   "subtitulo": "Pagamento rápido e seguro",
-  "arquivo": "086-aviso-formas-de-pagamento.jpg"
+  "arquivo": "086-aviso-formas-de-pagamento.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 2.6,
+   "w": 27.7,
+   "h": 16.3
+  },
+  "faixa": {
+   "x": 1,
+   "y": 85.6,
+   "w": 97.9,
+   "h": 11.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "087",
@@ -693,7 +1811,20 @@
   "nome": "Segurança - Use EPI",
   "titulo": "Use seu EPI",
   "subtitulo": "Segurança em primeiro lugar",
-  "arquivo": "087-seguranca-use-epi.jpg"
+  "arquivo": "087-seguranca-use-epi.jpg",
+  "logo": {
+   "x": 1.3,
+   "y": 2.6,
+   "w": 25.2,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "088",
@@ -701,7 +1832,20 @@
   "nome": "Segurança - Saída de emergência",
   "titulo": "Saída de emergência",
   "subtitulo": "Mantenha a passagem livre",
-  "arquivo": "088-seguranca-saida-de-emergencia.jpg"
+  "arquivo": "088-seguranca-saida-de-emergencia.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3,
+   "w": 25.8,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 0.4,
+   "y": 85.2,
+   "w": 99.2,
+   "h": 14.1
+  },
+  "faixaEscura": false
  },
  {
   "id": "089",
@@ -709,7 +1853,20 @@
   "nome": "Segurança - Prevenção de incêndio",
   "titulo": "Prevenção de incêndio",
   "subtitulo": "Saiba onde está o extintor",
-  "arquivo": "089-seguranca-prevencao-de-incendio.jpg"
+  "arquivo": "089-seguranca-prevencao-de-incendio.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3,
+   "w": 25.4,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.9,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "090",
@@ -717,7 +1874,20 @@
   "nome": "Segurança - Acidente zero",
   "titulo": "Acidente zero",
   "subtitulo": "Cuidar de você é nossa meta",
-  "arquivo": "090-seguranca-acidente-zero.jpg"
+  "arquivo": "090-seguranca-acidente-zero.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3,
+   "w": 24.8,
+   "h": 17.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 86.3,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  },
  {
   "id": "091",
@@ -725,7 +1895,20 @@
   "nome": "RH - Aniversariantes do mês",
   "titulo": "Aniversariantes do mês",
   "subtitulo": "Parabéns a todos!",
-  "arquivo": "091-rh-aniversariantes-do-mes.jpg"
+  "arquivo": "091-rh-aniversariantes-do-mes.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.6,
+   "w": 23.1,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.1,
+   "w": 100,
+   "h": 15.9
+  },
+  "faixaEscura": false
  },
  {
   "id": "092",
@@ -733,7 +1916,20 @@
   "nome": "RH - Bem-vindo ao time",
   "titulo": "Bem-vindo ao time",
   "subtitulo": "Que bom ter você aqui",
-  "arquivo": "092-rh-bem-vindo-ao-time.jpg"
+  "arquivo": "092-rh-bem-vindo-ao-time.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3.3,
+   "w": 25.2,
+   "h": 17
+  },
+  "faixa": {
+   "x": 0,
+   "y": 87,
+   "w": 100,
+   "h": 13
+  },
+  "faixaEscura": false
  },
  {
   "id": "093",
@@ -741,7 +1937,20 @@
   "nome": "RH - Funcionário do mês",
   "titulo": "Destaque do mês",
   "subtitulo": "Obrigado pela dedicação",
-  "arquivo": "093-rh-funcionario-do-mes.jpg"
+  "arquivo": "093-rh-funcionario-do-mes.jpg",
+  "logo": {
+   "x": 2.9,
+   "y": 3.3,
+   "w": 23.3,
+   "h": 13.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 13
+  },
+  "faixaEscura": false
  },
  {
   "id": "094",
@@ -749,7 +1958,20 @@
   "nome": "RH - Metas",
   "titulo": "Metas do mês",
   "subtitulo": "Juntos vamos mais longe",
-  "arquivo": "094-rh-metas.jpg"
+  "arquivo": "094-rh-metas.jpg",
+  "logo": {
+   "x": 1.7,
+   "y": 2.6,
+   "w": 24.4,
+   "h": 13.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 87.4,
+   "w": 100,
+   "h": 12.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "095",
@@ -757,7 +1979,20 @@
   "nome": "RH - Treinamento",
   "titulo": "Treinamento",
   "subtitulo": "Aprender sempre",
-  "arquivo": "095-rh-treinamento.jpg"
+  "arquivo": "095-rh-treinamento.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 3.3,
+   "w": 22.3,
+   "h": 15.2
+  },
+  "faixa": {
+   "x": 0,
+   "y": 85.2,
+   "w": 100,
+   "h": 13.3
+  },
+  "faixaEscura": false
  },
  {
   "id": "096",
@@ -765,7 +2000,20 @@
   "nome": "RH - Saúde mental",
   "titulo": "Cuide da sua mente",
   "subtitulo": "Fale com a gente quando precisar",
-  "arquivo": "096-rh-saude-mental.jpg"
+  "arquivo": "096-rh-saude-mental.jpg",
+  "logo": {
+   "x": 1.9,
+   "y": 3.3,
+   "w": 22.5,
+   "h": 13.7
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 15.6
+  },
+  "faixaEscura": false
  },
  {
   "id": "097",
@@ -773,7 +2021,20 @@
   "nome": "Comunicado interno",
   "titulo": "Comunicado importante",
   "subtitulo": "Fique atento às novidades",
-  "arquivo": "097-comunicado-interno.jpg"
+  "arquivo": "097-comunicado-interno.jpg",
+  "logo": {
+   "x": 2.3,
+   "y": 2.6,
+   "w": 23.3,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 14.8
+  },
+  "faixaEscura": false
  },
  {
   "id": "098",
@@ -781,7 +2042,20 @@
   "nome": "Sustentabilidade",
   "titulo": "Economize energia",
   "subtitulo": "Apague a luz ao sair",
-  "arquivo": "098-sustentabilidade.jpg"
+  "arquivo": "098-sustentabilidade.jpg",
+  "logo": {
+   "x": 2.7,
+   "y": 3.3,
+   "w": 22.5,
+   "h": 14.4
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "099",
@@ -789,7 +2063,20 @@
   "nome": "Redes sociais",
   "titulo": "Siga a gente nas redes",
   "subtitulo": "Novidades e promoções",
-  "arquivo": "099-redes-sociais.jpg"
+  "arquivo": "099-redes-sociais.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 3.7,
+   "w": 23.8,
+   "h": 15.9
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.8,
+   "w": 100,
+   "h": 15.2
+  },
+  "faixaEscura": false
  },
  {
   "id": "100",
@@ -797,6 +2084,19 @@
   "nome": "Avalie nosso atendimento",
   "titulo": "Avalie nosso atendimento",
   "subtitulo": "Sua opinião é muito importante",
-  "arquivo": "100-avalie-nosso-atendimento.jpg"
+  "arquivo": "100-avalie-nosso-atendimento.jpg",
+  "logo": {
+   "x": 2.1,
+   "y": 2.2,
+   "w": 26.5,
+   "h": 14.8
+  },
+  "faixa": {
+   "x": 0,
+   "y": 84.4,
+   "w": 100,
+   "h": 13.7
+  },
+  "faixaEscura": false
  }
 ]
