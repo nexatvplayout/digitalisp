@@ -1,7 +1,7 @@
 // Marca própria por conta (white-label): o superadmin liga a marca numa conta cujo plano não traz o módulo, já na criação
 // ou depois, e ela passa a poder abrir o Domínio próprio; desligada, volta o 402. Com a marca, o /api/conta devolve o logo
 // para o cabeçalho do painel (o cliente final herda o da revenda), o login pelo domínio mostra a marca da conta e o link
-// do cliente final sai no domínio principal ATIVO (simulado direto no banco: sem o Cloudflare for SaaS nada fica ativo).
+// do cliente final sai no domínio principal ATIVO (simulado direto no banco: sem a integração do Cloudflare nada fica ativo).
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import path from 'node:path';
@@ -77,7 +77,7 @@ test('marca própria: o superadmin liga por conta; logo no painel e domínio pri
   assert.equal(contaCli.marcaPropria, true, 'o cliente herda a marca da revenda');
   assert.equal(contaCli.painel?.logo, '/graphics/tvclogo-teste.png');
 
-  // 4) o domínio principal: simulado ativo no banco (como se o Cloudflare for SaaS tivesse verificado)
+  // 4) o domínio principal: simulado ativo no banco (como se a zona no Cloudflare tivesse ficado ativa)
   db.prepare("UPDATE domains SET status = 'verified', verified_at = ? WHERE hostname = ?").run(Date.now(), 'painel.provmarca.com.br');
   const link = (await A.api('GET', `/api/revenda/clientes/${cli.data.cliente.id}`)).data.acesso.link;
   assert.equal(link, `https://painel.provmarca.com.br/c/${cli.data.cliente.slug}`);

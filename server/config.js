@@ -96,6 +96,17 @@ export const config = {
     intervalMin: Math.min(1440, Math.max(1, Math.floor(Number(process.env.NTP_INTERVAL_MIN) || 15))),
   },
 
+  // domínios automáticos (server/dominios.js): a conta central da DIGITAL ISP no Cloudflare e o endereço deste servidor.
+  // O superadmin preenche em Integrações → Cloudflare; estas variáveis valem como reserva (o token fica só no ambiente)
+  cloudflare: {
+    token: (process.env.CLOUDFLARE_API_TOKEN || '').trim(),
+    accountId: (process.env.CLOUDFLARE_ACCOUNT_ID || '').trim().toLowerCase(),
+    serverIpv4: (process.env.SERVER_IPV4 || '').trim(),
+    serverIpv6: (process.env.SERVER_IPV6 || '').trim().toLowerCase(),
+  },
+  // o "ask" do on-demand TLS do Caddy (só no loopback, porta separada): 0 desliga
+  caddyAskPort: Number(process.env.CADDY_ASK_PORT || 3401),
+
   // chave que assina as sessões do painel; fixa, as sessões sobrevivem a reinícios e réplicas
   sessionSecret: process.env.SESSION_SECRET || '',
 

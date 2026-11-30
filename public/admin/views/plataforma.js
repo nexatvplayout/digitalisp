@@ -101,7 +101,7 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
     el('fieldset', { class: 'rv-sec' }, el('legend', { text: 'Marca própria' }),
       el('label', { class: 'pl-mod' }, el('input', { type: 'checkbox', name: 'marcaPropria', checked: Boolean(t?.marcaPropria) }),
         el('span', {}, el('b', { text: 'Marca própria: a conta troca o logo e usa o próprio endereço' }))),
-      el('p', { class: 'hint', text: `A logomarca enviada pela conta (Telas e conteúdo → Configurações) substitui a da DIGITAL ISP no painel dela${fin ? '' : ' e no dos clientes dela'}, e o domínio próprio ativo (Domínio próprio) vira o endereço principal dos links. O domínio só fica ativo com o Cloudflare for SaaS ligado em Integrações.` })),
+      el('p', { class: 'hint', text: `A logomarca enviada pela conta (Telas e conteúdo → Configurações) substitui a da DIGITAL ISP no painel dela${fin ? '' : ' e no dos clientes dela'}, e o domínio próprio ativo (Domínio próprio) vira o endereço principal dos links. O domínio só fica ativo com a integração do Cloudflare (conta central) ligada em Integrações.` })),
     // o módulo Prefeitura: desligado por padrão; o superadmin liga para a revenda ou para cada cliente dela
     editing ? prefeituraCard(t) : null,
     editing ? demoCard(t) : null,

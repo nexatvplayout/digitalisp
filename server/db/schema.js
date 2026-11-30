@@ -121,7 +121,10 @@ CREATE TABLE IF NOT EXISTS domains (
   railway_ids   TEXT,
   railway_verified INTEGER NOT NULL DEFAULT 0,
   provider_error TEXT,
-  next_check_at INTEGER
+  next_check_at INTEGER,
+  cf_state      TEXT,
+  https_status  TEXT,
+  created_by    INTEGER
 );
 `;
 const sqliteBaseIndexes = `
@@ -237,7 +240,10 @@ CREATE TABLE IF NOT EXISTS domains (
   railway_ids   TEXT,
   railway_verified INTEGER NOT NULL DEFAULT 0,
   provider_error TEXT,
-  next_check_at BIGINT
+  next_check_at BIGINT,
+  cf_state      TEXT,
+  https_status  TEXT,
+  created_by    BIGINT
 );
 CREATE TABLE IF NOT EXISTS revoked_tokens (
   jti        TEXT PRIMARY KEY,
@@ -266,6 +272,9 @@ ALTER TABLE domains       ADD COLUMN IF NOT EXISTS railway_ids TEXT;
 ALTER TABLE domains       ADD COLUMN IF NOT EXISTS railway_verified INTEGER NOT NULL DEFAULT 0;
 ALTER TABLE domains       ADD COLUMN IF NOT EXISTS provider_error TEXT;
 ALTER TABLE domains       ADD COLUMN IF NOT EXISTS next_check_at BIGINT;
+ALTER TABLE domains       ADD COLUMN IF NOT EXISTS cf_state TEXT;
+ALTER TABLE domains       ADD COLUMN IF NOT EXISTS https_status TEXT;
+ALTER TABLE domains       ADD COLUMN IF NOT EXISTS created_by BIGINT;
 ALTER TABLE plans         ADD COLUMN IF NOT EXISTS profile_id BIGINT;
 `;
 const pgBaseIndexes = `

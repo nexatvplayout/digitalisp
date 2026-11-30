@@ -49,25 +49,33 @@ function climaCard(c, again) {
 }
 
 function cloudflareCard(c, again) {
-  const zone = el('input', { type: 'text', value: c.zoneId || '', placeholder: 'Zone ID da zona digitalisp.com.br', autocomplete: 'off' });
-  const token = el('input', { type: 'password', autocomplete: 'off', placeholder: c.tokenSet ? (c.tokenReadable === false ? 'O token salvo ficou ilegível: digite de novo' : '•••••••• (salvo; digite para trocar)') : 'Token da API (fica cifrado no servidor)' });
-  const fb = el('input', { type: 'text', value: c.fallback || 'clientes.digitalisp.com.br' });
+  const conta = el('input', { type: 'text', value: c.accountId || '', placeholder: c.accountReserva ? 'vazio = o da variável CLOUDFLARE_ACCOUNT_ID' : 'Account ID (32 letras e números)', autocomplete: 'off' });
+  const fimTk = c.tokenFim ? ` (termina em ${c.tokenFim}${c.tokenOrigem === 'variavel' ? ', da variável CLOUDFLARE_API_TOKEN' : ''})` : '';
+  const token = el('input', { type: 'password', autocomplete: 'off', placeholder: c.tokenReadable === false ? 'O token salvo ficou ilegível: digite de novo' : c.tokenSet ? `•••••••• salvo${fimTk}; digite para trocar` : 'Token da API (fica cifrado no servidor)' });
+  const ipv4 = el('input', { type: 'text', value: c.ipv4 || '', placeholder: c.ipv4Reserva ? `vazio = ${c.ipv4Reserva} (SERVER_IPV4)` : 'IPv4 público do servidor', autocomplete: 'off' });
+  const ipv6 = el('input', { type: 'text', value: c.ipv6 || '', placeholder: c.ipv6Reserva ? `vazio = ${c.ipv6Reserva} (SERVER_IPV6)` : 'IPv6 público do servidor (opcional)', autocomplete: 'off' });
+  const proxy = el('input', { type: 'checkbox' }); proxy.checked = Boolean(c.proxied);
   const out = el('p', { class: 'small ig-res' });
-  const salvar = guard(async () => { const body = { zoneId: zone.value.trim(), fallback: fb.value.trim() }; if (token.value.trim()) body.token = token.value.trim(); await api('/api/platform/integracoes/cloudflare', { method: 'PUT', body }); token.value = ''; toast('Integração do Cloudflare salva.'); await again(); });
-  const ligado = Boolean(c.zoneId && c.tokenSet);
+  const salvar = guard(async () => {
+    const body = { accountId: conta.value.trim(), ipv4: ipv4.value.trim(), ipv6: ipv6.value.trim(), proxied: proxy.checked };
+    if (token.value.trim()) body.token = token.value.trim();
+    await api('/api/platform/integracoes/cloudflare', { method: 'PUT', body }); token.value = ''; toast('Integração do Cloudflare salva.'); await again();
+  });
   return card(
-    el('div', { class: 'ig-head' }, el('h3', { text: 'Domínio próprio (Cloudflare for SaaS)' }), chip(ligado ? true : null, ligado ? 'configurada' : 'a ligar')),
-    el('p', { class: 'small dim', text: `Emite o certificado e encaminha o domínio próprio das revendas e dos clientes (aba "Domínio próprio" do painel). Domínios cadastrados: ${c.dominios}.` }),
+    el('div', { class: 'ig-head' }, el('h3', { text: 'Domínio próprio (Cloudflare, conta central)' }), chip(c.pronta ? true : null, c.pronta ? 'configurada' : 'a ligar')),
+    el('p', { class: 'small dim', text: `Cada domínio cadastrado na aba "Domínio próprio" ganha uma zona na conta da DIGITAL ISP no Cloudflare, com os registros que apontam para este servidor; o cliente só troca os 2 nameservers no registro.br, e o certificado (https) sai no Caddy do servidor. Domínios cadastrados: ${c.dominios}.` }),
     el('details', {}, el('summary', { text: 'Como ligar (uma vez só)' }), el('ol', { class: 'small' },
-      el('li', { text: 'Cloudflare → zona digitalisp.com.br → SSL/TLS → Custom Hostnames → ativar o Cloudflare for SaaS (até 100 domínios sem custo).' }),
-      el('li', { text: `No DNS da zona, crie o registro A de ${c.fallback || 'clientes.digitalisp.com.br'} apontando para o IP do servidor, com a nuvem laranja (proxy). Em Custom Hostnames, defina esse endereço como "Fallback Origin".` }),
-      el('li', { text: 'Crie um token em Meu perfil → Tokens de API → Personalizado, com a permissão "Zona → SSL e certificados → Editar" só para a zona digitalisp.com.br, e cole abaixo junto com o Zone ID (Visão geral da zona, coluna da direita).' }),
-      el('li', { text: 'No servidor (com o usuário administrador): acrescente ao Caddy um site "pega-tudo" que aceita qualquer endereço com o certificado de origem do Cloudflare e manda para o painel (127.0.0.1:3400). O passo exato está em docs/SERVIDOR.md, seção "Domínio próprio".' }))),
-    el('label', { class: 'rv-f' }, el('span', { text: 'Zone ID' }), zone),
+      el('li', { text: 'Cloudflare → Meu perfil → Tokens de API → Criar token → Personalizado, com as permissões mínimas: Zone › Zone Edit, Zone › DNS Edit e Account › Account Settings Read, para a conta da DIGITAL ISP (todas as zonas da conta).' }),
+      el('li', { text: 'O Account ID fica na página inicial da conta no Cloudflare (coluna da direita, "Account ID").' }),
+      el('li', { text: 'O IPv4 (e o IPv6, se houver) é o endereço público deste servidor: os registros A/AAAA dos domínios apontam para ele.' }),
+      el('li', { text: 'No servidor (com o administrador): o site pega-tudo do Caddy com o on-demand TLS e as portas 80 e 443 abertas. O passo exato está em docs/SERVIDOR.md, seção "Domínio próprio (domínios automáticos)".' }))),
+    el('label', { class: 'rv-f' }, el('span', { text: 'Account ID' }), conta),
     el('label', { class: 'rv-f' }, el('span', { text: 'Token da API' }), token),
-    el('label', { class: 'rv-f' }, el('span', { text: 'Endereço de entrada (o CNAME dos clientes aponta para ele)' }), fb),
+    el('label', { class: 'rv-f' }, el('span', { text: 'IPv4 do servidor' }), ipv4),
+    el('label', { class: 'rv-f' }, el('span', { text: 'IPv6 do servidor' }), ipv6),
+    el('label', { class: 'rv-f' }, el('span', { text: 'Proxy do Cloudflare (nuvem laranja) nos registros criados' }), el('span', {}, proxy, ' ligado (padrão: desligado, "Somente DNS")')),
     el('div', { class: 'pf-btns left' }, el('button', { type: 'button', class: 'btn primary small', onclick: salvar, text: 'Salvar' }),
-      el('button', { type: 'button', class: 'btn small', text: 'Testar agora', onclick: guard(async () => { out.textContent = 'Testando…'; const r = await api('/api/platform/integracoes/cloudflare/testar', { method: 'POST' }); out.className = `small ig-res ${r.ok ? 'ok' : 'bad'}`; out.textContent = `${r.ok ? '✓' : '✗'} ${r.message}`; }) })),
+      el('button', { type: 'button', class: 'btn small', text: 'Testar conexão', onclick: guard(async () => { out.className = 'small ig-res'; out.textContent = 'Testando…'; const r = await api('/api/platform/integracoes/cloudflare/testar', { method: 'POST' }); out.className = `small ig-res ${r.ok ? 'ok' : 'bad'}`; out.textContent = `${r.ok ? '✓' : '✗'} ${r.message}`; }) })),
     out);
 }
 

@@ -187,6 +187,11 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .dm-help { margin-top: 12px; } .dm-help li { margin: 4px 0; }
 .dm-tbl code { word-break: break-all; font-size: .8rem; }
 .dm-grid { grid-template-columns: 1fr; }
+.dm-etapas { list-style: none; padding: 0; margin: 10px 0; } .dm-etapas li { margin: 3px 0; font-size: .88rem; }
+.dm-etapas li.ok .dm-marca { color: #5fe39a; font-weight: 700; } .dm-etapas li.wait { opacity: .8; } .dm-etapas li.wait .dm-marca { color: #f5c55c; }
+.dm-ns, .dm-conf { margin: 10px 0; } .dm-ns code { font-size: .9rem; }
+.dm-check { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; }
 
 /* a versão no rodapé do menu */
 .versao { margin: 8px 0 0; font-size: .72rem; }

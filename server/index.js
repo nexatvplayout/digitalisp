@@ -23,7 +23,7 @@ import { bindContas, assertNovaTela, contaOf, clientesDe } from './contas.js';
 import { lerPermuta, telaNaPermuta } from './tvcorp-permuta.js'; // a PERMUTA: a propaganda obrigatória da revenda nas telas do cliente final
 import { mountRevenda } from './revenda.js';
 import { mountIntegracoes } from './integracoes.js';
-import { mountDominios, entradaDoDominio, urlPrincipal } from './dominios.js';
+import { mountDominios, entradaDoDominio, urlPrincipal, abrirCaddyAsk } from './dominios.js';
 import { mountQrcodes } from './qrcodes.js';
 import { hostTenantId } from './domains.js';
 import { mountRadios, loadRadios, audioOf } from './radios.js';
@@ -76,6 +76,9 @@ app.use('/api/telas', (req, res, next) => {
   next();
 });
 app.use((_req, res, next) => { res.set('X-Content-Type-Options', 'nosniff'); next(); });
+// /internal/* nunca abre na porta pública: o ask do Caddy (server/dominios.js) fica numa porta separada só no loopback, porque
+// todo o tráfego público também chega aqui por 127.0.0.1 (via Caddy)
+app.use('/internal', (_req, res) => res.status(404).type('text/plain').send('não encontrado'));
 // guardas do catálogo de funcionalidades (public/shared/funcionalidades.js, routes): 403 feature_unavailable para a conta cujo
 // plano não tem o módulo (hoje: o Painel da Prefeitura, /api/prefeitura*). A permissão do usuário segue no needs() de cada rota
 app.use(createPlanGate({ channelTenant: () => null, peekTenantId: access.peekTenantId, resolveTenant: tenancy.resolveTenant }));
@@ -451,9 +454,10 @@ app.use('/api', (_req, res) => res.status(404).json({ error: 'Rota inexistente.'
 // eslint-disable-next-line no-unused-vars
 app.use((err, req, res, _next) => {
   const status = Number(err.status || err.statusCode) || 500;
-  if (status >= 500) console.error(`[erro] ${req.method} ${req.originalUrl}: ${err.stack || err.message}`);
+  if (status >= 500 && !err.expose) console.error(`[erro] ${req.method} ${req.originalUrl}: ${err.stack || err.message}`);
   if (res.headersSent) return;
-  const body = { error: status >= 500 && config.production ? 'Erro interno.' : err.message || 'Erro.' };
+  // expose: a mensagem foi escrita para a tela (ex.: o Cloudflare instável, server/dominios.js) e vale mesmo num 5xx
+  const body = { error: status >= 500 && config.production && !err.expose ? 'Erro interno.' : err.message || 'Erro.' };
   if (err.code && typeof err.code === 'string') body.code = err.code;
   // o que a rota mandou junto com o erro (fail(status, msg, extra) do módulo das telas: o código, a fila cheia, o limite…)
   if (status < 500 && err.extra && typeof err.extra === 'object') Object.assign(body, err.extra, { error: body.error });
@@ -467,4 +471,6 @@ server.listen(config.port, config.http.host || undefined, () => {
   console.log(`DIGITAL ISP no ar na porta ${config.port} (${config.databaseUrl ? 'Postgres' : `SQLite em ${config.dbFile}`}, armazenamento ${config.storage.driver}).`);
   console.log(`  Painel: http://${config.http.host || "localhost"}:${config.port}/admin/`);
 });
+// o on-demand TLS do Caddy pergunta aqui se pode emitir o certificado de um domínio de cliente (127.0.0.1:CADDY_ASK_PORT)
+abrirCaddyAsk();
 for (const sig of ['SIGINT', 'SIGTERM']) process.on(sig, () => { server.close(); process.exit(0); });

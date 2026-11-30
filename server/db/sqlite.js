@@ -1,6 +1,8 @@
 import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { sqliteDDL, sqliteIndexes } from './schema.js';
+// domínios automáticos (server/dominios.js): o estado na Cloudflare, o teste do https e quem cadastrou
+const SQLITE_ADDED_COLS = [['domains', 'cf_state', 'TEXT'], ['domains', 'https_status', 'TEXT'], ['domains', 'created_by', 'INTEGER']];
 
 /** Acima disto (no Windows) o SQLite costuma falhar com "unable to open database file": MAX_PATH = 260, menos "-wal"/"-shm". */
 export const WIN_SQLITE_PATH_MAX = 240;
@@ -38,6 +40,10 @@ export function createSqlite(file) {
   raw.exec('PRAGMA journal_mode = WAL; PRAGMA foreign_keys = ON; PRAGMA busy_timeout = 5000;');
   raw.exec(sqliteDDL); // banco novo do DIGITAL ISP: o esquema já nasce na forma final (server/db/schema.js)
   raw.exec(sqliteIndexes);
+  // colunas acrescentadas depois (só ADD COLUMN, nunca apaga): bancos SQLite criados antes ganham a coluna
+  for (const [t, c, def] of SQLITE_ADDED_COLS) {
+    if (!raw.prepare(`PRAGMA table_info(${t})`).all().some((x) => x.name === c)) raw.exec(`ALTER TABLE ${t} ADD COLUMN ${c} ${def}`);
+  }
 
   let lock = Promise.resolve(); // serializa transações: o SQLite tem uma única conexão
 
