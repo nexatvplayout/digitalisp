@@ -23,6 +23,20 @@ function resolveBinary(envVar, name, npmPackage, pick = (m) => m) {
 }
 
 const readJson = (f) => { try { return JSON.parse(fs.readFileSync(f, 'utf8')); } catch { return null; } };
+/**
+ * SITE_FINAL_HOSTS ("seudominio.com.br, www.seudominio.com.br"): os endereços do site de vendas ao cliente final
+ * (site-final/). Aceita com ou sem https:// e porta; cada nome entra com e sem o www.
+ */
+export function listaDeHosts(valor) {
+  const hosts = new Set();
+  for (const parte of String(valor || '').split(',')) {
+    const h = parte.trim().toLowerCase().replace(/^https?:\/\//, '').replace(/[/:].*$/, '').replace(/\.$/, '');
+    if (!/^[a-z0-9.-]+\.[a-z]{2,63}$/.test(h)) continue;
+    const semWww = h.replace(/^www\./, '');
+    hosts.add(semWww).add(`www.${semWww}`);
+  }
+  return [...hosts];
+}
 const dataDir = process.env.DATA_DIR ? path.resolve(process.env.DATA_DIR) : path.join(root, 'data');
 
 export const config = {
@@ -106,6 +120,8 @@ export const config = {
   },
   // o "ask" do on-demand TLS do Caddy (só no loopback, porta separada): 0 desliga
   caddyAskPort: Number(process.env.CADDY_ASK_PORT || 3401),
+  // o site de vendas ao cliente final (site-final/, server/site-final.js): os endereços que abrem ele na raiz
+  siteFinalHosts: listaDeHosts(process.env.SITE_FINAL_HOSTS),
 
   // chave que assina as sessões do painel; fixa, as sessões sobrevivem a reinícios e réplicas
   sessionSecret: process.env.SESSION_SECRET || '',
