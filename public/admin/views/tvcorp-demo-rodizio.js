@@ -1,12 +1,45 @@
 // DIGITAL ISP · o botão DEMONSTRAÇÃO da aba Telas (só nas contas com a demonstração ligada: /api/me demoLayouts).
 // Ligado, as telas escolhidas (ou todas) trocam de layout sozinhas, na ordem da lista, a cada intervalo escolhido aqui.
 // O servidor faz a troca (server/tvcorp-demo-rodizio.js): continua com o painel fechado. Rotas: GET/PUT /api/tvcorp/demo-rodizio.
+// O link público (/demo/<token>) mostra a mesma demonstração a qualquer pessoa: GET /api/tvcorp/demo-link e POST …/novo e …/desligar.
 import { el, guard, toast, tapi, put, f, opt, note, btn, btns, dialog, D } from './tvcorp-base.js';
 import { DEMO_LAYOUTS, ehLayoutDemo } from '../../shared/tvcorp-demos.js';
 import { usarDemo } from './tvcorp-demos.js';
 
 const TEMPOS = [[10, '10 segundos'], [15, '15 segundos'], [20, '20 segundos'], [30, '30 segundos'], [45, '45 segundos'], [60, '1 minuto'], [120, '2 minutos'], [300, '5 minutos'], [600, '10 minutos'], [1800, '30 minutos'], [3600, '1 hora']];
 const tempoTexto = (s) => TEMPOS.find(([v]) => v === s)?.[1] || (s % 60 ? `${s} segundos` : `${s / 60} minutos`);
+
+/** A seção "Link para mostrar a qualquer pessoa": o endereço completo (no domínio principal da conta, se houver), Copiar, Abrir,
+ * Gerar novo link e Desligar o link. */
+function secaoLink() {
+  const box = el('div', { class: 'tc-demo-link' });
+  const enderecoDe = (v) => `${v.principal || location.origin}/demo/${v.token}`;
+  const trocar = (rota, pergunta, feito) => guard(async () => {
+    if (pergunta && !confirm(pergunta)) return;
+    pintar(await tapi(`/api/tvcorp/demo-link/${rota}`, { method: 'POST', body: {} }));
+    toast(feito);
+  });
+  function pintar(v) {
+    const url = enderecoDe(v);
+    const campo = el('input', { type: 'text', readonly: true, value: v.on ? url : '', placeholder: 'Link desligado', 'aria-label': 'Endereço do link da demonstração', class: 'tc-demo-link-url', onfocus: (e) => e.target.select() });
+    const copiar = btn('Copiar', guard(async () => {
+      try { await navigator.clipboard.writeText(url); } catch { campo.select(); document.execCommand?.('copy'); }
+      toast('Link copiado: mande para quem quiser ver a demonstração.');
+    }), 'small primary');
+    const abrir = btn('Abrir', () => window.open(url, '_blank', 'noopener'), 'small');
+    const novo = btn(v.on ? 'Gerar novo link' : 'Ligar com um link novo', trocar('novo', v.on ? 'Gerar um link novo? O link atual para de funcionar na hora (quem já recebeu precisa do novo).' : null, 'Link novo pronto.'), 'small');
+    const desligar = v.on ? btn('Desligar o link', trocar('desligar', 'Desligar o link? Quem tiver o endereço vê a mensagem de link desligado.', 'Link desligado.'), 'small danger') : null;
+    put(box,
+      el('div', { class: 'pf-f' }, el('span', { text: 'Link para mostrar a qualquer pessoa' }), campo),
+      btns(v.on ? copiar : null, v.on ? abrir : null, novo, desligar),
+      note(v.on
+        ? 'Quem abrir o link vê a mesma demonstração das TVs, em tela cheia, no computador ou no celular, sem login: os mesmos layouts, trocando no mesmo tempo. O som começa desligado (botão na tela). Gerar novo link faz o atual parar de funcionar.'
+        : 'O link está desligado: o endereço antigo não abre mais. Ligue com um link novo para mandar de novo.', 'small dim'));
+  }
+  put(box, note('Carregando o link…', 'small dim'));
+  tapi('/api/tvcorp/demo-link').then(pintar).catch((e) => put(box, note(`Não foi possível ler o link: ${e?.message || e}`, 'small')));
+  return box;
+}
 
 /** O botão (com a situação: ligada ou não). */
 export function botaoDemonstracao(ctx) {
@@ -86,7 +119,8 @@ async function abrir(ctx, botao) {
     f('Trocar de layout a cada', el('div', { class: 'tc-demo-tempo' }, tempo, outro)),
     f('Em quais telas', el('div', {}, el('label', { class: 'tc-demo-op' }, todas, ' Todas as telas'), telaBox)),
     f('Layouts do rodízio', el('div', {}, btns(marcarTodos, desmarcar), layBox, conta)),
-    el('div', {}, btns(criar), progresso));
+    el('div', {}, btns(criar), progresso),
+    secaoLink());
   const { close } = dialog('DEMONSTRAÇÃO: os layouts em rodízio', corpo, {
     saveLabel: atual.on ? 'Salvar e recomeçar' : 'Ligar a demonstração', wide: true,
     save: async () => {

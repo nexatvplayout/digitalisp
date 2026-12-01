@@ -41,7 +41,8 @@ import { prepareMediaImage } from './tvcorp-midia.js'; // a foto da notícia em 
 import { forecast as weatherForecast } from './weather.js'; // o clima das telas (Open-Meteo/INMET, com cache e cota)
 import { sitePlans } from './site-planos.js'; // os planos ativos e públicos no site (GET /api/site/planos)
 import { demoLigada } from './demo-contas.js';
-import { layoutDoRodizio, lerRodizio, salvarRodizio } from './tvcorp-demo-rodizio.js'; // o rodízio de DEMONSTRAÇÃO na aba Telas // os layouts de demonstração, só nas contas ligadas
+import { layoutDoRodizio, lerRodizio, salvarRodizio, lerLink, novoLink, desligarLink, contaDoLink } from './tvcorp-demo-rodizio.js';
+import { youtubeUrl } from '../public/shared/youtube.js'; // o canal do YouTube no link público da demonstração // o rodízio de DEMONSTRAÇÃO na aba Telas // os layouts de demonstração, só nas contas ligadas
 
 const bootedAt = Date.now();
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -279,7 +280,16 @@ const tvcorp = createTvcorp({
   forget: (tenantId) => { telas?.forget(tenantId); clientesDe(tenantId).then((ids) => ids.forEach((c) => telas?.forget(c))).catch(() => {}); },
   audit: access.audit, ipOf: clientIp,
   // o rodízio de DEMONSTRAÇÃO da aba Telas (só nas contas com a demonstração ligada)
-  rodizio: { layoutDe: layoutDoRodizio, ler: lerRodizio, salvar: salvarRodizio, ligada: demoLigada },
+  rodizio: {
+    layoutDe: layoutDoRodizio, ler: lerRodizio, salvar: salvarRodizio, ligada: demoLigada,
+    // o link público da demonstração (/demo/<token>): o token por conta, a conta servindo, o nome na aba, o canal ao vivo
+    // (o da zona de vídeo, senão o primeiro da conta) e o endereço principal da conta (marca própria)
+    link: { ler: lerLink, novo: novoLink, desligar: desligarLink, conta: contaDoLink },
+    contaAtiva: tvcorpOn,
+    nomeConta: async (tid) => (await tenancy.getTenant(tid))?.name || null,
+    canalDe: (tid, canalId) => { const c = hlsStream(tid, canalId) ?? hlsStream(tid, hlsChannels(tid)[0]?.id ?? null); return c ? c.hls || (c.youtube ? youtubeUrl(c.youtube) : null) : null; },
+    urlConta: (tid) => urlPrincipal(tid),
+  },
   // a PERMUTA: só no cliente final, nas telas marcadas (ou em todas), com os itens que a revenda vinculou
   permuta: async (tenantId, deviceId) => {
     const p = await lerPermuta(tenantId);
@@ -439,6 +449,11 @@ app.use('/superadmin', panelStatic);
 const cacheAge = config.production ? '5m' : 0; // em desenvolvimento, sempre o arquivo novo
 app.use('/shared', express.static(pub('shared'), { setHeaders: noCache }));
 app.use('/tvcorp', express.static(pub('tvcorp'), { maxAge: cacheAge }));
+// o LINK PÚBLICO da demonstração: a página (sem o painel) lê /api/demo-publica/<token> (server/tvcorp.js). Sem cache, fora das
+// buscas e sem mandar o endereço (com o token) para os sites das mídias
+const demoHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
+app.get(['/demo/:token', '/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
+app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
 // domínio próprio (white-label): a raiz do endereço do cliente abre a entrada com a marca dele, não o site da DIGITAL ISP
 app.get(['/', '/index.html'], ah(async (req, res, next) => {
   const h = String(req.hostname || '').toLowerCase();

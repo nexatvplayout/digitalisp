@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#000000">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <title>DIGITAL ISP — Demonstração</title>
+  <!-- DIGITAL ISP · o LINK PÚBLICO da demonstração (/demo/<token>): a mesma demonstração das TVs, em tela cheia, no computador
+       ou no celular de quem recebeu o link. Sem o painel e sem login: os dados vêm de /api/demo-publica/<token>. -->
+  <link rel="stylesheet" href="/shared/telas-previa.css">
+  <link rel="stylesheet" href="/shared/tvcorp-previa.css">
+  <link rel="stylesheet" href="/demo-arquivos/demo.css">
+</head>
+<body>
+  <main id="palco"></main>
+  <p id="msg" class="d-msg">Carregando a demonstração…</p>
+  <div id="barra" class="d-barra" role="toolbar" aria-label="Controles da demonstração">
+    <button type="button" id="cheia" class="d-btn">Tela cheia</button>
+    <button type="button" id="som" class="d-btn" aria-pressed="false">Ligar o som</button>
+  </div>
+  <script type="module" src="/demo-arquivos/demo.js"></script>
+</body>
+</html>

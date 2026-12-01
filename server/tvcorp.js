@@ -38,6 +38,8 @@ import { prepareMediaImage, prepareLogo } from './tvcorp-midia.js';
 import { VIDEO, convertVideo, receiveUpload, enqueue } from './tvcorp-video.js';
 import { cleanPage } from '../public/shared/pagina.js';
 import { intercalar, zonaDaPermuta } from './tvcorp-permuta.js';
+import { createLimiter } from './ratelimit.js';
+import { ehLayoutDemo } from '../public/shared/tvcorp-demos.js'; // os layouts de demonstração (o link público sem rodízio montado)
 
 const { fail, line, idOf, parseJson: j } = K;
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -87,7 +89,9 @@ export function createTvcorp({
   weatherArt = null, // (cond, req) -> { art, artPort }: a foto de fundo do item de clima
   originOf = null, // (req) -> https://site: completa os endereços relativos dos itens (a foto da notícia)
   widgetFallback = null, // (tenantId, sample) -> id de um gadget do cliente: a zona de gadget sem gadget escolhido não fica vazia na TV
-  rodizio = null, // DIGITAL ISP: o rodízio de DEMONSTRAÇÃO (server/tvcorp-demo-rodizio.js): { layoutDe, ler, salvar, ligada }
+  // DIGITAL ISP: o rodízio de DEMONSTRAÇÃO (server/tvcorp-demo-rodizio.js): { layoutDe, ler, salvar, ligada } e o link público:
+  // link { ler, novo, desligar, conta(token) }, contaAtiva(tid), nomeConta(tid), canalDe(tid, canalId) -> url, urlConta(tid)
+  rodizio = null,
   permuta = null, // DIGITAL ISP: a PERMUTA (server/tvcorp-permuta.js): async (tenantId, deviceId) -> { revendaId, items } | null
 }) {
   if (!db) throw new Error('createTvcorp: falta o banco');
@@ -96,7 +100,8 @@ export function createTvcorp({
 
   /* ================================================================ leituras guardadas por cliente */
   const cache = new Map(); // tenantId -> { at, data }
-  function changed(tenantId) { cache.delete(Number(tenantId)); try { forget(Number(tenantId)); } catch { /* o telas.js refaz depois */ } }
+  const demoCache = new Map(); // o link público da demonstração: "conta|host" -> { at, body } (15 s)
+  function changed(tenantId) { cache.delete(Number(tenantId)); demoCache.clear(); try { forget(Number(tenantId)); } catch { /* o telas.js refaz depois */ } }
   const wallDto = (r) => ({ id: Number(r.id), name: r.name, data: j(r.data, {}), createdAt: Number(r.created_at), updatedAt: num(r.updated_at) });
   /** Os dados do dia a dia de um cliente (30 s, ou até a próxima mudança). */
   async function load(tenantId) {
@@ -1016,6 +1021,22 @@ export function createTvcorp({
       noStore(res).json(r);
     }));
 
+    /* ---- o LINK PÚBLICO da demonstração (/demo/<token>): o painel lê (cria na primeira vez), gera outro ou desliga */
+    const linkDto = async (req, v) => ({ on: v.on, token: v.token, criadoEm: v.criadoEm, principal: (await Promise.resolve(rodizio.urlConta?.(req.tenantId)).catch(() => null)) || null });
+    app.get(`${B}/demo-link`, M, soDemo, ah(async (req, res) => noStore(res).json(await linkDto(req, await rodizio.link.ler(req.tenantId, now())))));
+    app.post(`${B}/demo-link/novo`, M, soDemo, ah(async (req, res) => {
+      const v = await rodizio.link.novo(req.tenantId, now());
+      demoCache.clear();
+      res.locals.audit = 'tv corporativa: novo link público da demonstração (o anterior parou de abrir)';
+      noStore(res).json(await linkDto(req, v));
+    }));
+    app.post(`${B}/demo-link/desligar`, M, soDemo, ah(async (req, res) => {
+      const v = await rodizio.link.desligar(req.tenantId);
+      demoCache.clear();
+      res.locals.audit = 'tv corporativa: link público da demonstração desligado';
+      noStore(res).json(await linkDto(req, v));
+    }));
+
     /* ---- grade */
     const scheduleRow = (s) => { const sc = K.scopeToRow(s.scope); return [s.name, s.layoutId, JSON.stringify(s.zonePlaylists), sc.scope, sc.scope_data, K.daysText(s.days), s.timeFrom, s.timeTo, s.dateFrom, s.dateTo, s.priority]; };
     app.get(`${B}/schedules`, M, ah(async (req, res) => {
@@ -1308,9 +1329,77 @@ export function createTvcorp({
   }
 
   /** Monta as rotas do painel e da chave de integração (a do link da unidade é mountOffice, com a guarda do telas.js). */
+  /* ================================================================ o LINK PÚBLICO da demonstração (/demo/<token>)
+     Sem login: os layouts do rodízio salvo (mesmo com o rodízio desligado nas TVs; com menos de 2, os layouts de
+     demonstração da conta), cada um com os itens das zonas como a TV recebe no rodízio, a rádio, o canal ao vivo e o clima.
+     Nada da conta além do conteúdo: sem e-mails, telas, usuários, playlists, impressões digitais dos arquivos. */
+  const DEMO_ZONA_FORA = new Set(['playlist', 'channel', 'widget', 'hint']); // as referências internas que a página não usa
+  const limpaZona = (z) => Object.fromEntries(Object.entries(z || {}).filter(([k]) => !DEMO_ZONA_FORA.has(k)));
+  const limpaItem = (v, topo = true) => {
+    if (Array.isArray(v)) return v.map((x) => limpaItem(x, false));
+    if (!v || typeof v !== 'object') return v;
+    const o = {};
+    for (const [k, x] of Object.entries(v)) { if (k === 'sha256' || k === 'bytes' || (topo && k === 'id')) continue; o[k] = limpaItem(x, false); }
+    return o;
+  };
+  async function demoPublica(tenantId, req) {
+    const tid = Number(tenantId);
+    const data = await load(tid);
+    const r = await rodizio.ler(tid);
+    let ids = r.layoutIds.filter((id) => data.layouts.has(Number(id))); // a mesma lista (e a mesma ordem) das TVs no rodízio
+    if (ids.length < 2) ids = [...data.layouts.values()].filter(ehLayoutDemo).sort((a, b) => a.id - b.id).map((l) => l.id);
+    const layouts = [];
+    for (const id of ids.slice(0, 60)) {
+      const lay = data.layouts.get(Number(id));
+      // como no rodízio das TVs: o layout com as playlists escolhidas nele (server: resolveFor)
+      const s = { id: 0, name: 'Demonstração', days: [], timeFrom: 0, timeTo: 1440, dateFrom: null, dateTo: null, priority: 0, layoutId: lay.id, zonePlaylists: {} };
+      const blk = await blockOf(tid, null, s, data, req, { seed: 'demo' }).catch(() => null);
+      if (!blk) continue;
+      const video = lay.zones.find((z) => z.kind === 'video');
+      const canal = video && rodizio.canalDe ? await Promise.resolve(rodizio.canalDe(tid, lay.zones.find((z) => z.kind === 'video' && z.channel != null)?.channel ?? null)).catch(() => null) : null;
+      const a = blk.layout.audio;
+      layouts.push({
+        id: lay.id, name: lay.name, orientation: lay.orientation, background: blk.layout.background, zones: lay.zones.map(limpaZona),
+        itens: Object.fromEntries(Object.entries(blk.zones).map(([z, l]) => [z, l.map((it) => limpaItem(it))])),
+        audio: a?.url ? { url: a.url, volume: Number(a.volume) || 80 } : null,
+        ...(canal ? { canal } : {}),
+      });
+    }
+    // o clima de verdade (a primeira fonte Clima ligada com leitura), como a prévia do painel
+    const feeds = await db.all("SELECT cache FROM tvcorp_feeds WHERE tenant_id = ? AND kind = 'weather' AND enabled = 1 ORDER BY id", [tid]).catch(() => []);
+    const wf = feeds.map((f) => j(f.cache, null)).find((c) => c?.tempC != null) || null;
+    const nome = rodizio.nomeConta ? await Promise.resolve(rodizio.nomeConta(tid)).catch(() => null) : null;
+    return {
+      nome: nome || null, seconds: r.seconds, startedAt: r.startedAt, theme: K.settingsDto(data.settings).theme,
+      clima: wf ? { now: { temp: wf.tempC, cond: wf.cond || null, text: wf.text || null }, place: { city: wf.city || null } } : null,
+      canal: layouts.find((l) => l.canal)?.canal || null,
+      layouts,
+    };
+  }
+  function mountDemoPublica(app) {
+    if (!rodizio?.link) return;
+    const freio = createLimiter({ windowMs: 60_000, max: 60, maxKeys: 50_000, now });
+    app.get('/api/demo-publica/:token', ah(async (req, res) => {
+      noStore(res).set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
+      if (!freio.hit(String(ipOf(req) || ''))) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
+      const tid = await rodizio.link.conta(req.params.token, now());
+      const pode = tid != null && (await rodizio.ligada(tid)) && (!rodizio.contaAtiva || (await rodizio.contaAtiva(tid)));
+      if (!pode) return res.status(404).json({ error: 'Este link de demonstração não existe ou foi desligado. Peça um link novo a quem mandou.' });
+      const chave = `${tid}|${req.get('host') || ''}`;
+      let c = demoCache.get(chave);
+      if (!c || now() - c.at > 15_000) {
+        c = { at: now(), body: await demoPublica(tid, req) };
+        demoCache.set(chave, c);
+        if (demoCache.size > 500) demoCache.delete(demoCache.keys().next().value);
+      }
+      res.json({ ...c.body, agora: now() }); // agora: o relógio do servidor (todos veem o mesmo layout na mesma hora)
+    }));
+  }
+
   function mount(app, { needs }) {
     mountPanel(app, { needs });
     mountApi(app);
+    mountDemoPublica(app);
   }
 
   return {

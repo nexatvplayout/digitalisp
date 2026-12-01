@@ -1,0 +1,100 @@
+// DIGITAL ISP · o LINK PÚBLICO da demonstração (/demo/<token>): lê /api/demo-publica/<token> e passa os layouts no mesmo
+// relógio do rodízio das TVs (startedAt e seconds, com a hora do servidor): pessoas diferentes veem o mesmo layout ao mesmo
+// tempo. Recarrega os dados a cada minuto. O desenho e os vídeos vêm do núcleo da prévia ao vivo (public/shared/tvcorp-palco.js).
+import { montarPalco } from '/shared/tvcorp-palco.js';
+
+const token = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
+const palco = document.getElementById('palco');
+const msg = document.getElementById('msg');
+const barra = document.getElementById('barra');
+const bCheia = document.getElementById('cheia');
+const bSom = document.getElementById('som');
+const RECARREGAR_MS = 60_000;
+const TICKER = ['Demonstração DIGITAL ISP · aqui passa o texto rolante da sua empresa'];
+
+let dados = null; let skew = 0; let chaveAtual = ''; let atual = null; let som = false; let montando = false;
+
+const mostrarMsg = (t) => { msg.textContent = t; msg.hidden = !t; };
+const agora = () => Date.now() + skew;
+
+function parar() { try { atual?.parar(); } catch { /* já parou */ } atual = null; chaveAtual = ''; palco.replaceChildren(); }
+
+async function carregar() {
+  try {
+    const r = await fetch(`/api/demo-publica/${encodeURIComponent(token)}`, { cache: 'no-store', credentials: 'omit' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) {
+      if (r.status === 429) return; // muitos pedidos: tenta de novo na próxima volta, com o que já tem
+      dados = null; parar(); mostrarMsg(j.error || 'Este link de demonstração não está disponível.');
+      return;
+    }
+    dados = j;
+    if (Number.isFinite(Number(j.agora))) skew = Number(j.agora) - Date.now();
+    document.title = j.nome ? `${j.nome} — Demonstração` : 'DIGITAL ISP — Demonstração';
+    await passo();
+  } catch { if (!dados) mostrarMsg('Sem conexão com o servidor. Tentando de novo…'); }
+}
+
+/** O layout da vez pelo relógio do rodízio (o mesmo cálculo do servidor: server/tvcorp-demo-rodizio.js). */
+function daVez() {
+  const ls = dados?.layouts || [];
+  if (!ls.length) return null;
+  const s = Math.max(1, Number(dados.seconds) || 30) * 1000;
+  const pos = Math.floor(Math.max(0, agora() - Number(dados.startedAt || 0)) / s) % ls.length;
+  return { pos, l: ls[pos] };
+}
+
+async function passo() {
+  if (!dados || montando) return;
+  const v = daVez();
+  if (!v) { parar(); mostrarMsg('Nenhum layout na demonstração ainda.'); return; }
+  const chave = `${v.pos}|${JSON.stringify(v.l)}`; // só remonta quando muda o layout (ou o conteúdo dele)
+  if (chave === chaveAtual) return;
+  montando = true;
+  try {
+    try { atual?.parar(); } catch { /* já parou */ }
+    palco.classList.toggle('port', v.l.orientation === 'port');
+    atual = await montarPalco(palco, v.l, {
+      itens: v.l.itens || {}, audio: v.l.audio || null, canalUrl: v.l.canal || dados.canal || null,
+      theme: dados.theme || { color: '#1d4ed8', mode: 'dark' }, clima: dados.clima || null, ticker: TICKER, som: () => som,
+    });
+    chaveAtual = chave;
+    mostrarMsg('');
+  } finally { montando = false; }
+}
+
+/* ---- os botões: Tela cheia (no iPhone, sem a Fullscreen API, só some a barra) e Ligar o som (começa mudo: autoplay) */
+const raiz = document.documentElement;
+const podeCheia = Boolean(raiz.requestFullscreen || raiz.webkitRequestFullscreen);
+const emCheia = () => Boolean(document.fullscreenElement || document.webkitFullscreenElement);
+const pintaCheia = () => { bCheia.textContent = emCheia() ? 'Sair da tela cheia' : 'Tela cheia'; };
+bCheia.addEventListener('click', () => {
+  if (!podeCheia) { esconder(); return; }
+  if (emCheia()) (document.exitFullscreen || document.webkitExitFullscreen)?.call(document);
+  else { const p = (raiz.requestFullscreen || raiz.webkitRequestFullscreen).call(raiz); p?.catch?.(() => {}); }
+});
+document.addEventListener('fullscreenchange', pintaCheia);
+document.addEventListener('webkitfullscreenchange', pintaCheia);
+bSom.addEventListener('click', () => {
+  som = !som;
+  bSom.textContent = som ? 'Desligar o som' : 'Ligar o som';
+  bSom.setAttribute('aria-pressed', String(som));
+  atual?.aplicaSom();
+});
+
+/* ---- a barra some depois de alguns segundos sem mexer (e o cursor junto) */
+let quieto = null;
+function esconder() { clearTimeout(quieto); barra.classList.add('d-some'); document.body.classList.add('d-quieto'); }
+function mexeu() {
+  barra.classList.remove('d-some'); document.body.classList.remove('d-quieto');
+  clearTimeout(quieto); quieto = setTimeout(esconder, 3500);
+}
+for (const ev of ['mousemove', 'pointerdown', 'touchstart', 'keydown']) window.addEventListener(ev, mexeu, { passive: true });
+mexeu();
+
+if (!token) mostrarMsg('Link de demonstração incompleto.');
+else {
+  carregar();
+  setInterval(carregar, RECARREGAR_MS);
+  setInterval(() => { passo().catch(() => {}); }, 1000);
+}

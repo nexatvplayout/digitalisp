@@ -1,28 +1,9 @@
 // TV Corporativa · a prévia grande e ao vivo de um layout: ocupa a tela do computador, toca o canal ao vivo (HLS) na zona de
 // vídeo e passa a playlist de cada zona item por item, no tempo de cada um, como a TV faz. Abre pelos Layouts (editor e
 // cartões) e pela Grade (com as playlists da grade). Fechar para o vídeo e os relógios.
-import { el, tapi, put, opt, label, note, btn, dialog, listOf } from './tvcorp-base.js';
-import { layoutPreview, itemPreview } from '../../shared/tvcorp-previa.js';
+import { el, tapi, opt, note, btn, dialog, listOf } from './tvcorp-base.js';
+import { montarPalco } from '../../shared/tvcorp-palco.js';
 import { themeOf } from './tvcorp-midias.js';
-import { ehYoutube, iframeYoutube } from './tvcorp-youtube.js';
-
-let hlsLib = null;
-const carregarHlsJs = () => hlsLib || (hlsLib = import('/vendor/hls.mjs').then((m) => m.default).catch(() => { hlsLib = null; return null; }));
-
-/** Toca o HLS num <video> (sem som de início: o navegador só deixa tocar sozinho assim). Devolve o "parar". */
-async function tocar(video, url, aviso) {
-  // o vídeo ao vivo do YouTube: a mesma página que a TV abre
-  if (url && ehYoutube(url)) { const f = iframeYoutube(url, { classe: video.className }); video.replaceWith(f); return () => f.remove(); }
-  video.muted = true;
-  if (!url) { aviso.textContent = 'Nenhum canal ao vivo cadastrado (aba Ao vivo).'; return () => {}; }
-  if (video.canPlayType('application/vnd.apple.mpegurl')) { video.src = url; video.play().catch(() => {}); return () => { video.pause(); video.removeAttribute('src'); }; }
-  const Hls = await carregarHlsJs();
-  if (!Hls?.isSupported()) { aviso.textContent = 'Este navegador não toca HLS; a TV toca normalmente.'; return () => {}; }
-  const hls = new Hls({ lowLatencyMode: false });
-  hls.on(Hls.Events.ERROR, (_e, d) => { if (d.fatal) aviso.textContent = d.type === 'networkError' ? 'O canal não abriu no navegador (pode ser bloqueio do servidor do canal); a TV costuma tocar.' : `Erro no vídeo (${d.details}).`; });
-  hls.loadSource(url); hls.attachMedia(video); video.play().catch(() => {});
-  return () => { hls.destroy(); video.pause(); video.removeAttribute('src'); };
-}
 
 /**
  * Abre a prévia. layout: { id?, orientation, zones, background, name }. Os itens de cada zona vêm do servidor, montados como
@@ -49,52 +30,17 @@ export async function abrirPreviaViva(layout, { zonePlaylists = null, titulo = '
   const canal = el('select', { 'aria-label': 'Canal ao vivo' }, ...listaCanais.map((c, i) => opt(c.url, c.name || `Canal ${i + 1}`, canalUrl ? c.url === canalUrl : i === 0)));
   const aviso = el('p', { class: 'small dim', 'aria-live': 'polite' });
   const palco = el('div', { class: `tc-live-palco${layout.orientation === 'port' ? ' port' : ''}` });
-  const aplicaSom = () => {
-    palco.querySelectorAll('video, audio').forEach((m) => { m.muted = !somLigado; if (somLigado) m.play?.().catch(() => {}); });
-    palco.querySelectorAll('iframe.tc-yt').forEach((f) => { try { f.contentWindow.postMessage({ telasVolume: 100, mudo: !somLigado }, location.origin); } catch { /* ainda carregando */ } });
-  };
+  let aplicaSom = () => {};
 
+  // o núcleo (public/shared/tvcorp-palco.js) desenha e toca; aqui ficam o canal escolhido, as setas e o som
   async function montar() {
     parar();
-    const pv = layoutPreview(layout, { theme: { ...themeOf(), mode: layout.background === '#eef2f7' ? 'light' : themeOf().mode }, labels: false, ticker: ['Prévia ao vivo: o texto rolante da tela aparece aqui'], weather: clima });
-    put(palco, pv);
-    const zonaEl = (id) => pv.querySelector?.(`[data-zone="${id}"] .tvc-z`);
-    // o vídeo ao vivo na zona de vídeo
-    for (const z of (layout.zones || []).filter((x) => x.kind === 'video')) {
-      const box = zonaEl(z.id); if (!box) continue;
-      const video = el('video', { class: `tc-live-video${z.fit === 'cover' ? ' cobrir' : ''}`, playsinline: true, autoplay: true, muted: true });
-      put(box, video);
-      paradas.push(await tocar(video, canal.value || listaCanais[0]?.url, aviso));
-    }
-    // a rádio de fundo do layout (sem vídeo), como a TV toca
-    if (vivo?.audio?.url) {
-      const a = el('audio', { src: vivo.audio.url, autoplay: true, muted: true });
-      a.volume = Math.min(1, Math.max(0, (Number(vivo.audio.volume) || 80) / 100));
-      palco.append(a); a.play().catch(() => {});
-      paradas.push(() => { a.pause(); a.removeAttribute('src'); });
-    }
-    // cada zona passa os itens que a TV recebe, item por item, no tempo de cada um (ou à mão, pelas setas)
-    zonas = [];
-    for (const [zid, lista] of Object.entries(itensDaZona)) {
-      const box = zonaEl(zid); const itens = Array.isArray(lista) ? lista : [];
-      if (!box || !itens.length) continue;
-      let i = 0; let ligado = true; let t = null;
-      const mostrar = () => {
-        clearTimeout(t);
-        if (!ligado) return;
-        const it = itens[i];
-        put(box, itemPreview(it, { theme: themeOf() }));
-        aplicaSom();
-        contar();
-        if (!pausado) t = setTimeout(() => { i = (i + 1) % itens.length; mostrar(); }, Math.max(3, Number(it.seconds) || 10) * 1000);
-      };
-      const z = { itens, get i() { return i; }, ir: (d) => { i = (i + d + itens.length) % itens.length; mostrar(); }, mostrar };
-      zonas.push(z);
-      paradas.push(() => { ligado = false; clearTimeout(t); });
-      mostrar();
-    }
+    const p = await montarPalco(palco, layout, {
+      itens: itensDaZona, audio: vivo?.audio || null, canalUrl: canal.value || listaCanais[0]?.url || null, theme: themeOf(), clima,
+      ticker: ['Prévia ao vivo: o texto rolante da tela aparece aqui'], som: () => somLigado, pausado: () => pausado, aviso, aoMudar: () => contar(),
+    });
+    paradas.push(p.parar); aplicaSom = p.aplicaSom; zonas = p.zonas;
     contar();
-    aplicaSom();
     // as playlists escolhidas sem nada valendo agora: diz por que a zona está vazia
     if (zonePlaylists && !Object.values(itensDaZona).some((l) => Array.isArray(l) && l.length)) aviso.textContent = 'Nada para passar agora: a playlist está vazia ou os itens dela não valem neste dia e horário.';
   }

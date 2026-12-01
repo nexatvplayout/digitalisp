@@ -1,20 +1,13 @@
 // DIGITAL ISP · o vídeo ao vivo do YouTube no lugar do canal: a prévia no painel (a mesma página que a TV abre,
 // /tvcorp/youtube.html) e o "+ Vídeo ao vivo do YouTube" das listas de canal (cadastra como um canal da aba Ao vivo).
-import { el, toast, tapi, opt } from './tvcorp-base.js';
-import { ehYoutube, youtubeDe, youtubeQuery } from '../../shared/youtube.js';
+import { toast, tapi, opt } from './tvcorp-base.js';
+import { ehYoutube } from '../../shared/youtube.js';
 
 export { ehYoutube };
 export const OPCAO_YT = '__youtube';
 
-/** O iframe da prévia (sem som por padrão). */
-export function iframeYoutube(url, { mudo = true, classe = '' } = {}) {
-  const y = youtubeDe(url);
-  const q = y && !y.handle ? youtubeQuery(y) : '';
-  return el('iframe', {
-    class: `tc-yt${classe ? ` ${classe}` : ''}`, src: `/tvcorp/youtube.html?${q}&mute=${mudo ? 1 : 0}`, title: 'Vídeo ao vivo do YouTube',
-    allow: 'autoplay; encrypted-media', referrerpolicy: 'strict-origin-when-cross-origin', loading: 'lazy',
-  });
-}
+/** O iframe da prévia (sem som por padrão): o mesmo do núcleo da prévia ao vivo (public/shared/tvcorp-palco.js). */
+export { iframeYoutube } from '../../shared/tvcorp-palco.js';
 
 /** Como o canal aparece nas listas: "YouTube: nome" ou "Canal ao vivo: nome". */
 export const nomeCanal = (c) => (c?.youtube || ehYoutube(c?.url) ? `YouTube: ${c.name}` : `Canal ao vivo: ${c.name}`);
