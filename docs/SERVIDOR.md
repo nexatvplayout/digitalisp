@@ -131,3 +131,27 @@ apagada. Domínios antigos do Cloudflare for SaaS continuam aparecendo e podem s
 
 O servidor reconhece o domínio verificado (`domains`, status `verified`, com o `www` quando `include_www = 1`) e abre a entrada
 com a marca da conta dona (`/c/<identificador>`). Sem a integração, o cadastro fica "aguardando a plataforma".
+
+## Site de vendas ao cliente final (`site-final/`)
+
+Um segundo site, para a empresa que quer a TV no próprio negócio (1 tela por R$ 100 por mês), num endereço próprio. Ele sai
+**deste servidor** (`server/site-final.js`), não do Cloudflare Pages. Detalhes e as frases comerciais que o dono precisa
+confirmar: `site-final/LEIAME.md`.
+
+- **Prévia** sem o domínio: `https://painel.digitalisp.com.br/cliente-final/`, com `X-Robots-Tag: noindex, nofollow`.
+- **Por Host:** quando o Host está em `SITE_FINAL_HOSTS`, a raiz e os arquivos de `site-final/` vêm antes do `site/`.
+  `/admin`, `/api` e o resto continuam iguais. As fotos e os ícones (`/img/...`, `/favicon.*`) vêm do `site/`.
+
+Para ligar o domínio novo:
+
+1. **DNS no Cloudflare da DIGITAL ISP** (zona do domínio na conta central): `A` em `@` e em `www` para o IPv4 do servidor
+   (`AAAA` também, se houver IPv6). Use **"Somente DNS"**, como os domínios dos clientes. Proxied também funciona, com o
+   SSL/TLS em **Full (strict)**, mas aí o IP que chega é o da Cloudflare.
+2. **Variável** em `~/.config/digitalisp/digitalisp.env`:
+   ```
+   SITE_FINAL_HOSTS=seudominio.com.br,www.seudominio.com.br
+   ```
+   Separe por vírgulas; cada nome vale com e sem `www`.
+3. `systemctl --user restart digitalisp`. O ask do Caddy (`127.0.0.1:3401/internal/caddy-ask`) passa a responder 200 para
+   esses nomes, e o pega-tudo do Caddy (seção acima) emite o certificado no primeiro acesso. Nada muda no Caddyfile.
+4. Em `site-final/index.html`, ligue o `canonical` e o `og:url` com o endereço e use o endereço completo na `og:image`.

@@ -114,13 +114,15 @@ export async function urlPrincipal(tenantId) {
 /* ------------------------------------------------------------------ Caddy on-demand TLS */
 /**
  * GET /internal/caddy-ask?domain=… (só no loopback, porta CADDY_ASK_PORT): 200 se o domínio (ou o www de uma linha com o
- * www) está verificado; 404 senão. Só o banco (hostname é UNIQUE), sem chamar API nenhuma.
+ * www) está verificado ou é um endereço de SITE_FINAL_HOSTS; 404 senão. Só o banco (hostname é UNIQUE) e a configuração,
+ * sem chamar API nenhuma.
  */
 export async function caddyAsk(req, res) {
   let u; try { u = new URL(req.url, 'http://127.0.0.1'); } catch { u = null; }
   if (!u || req.method !== 'GET' || u.pathname !== '/internal/caddy-ask') { res.writeHead(404, { 'content-type': 'text/plain; charset=utf-8' }).end('não encontrado'); return; }
   const d = String(u.searchParams.get('domain') || '').trim().toLowerCase().replace(/\.$/, '');
-  const ok = HOST_RE.test(d) && (await hostTenantId(d).catch(() => null)) != null;
+  // os endereços do site do cliente final (SITE_FINAL_HOSTS, server/site-final.js) também ganham certificado
+  const ok = HOST_RE.test(d) && (config.siteFinalHosts.includes(d) || (await hostTenantId(d).catch(() => null)) != null);
   res.writeHead(ok ? 200 : 404, { 'content-type': 'text/plain; charset=utf-8', 'cache-control': 'no-store' }).end(ok ? 'ok' : 'não');
 }
 /** Abre o "ask" em 127.0.0.1:CADDY_ASK_PORT (nunca nos testes; porta 0 desliga). */

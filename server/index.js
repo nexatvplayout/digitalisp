@@ -24,6 +24,7 @@ import { lerPermuta, telaNaPermuta } from './tvcorp-permuta.js'; // a PERMUTA: a
 import { mountRevenda } from './revenda.js';
 import { mountIntegracoes } from './integracoes.js';
 import { mountDominios, entradaDoDominio, urlPrincipal, abrirCaddyAsk } from './dominios.js';
+import { montarSiteFinal } from './site-final.js'; // o site de vendas ao cliente final (SITE_FINAL_HOSTS e /cliente-final/)
 import { mountQrcodes } from './qrcodes.js';
 import { hostTenantId } from './domains.js';
 import { mountRadios, loadRadios, audioOf } from './radios.js';
@@ -454,6 +455,9 @@ app.use('/tvcorp', express.static(pub('tvcorp'), { maxAge: cacheAge }));
 const demoHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
 app.get(['/demo/:token', '/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
 app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
+// o site de vendas ao cliente final (site-final/): na raiz dos endereços de SITE_FINAL_HOSTS e, como prévia fora das buscas, em
+// /cliente-final/ (server/site-final.js). Antes do site/ e da entrada do domínio próprio; /admin, /api etc. já ficaram acima
+montarSiteFinal(app, { maxAge: cacheAge });
 // domínio próprio (white-label): a raiz do endereço do cliente abre a entrada com a marca dele, não o site da DIGITAL ISP
 app.get(['/', '/index.html'], ah(async (req, res, next) => {
   const h = String(req.hostname || '').toLowerCase();
