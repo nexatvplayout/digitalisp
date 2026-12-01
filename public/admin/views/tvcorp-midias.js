@@ -140,6 +140,23 @@ export const decideMedia = (m, ok, onSaved) => guard(async () => {
 const PRONTOS = { aberto: false, setor: '', lista: null, molduras: localStorage.getItem('disp.modelos.molduras') === '1' };
 /** A arte do modelo com ou sem as molduras (o quadrado da logo e a faixa de baixo); mini: a miniatura. */
 const arteDo = (m, mini = false) => `/modelos-slides/${!PRONTOS.molduras && m.semMolduras ? 'sem/' : ''}${mini ? 'mini/' : ''}${m.arquivo}`;
+/**
+ * Nunca mostrar a moldura vazia: quando o quadrado da logo e a faixa de baixo aparecem, a miniatura e a arte grande já vêm
+ * APLICADAS, com a logomarca da conta dentro do quadrado (sem logomarca, uma logo de exemplo "SUA MARCA") e um texto de
+ * exemplo na faixa. Só a vitrine: a arte que vai para a biblioteca continua a do arquivo; o Editar põe a logo de verdade.
+ */
+const LOGO_EXEMPLO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 110"><circle cx="55" cy="55" r="40" fill="#1d4ed8"/><path d="M33 72l18-30 12 17 8-11 17 24z" fill="#fff"/><circle cx="70" cy="38" r="6" fill="#facc15"/><text x="108" y="52" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="34" fill="#0f172a">SUA</text><text x="108" y="88" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="34" fill="#1d4ed8">MARCA</text></svg>');
+const FAIXA_EXEMPLO = 'Rua Exemplo, 123 · Centro · (00) 0000-0000';
+async function carregarLogoDaConta() { if (PRONTOS.logo === undefined) PRONTOS.logo = await tblob('/api/tvcorp/settings/logo').catch(() => null); }
+/** A arte do modelo como vai ficar: com as molduras, a logo e o texto aplicados; sem elas, a arte limpa. */
+function arteAplicada(m, { mini = false, cls = '' } = {}) {
+  const img = el('img', { src: arteDo(m, mini), alt: m.nome, ...(mini ? { loading: 'lazy' } : {}) });
+  const comMolduras = PRONTOS.molduras || !m.semMolduras;
+  const pos = (r) => `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
+  return el('span', { class: `tc-pr-arte ${cls}` }, img,
+    comMolduras && m.logo ? el('span', { class: 'tc-pr-logo', style: pos(m.logo) }, el('img', { src: PRONTOS.logo || LOGO_EXEMPLO, alt: '' })) : null,
+    comMolduras && m.faixa ? el('span', { class: `tc-pr-faixa${m.faixaEscura ? ' escura' : ''}`, style: pos(m.faixa), text: FAIXA_EXEMPLO }) : null);
+}
 /** A proporção (largura/altura) da logomarca da conta, ou null sem logomarca. */
 async function proporcaoDaLogo() {
   const u = await tblob('/api/tvcorp/settings/logo').catch(() => null);
@@ -209,7 +226,7 @@ function verGrande(lista, inicio, { usar, editar }) {
   const acao = (fn, m, fechar) => () => { fechar(); fn(m)(); };
   visualizador(lista, inicio, {
     rotulo: 'Modelo de slide',
-    pintar: (m) => ({ el: el('img', { class: 'tc-pr-big', src: arteDo(m), alt: m.nome }), nome: m.nome, info: m.setor }),
+    pintar: (m) => ({ el: arteAplicada(m, { cls: 'tc-pr-big' }), nome: m.nome, info: m.setor }),
     proximo: (m) => { new Image().src = arteDo(m); },
     botoes: (m, fechar) => [btn('Usar', acao(usar, m, fechar), 'small primary'), btn('Editar', acao(editar, m, fechar), 'small')],
   });
@@ -260,7 +277,7 @@ function modelosProntos(again, images) {
     conta.textContent = `${l.length} modelo(s)`;
     grid.replaceChildren(...l.map((m, i) => el('div', { class: 'tc-mcard' },
       el('button', { type: 'button', class: 'tc-thumb tc-pr-thumb', title: 'Ver grande', 'aria-label': `Ver grande: ${m.nome}`, onclick: () => verGrande(l, i, { usar, editar }) },
-        el('img', { src: arteDo(m, true), alt: m.nome, loading: 'lazy' })),
+        arteAplicada(m, { mini: true })),
       el('div', { class: 'tc-mcard-b' }, el('b', { text: m.nome }), el('div', { class: 'dim small', text: m.setor }),
         el('div', { class: 'pf-btns left' },
           btn('Usar', usar(m), 'small primary'),
@@ -269,6 +286,7 @@ function modelosProntos(again, images) {
   };
   const carregar = async () => {
     if (!PRONTOS.lista) { const l = await tapi('/api/tvcorp/modelos-slides').catch(() => null); PRONTOS.lista = Array.isArray(l) ? l : []; }
+    await carregarLogoDaConta();
     const setores = [...new Set(PRONTOS.lista.map((m) => m.setor))];
     setor.replaceChildren(opt('', 'Todos os setores', !PRONTOS.setor), ...setores.map((s) => opt(s, s, PRONTOS.setor === s)));
     draw();
@@ -278,7 +296,7 @@ function modelosProntos(again, images) {
   const molduras = el('input', { type: 'checkbox', checked: PRONTOS.molduras, onchange: () => { PRONTOS.molduras = molduras.checked; localStorage.setItem('disp.modelos.molduras', molduras.checked ? '1' : '0'); draw(); } });
   const d = el('details', { class: 'tc-prontos-box' },
     el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (100 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
-    el('div', { class: 'pf-bar' }, setor, el('label', { class: 'pf-check', title: 'O quadrado vazio para a logomarca (em cima) e a faixa vazia embaixo' }, molduras, el('span', { text: 'Mostrar o quadrado da logo e a faixa de baixo' })), conta),
+    el('div', { class: 'pf-bar' }, setor, el('label', { class: 'pf-check', title: 'O quadrado vazio para a logomarca (em cima) e a faixa vazia embaixo' }, molduras, el('span', { text: 'Com a logo e a faixa de texto (aqui com uma logo de exemplo)' })), conta),
     note('Usar: a arte entra na sua biblioteca como está (1920×1080). Editar: abre a arte no construtor de páginas para pôr a sua logomarca, telefone, endereço e outros textos; ao salvar, a página pronta vai para a biblioteca. Clique na arte para ver grande e passe pelos modelos com as setas.'),
     grid);
   d.open = PRONTOS.aberto;
