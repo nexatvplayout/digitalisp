@@ -145,17 +145,32 @@ const arteDo = (m, mini = false) => `/modelos-slides/${!PRONTOS.molduras && m.se
  * APLICADAS, com a logomarca da conta dentro do quadrado (sem logomarca, uma logo de exemplo "SUA MARCA") e um texto de
  * exemplo na faixa. Só a vitrine: a arte que vai para a biblioteca continua a do arquivo; o Editar põe a logo de verdade.
  */
-const LOGO_EXEMPLO = 'data:image/svg+xml,' + encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 260 110"><circle cx="55" cy="55" r="40" fill="#1d4ed8"/><path d="M33 72l18-30 12 17 8-11 17 24z" fill="#fff"/><circle cx="70" cy="38" r="6" fill="#facc15"/><text x="108" y="52" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="34" fill="#0f172a">SUA</text><text x="108" y="88" font-family="Arial,Helvetica,sans-serif" font-weight="800" font-size="34" fill="#1d4ed8">MARCA</text></svg>');
+const LOGO_EXEMPLO = '/tvcorp/logo-exemplo.svg';
 const FAIXA_EXEMPLO = 'Rua Exemplo, 123 · Centro · (00) 0000-0000';
+const SVG_NS = 'http://www.w3.org/2000/svg';
 async function carregarLogoDaConta() { if (PRONTOS.logo === undefined) PRONTOS.logo = await tblob('/api/tvcorp/settings/logo').catch(() => null); }
-/** A arte do modelo como vai ficar: com as molduras, a logo e o texto aplicados; sem elas, a arte limpa. */
+/** Um elemento SVG com atributos (posição e tamanho por atributo, sem estilo pelo script). */
+const svgEl = (tag, attrs, ...kids) => { const n = document.createElementNS(SVG_NS, tag); for (const [k, v] of Object.entries(attrs)) n.setAttribute(k, String(v)); n.append(...kids.filter((x) => x != null)); return n; };
+/**
+ * A arte do modelo como vai ficar (um SVG de 1600×900 por cima da arte): com as molduras, a logo dentro do quadrado (m.logo,
+ * em %) e o texto de exemplo centrado na faixa (m.faixa); sem elas, a arte limpa.
+ */
 function arteAplicada(m, { mini = false, cls = '' } = {}) {
-  const img = el('img', { src: arteDo(m, mini), alt: m.nome, ...(mini ? { loading: 'lazy' } : {}) });
+  if (typeof document.createElementNS !== 'function') return el('img', { src: arteDo(m, mini), alt: m.nome });
+  const W = 1600; const H = 900; const X = W / 100; const Y = H / 100;
   const comMolduras = PRONTOS.molduras || !m.semMolduras;
-  const pos = (r) => `left:${r.x}%;top:${r.y}%;width:${r.w}%;height:${r.h}%`;
-  return el('span', { class: `tc-pr-arte ${cls}` }, img,
-    comMolduras && m.logo ? el('span', { class: 'tc-pr-logo', style: pos(m.logo) }, el('img', { src: PRONTOS.logo || LOGO_EXEMPLO, alt: '' })) : null,
-    comMolduras && m.faixa ? el('span', { class: `tc-pr-faixa${m.faixaEscura ? ' escura' : ''}`, style: pos(m.faixa), text: FAIXA_EXEMPLO }) : null);
+  const kids = [svgEl('image', { href: arteDo(m, mini), x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'xMidYMid slice' })];
+  if (comMolduras && m.logo) {
+    const p = Math.min(m.logo.w * X, m.logo.h * Y) * 0.12;
+    kids.push(svgEl('image', { href: PRONTOS.logo || LOGO_EXEMPLO, x: m.logo.x * X + p, y: m.logo.y * Y + p, width: Math.max(1, m.logo.w * X - 2 * p), height: Math.max(1, m.logo.h * Y - 2 * p), preserveAspectRatio: 'xMidYMid meet' }));
+  }
+  if (comMolduras && m.faixa) {
+    const t = svgEl('text', { x: (m.faixa.x + m.faixa.w / 2) * X, y: (m.faixa.y + m.faixa.h / 2) * Y, 'text-anchor': 'middle', 'dominant-baseline': 'central',
+      'font-size': Math.round(Math.min(m.faixa.h * Y * 0.42, 44)), 'font-weight': 700, 'font-family': 'system-ui, Segoe UI, Arial, sans-serif', fill: m.faixaEscura ? '#ffffff' : '#111111' });
+    t.textContent = FAIXA_EXEMPLO;
+    kids.push(t);
+  }
+  return svgEl('svg', { viewBox: `0 0 ${W} ${H}`, class: `tc-pr-arte ${cls}`, role: 'img', 'aria-label': m.nome }, ...kids);
 }
 /** A proporção (largura/altura) da logomarca da conta, ou null sem logomarca. */
 async function proporcaoDaLogo() {
