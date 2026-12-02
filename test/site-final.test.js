@@ -93,8 +93,8 @@ test('as imagens e arquivos citados pelo site novo existem', async () => {
   for (const f of fotos) assert.match(f, /onerror="this\.remove\(\)"/);
   // os nomes das fotos que o dono vai pôr em img/negocios/ (e a do celular, cujo item some sem o arquivo)
   const nomes = new Set([...html.matchAll(/src="img\/negocios\/([a-z]+)-800\.webp"/g)].map((m) => m[1]));
-  assert.deepEqual([...nomes].sort(), ['acai', 'acougue', 'barbearia', 'celular', 'deposito', 'farmacia', 'hortifruti', 'lanchonete', 'lavarapido',
-    'mercadinho', 'oficina', 'padaria', 'papelaria', 'petshop', 'pizzaria', 'salao']);
+  assert.deepEqual([...nomes].sort(), ['acai', 'acougue', 'barbearia', 'celular', 'construcao', 'deposito', 'farmacia', 'hortifruti', 'lanchonete', 'lavarapido',
+    'mercadinho', 'oficina', 'padaria', 'papelaria', 'petshop', 'pizzaria', 'posto', 'roupas', 'salao']);
   assert.match(html, /<li class="foto-celular" hidden>/);
   // nenhuma arte com molduras (o quadrado vazio da logo): só as de modelos-slides/sem/, convertidas em img/artes/
   assert.doesNotMatch(html, /modelos-slides\//);
