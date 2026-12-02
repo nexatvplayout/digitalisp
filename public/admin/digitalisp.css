@@ -210,3 +210,82 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 /* marca própria: o logo enviado pela conta no lugar do DIGITAL ISP (qualquer proporção, sem distorcer) */
 .side .brand img.marca-conta { width: auto; max-width: 180px; height: auto; max-height: 56px; object-fit: contain; }
 .login-logo.marca-conta { width: auto; max-width: 240px; height: auto; max-height: 96px; object-fit: contain; }
+
+/* ---------- celular (até 960px): o menu vira o botão de cima, a tela Início tem os atalhos e a prévia fica no alto ---------- */
+.topo-cel, .menu-fundo { display: none; }
+@media (max-width: 960px) {
+  #app { display: block; }
+  .topo-cel { display: flex; align-items: center; gap: 10px; position: sticky; top: 0; z-index: 35; height: 54px; padding: 0 12px; background: var(--c-sunken); border-bottom: 1px solid var(--c-line); }
+  .topo-cel-marca img { display: block; height: 28px; width: auto; }
+  .topo-cel-tit { flex: 1; min-width: 0; text-align: right; font-weight: 600; color: var(--c-fg-2); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .menu-btn { display: grid; place-content: center; gap: 5px; width: 44px; height: 44px; padding: 0; border: 1px solid var(--c-line-strong); border-radius: 10px; background: var(--c-panel); cursor: pointer; }
+  .menu-btn span { display: block; width: 20px; height: 2px; border-radius: 2px; background: var(--c-fg); transition: transform .2s, opacity .2s; }
+  body.menu-aberto .menu-btn span:nth-child(1) { transform: translateY(7px) rotate(45deg); }
+  body.menu-aberto .menu-btn span:nth-child(2) { opacity: 0; }
+  body.menu-aberto .menu-btn span:nth-child(3) { transform: translateY(-7px) rotate(-45deg); }
+  /* o menu inteiro (com os títulos das seções e o Sair), deslizando da esquerda por cima da tela */
+  .side { position: fixed; top: 0; bottom: 0; left: 0; z-index: 41; width: min(310px, 86vw); height: 100dvh; flex-direction: column; flex-wrap: nowrap; gap: 2px; padding: 14px 12px 24px; overflow-x: hidden; overflow-y: auto; border-right: 1px solid var(--c-line); border-bottom: 0; transform: translateX(-105%); transition: transform .22s ease; box-shadow: 12px 0 40px rgba(0, 0, 0, .5); }
+  body.menu-aberto .side { transform: none; }
+  .side .brand, .side .sep, .side-foot { display: block; }
+  .side a { white-space: normal; padding: 11px 12px; font-size: 1rem; }
+  .side a.side-sub { padding: 10px 12px 10px 16px; font-size: .97rem; }
+  .menu-fundo:not([hidden]) { display: block; position: fixed; inset: 0; z-index: 40; background: rgba(2, 8, 24, .6); }
+  body.menu-aberto { overflow: hidden; }
+  main { padding: 14px 12px 60px; }
+  /* as janelas abertas: uma fileira que rola de lado */
+  .abas { flex-wrap: nowrap; overflow-x: auto; margin: 0 0 12px; }
+  /* botões e campos do tamanho do dedo; letra de 16px para o iPhone não dar zoom ao tocar no campo */
+  main .btn, .pf-dlg .btn { min-height: 40px; }
+  main input:not([type=checkbox]):not([type=radio]):not([type=color]), main select, main textarea,
+  .pf-dlg input:not([type=checkbox]):not([type=radio]):not([type=color]), .pf-dlg select, .pf-dlg textarea { min-height: 42px; font-size: 16px; }
+}
+@media (prefers-reduced-motion: reduce) { .side, .menu-btn span { transition: none; } }
+
+/* as janelas de edição no celular: a tela inteira, com Salvar sempre à vista embaixo */
+@media (max-width: 640px) {
+  dialog.pf-dlg[open] { width: 100vw; max-width: 100vw; height: 100dvh; max-height: 100dvh; margin: 0; border-radius: 0; display: flex; flex-direction: column; }
+  dialog.pf-dlg[open] .pf-dlg-body { flex: 1; min-height: 0; }
+}
+/* a prévia no alto do editor (até 1100px, quando as duas colunas viram uma): fica presa no topo enquanto se preenche */
+@media (max-width: 1100px) {
+  .tc-pv-topo > :last-child { order: -1; position: sticky; top: -14px; z-index: 3; margin: -14px -16px 0; padding: 10px 16px; background: var(--c-panel); border-bottom: 1px solid var(--c-line); }
+  .tc-pv-topo > :last-child > p, .tc-pv-topo > :last-child > .pf-note { display: none; }
+  .tc-pv-topo > :last-child .label { margin: 0 0 6px; }
+  .tc-pv-topo .tc-slide-pv, .tc-pv-topo .tc-item-pv { max-width: min(100%, calc(34vh * 16 / 9)); margin: 0 auto; }
+}
+@media (max-width: 1000px) {
+  .tc-pg-main { order: -1; position: sticky; top: -14px; z-index: 3; margin: -14px -16px 0; padding: 10px 16px; background: var(--c-panel); border-bottom: 1px solid var(--c-line); }
+  .tc-pg-cv { max-height: 34vh; }
+  .tc-pg-cv.port { height: 34vh; }
+  .tc-pg-side { max-height: none; overflow: visible; padding-right: 0; }
+}
+
+/* ---------- Início (views/inicio.js) ---------- */
+.in { display: grid; gap: 16px; }
+.in-atalhos { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+.in-atalho { display: flex; align-items: center; gap: 14px; min-height: 96px; padding: 16px 18px; border: 1px solid var(--c-line-strong); border-radius: 16px; background: var(--c-panel); color: #fff; font: inherit; text-align: left; cursor: pointer; }
+.in-atalho:hover { filter: brightness(1.08); }
+.in-atalho:active { transform: scale(.98); }
+.in-a1 { background: linear-gradient(135deg, #0d80ff, #0a4fb8); border-color: transparent; }
+.in-a2 { background: linear-gradient(135deg, #f59e0b, #c2410c); border-color: transparent; }
+.in-a3 { background: linear-gradient(135deg, #14c4cc, #0b7f86); border-color: transparent; }
+.in-ico { font-size: 2.2rem; line-height: 1; }
+.in-txt { display: grid; gap: 4px; min-width: 0; }
+.in-txt b { font-size: 1.25rem; }
+.in-txt small { font-size: .9rem; color: rgba(255, 255, 255, .9); }
+.in-destino { display: grid; gap: 6px; font-size: .9rem; color: var(--c-fg-2); max-width: 460px; }
+.in-tit { margin: 6px 0 4px; font-size: 1.1rem; }
+.in-lista { display: grid; gap: 10px; scroll-margin-top: 70px; border-radius: 12px; }
+.in-pisca { animation: in-pisca 1.2s ease 2; }
+@keyframes in-pisca { 50% { box-shadow: 0 0 0 3px var(--brand-cyan); } }
+.in-item { display: grid; grid-template-columns: 160px minmax(0, 1fr); gap: 12px; align-items: center; padding: 10px; border: 1px solid var(--c-line); border-radius: 12px; background: var(--c-panel); }
+.in-mini { aspect-ratio: 16 / 9; overflow: hidden; border-radius: 8px; }
+.in-item-b { display: grid; gap: 4px; justify-items: start; min-width: 0; }
+.in-item-b b { overflow-wrap: anywhere; }
+.in-links { display: flex; flex-wrap: wrap; gap: 8px; }
+@media (max-width: 720px) {
+  .in-atalhos { grid-template-columns: minmax(0, 1fr); }
+  .in-item { grid-template-columns: 120px minmax(0, 1fr); }
+}
+@media (prefers-reduced-motion: reduce) { .in-pisca { animation: none; } }
+.in-destino span, .in-destino select { font-family: var(--font-sans); text-transform: none; letter-spacing: 0; }

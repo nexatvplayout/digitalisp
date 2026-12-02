@@ -22,6 +22,10 @@ const temSenhas = () => (temPrefeitura() || can('tvcorp.manage')) && liberado('s
 let avisosMod = null;
 const avisos = async () => (avisosMod ||= (await import('./views/avisos.js')).default);
 const temAvisos = () => can('tvcorp.manage') && liberado('alertas');
+// a tela Início (views/inicio.js): os atalhos do dia a dia (preço, oferta, foto); é a primeira tela no celular
+const temInicio = () => can('tvcorp.manage') && abaLiberada('midias');
+/** Celular ou tablet em pé: o menu vira o botão de cima (digitalisp.css usa a mesma largura). */
+const celular = () => window.matchMedia('(max-width: 960px)').matches;
 
 // a porta decide quem entra; cada uma guarda a própria sessão (dá para ter as duas abertas em abas diferentes)
 const KIND = location.pathname === '/superadmin' || location.pathname.startsWith('/superadmin/') ? 'plataforma' : 'revenda';
@@ -89,6 +93,7 @@ const VIEWS = {
   'rv-cobrancas': { area: 'revenda', load: async () => (await rev()).paintCobrancas($('#rbPanel')) },
   'rv-telas': { area: 'revenda', load: async () => (await rev()).paintTelas($('#rtPanel')), leave: async () => (await rev()).leaveMapa() },
   guia: { area: null, load: async () => (await guiaMod()).paintGuia($('#gdPanel'), S.kind, { onChange: faixaGuia }) },
+  inicio: { area: ['revenda', 'cliente'], when: temInicio, load: async () => (await import('./views/inicio.js')).paintInicio($('#inPanel')) },
   tvcorp: { area: ['revenda', 'cliente'], load: async (sub) => (await tvcorp()).load(sub), leave: () => tvcorpMod?.leave?.() },
   prefeitura: { area: ['revenda', 'cliente'], when: temPrefeitura, load: async (sub) => (await prefeitura()).load(sub), leave: () => prefMod?.leave?.() },
   senhas: { area: ['revenda', 'cliente'], when: temSenhas, load: async (sub, extra) => (await senhas()).load(sub, { prefix: temPrefeitura() ? '/api/prefeitura' : '/api/tvcorp/rede', unidade: extra, totem: liberado('totem') }), leave: () => senhasMod?.leave?.() },
@@ -103,7 +108,7 @@ const VIEWS = {
   dominios: { area: ['revenda', 'cliente'], load: async () => (await import('./views/dominios.js')).paintDominios($('#dmPanel')) },
   conta: { area: null, load: () => paintConta() },
 };
-const firstView = () => ({ plataforma: 'revendas', revenda: 'rv-resumo', cliente: 'tvcorp' }[S.area]);
+const firstView = () => (S.area !== 'plataforma' && celular() && temInicio() ? 'inicio' : { plataforma: 'revendas', revenda: 'rv-resumo', cliente: 'tvcorp' }[S.area]);
 const pode = (v) => v && (v.area === null || [].concat(v.area).includes(S.area)) && (!v.when || v.when());
 
 /** A sub-tela padrão de cada tela com submenu: o realce do menu, o título e a aba do topo (#senhas = #senhas/visao). */
@@ -130,9 +135,29 @@ async function route() {
   for (const k of Object.keys(VIEWS)) $(`#view-${k}`).hidden = k !== v;
   for (const a of $$('.side a[data-view]')) a.classList.toggle('on', a.dataset.view === v && (!a.dataset.sub || a.dataset.sub === (sub || SUB_PADRAO[v])));
   abrirAba(v, sub);
+  fecharMenu();
+  $('#topoTit').textContent = rotulo(`#${v}${SUB_PADRAO[v] ? `/${sub || SUB_PADRAO[v]}` : ''}`);
   await guard(VIEWS[v].load)(sub, v === id ? extra : undefined);
   faixaGuia();
 }
+
+/* celular: o menu abre por cima da tela pelo botão de cima e fecha ao escolher, ao tocar fora ou com Esc */
+function fecharMenu() {
+  document.body.classList.remove('menu-aberto');
+  $('#menuBtn')?.setAttribute('aria-expanded', 'false');
+  const fundo = $('#menuFundo'); if (fundo) fundo.hidden = true;
+}
+function abrirMenu() {
+  document.body.classList.add('menu-aberto');
+  $('#menuBtn').setAttribute('aria-expanded', 'true');
+  $('#menuFundo').hidden = false;
+  ($('.side a.on') || $('.side a:not([hidden])'))?.scrollIntoView({ block: 'center' });
+}
+$('#menuBtn')?.addEventListener('click', () => (document.body.classList.contains('menu-aberto') ? fecharMenu() : abrirMenu()));
+$('#menuFundo')?.addEventListener('click', fecharMenu);
+document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document.body.classList.contains('menu-aberto')) fecharMenu(); });
+// tocar no item que já está aberto não muda o endereço: fecha o menu do mesmo jeito
+$('#menuLateral')?.addEventListener('click', (e) => { if (e.target.closest('a[href]')) fecharMenu(); });
 
 /* as janelas abertas viram abas no topo (como num navegador): clicar volta para ela, o × fecha. Guardadas na aba do navegador */
 const ABAS_KEY = `disp.abas.${KIND}`;
@@ -216,7 +241,7 @@ async function start() {
   }
   for (const n of $$('[data-area]')) {
     n.hidden = !n.dataset.area.split(' ').includes(S.area) || (n.hasAttribute('data-pref') && !temPrefeitura())
-      || (n.hasAttribute('data-senhas') && !temSenhas()) || (n.hasAttribute('data-avisos') && !temAvisos())
+      || (n.hasAttribute('data-senhas') && !temSenhas()) || (n.hasAttribute('data-avisos') && !temAvisos()) || (n.hasAttribute('data-inicio') && !temInicio())
       || Boolean(n.dataset.feature && !liberado(n.dataset.feature)); // ex.: o Totem, com a função "totem" do plano
   }
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)

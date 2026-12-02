@@ -23,22 +23,22 @@ export const themeOf = () => D()?.settings?.theme || { color: '#1d4ed8', mode: '
 const officeName = (id) => (id == null ? 'Empresa toda' : D().offices.find((o) => o.id === id)?.name || `unidade #${id}`);
 
 /** Envia as imagens escolhidas (uma por vez) e devolve quantas entraram. */
-async function sendImages(files, officeId) {
-  let ok = 0;
+async function sendImages(files, officeId) { return (await enviarArquivos(files, officeId)).length; }
+/** Envia as imagens e os vídeos (um por vez) e devolve as mídias criadas (a tela Início põe a foto na playlist). */
+export async function enviarArquivos(files, officeId) {
+  const ok = [];
   for (const file of files) {
     if (isVideo(file)) {
       if (file.size > VIDEO_MAX) { toast(`"${file.name}" passa de 500 MB.`, true); continue; }
       const vt = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, LIMITS.name);
       toast(`Enviando "${file.name}"… vídeo grande pode levar alguns minutos.`);
-      await tupload(`/api/tvcorp/media/video?title=${encodeURIComponent(vt)}${officeId ? `&officeId=${officeId}` : ''}`, file, { type: file.type || 'application/octet-stream' });
-      ok++;
+      ok.push(await tupload(`/api/tvcorp/media/video?title=${encodeURIComponent(vt)}${officeId ? `&officeId=${officeId}` : ''}`, file, { type: file.type || 'application/octet-stream' }));
       continue;
     }
     if (!ACCEPT.includes(file.type)) { toast(`"${file.name}": envie imagem (JPEG, PNG ou WebP) ou vídeo (MP4, MOV, WebM).`, true); continue; }
     if (file.size > LIMITS.imageBytes) { toast(`"${file.name}" passa de 15 MB.`, true); continue; }
     const title = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, LIMITS.name);
-    await tupload(`/api/tvcorp/media/image?title=${encodeURIComponent(title)}${officeId ? `&officeId=${officeId}` : ''}`, file);
-    ok++;
+    ok.push(await tupload(`/api/tvcorp/media/image?title=${encodeURIComponent(title)}${officeId ? `&officeId=${officeId}` : ''}`, file));
   }
   return ok;
 }
@@ -48,7 +48,7 @@ async function sendImages(files, officeId) {
  * m: o slide que já existe (ou null). images: as imagens da biblioteca para os campos de imagem. onSaved(): depois de gravar.
  * template + fields + name: um slide novo já preenchido (a aba Templates: "Usar este template").
  */
-export function slideEditor(m, images, onSaved, { template = null, fields = null, name = '' } = {}) {
+export function slideEditor(m, images, onSaved, { template = null, fields = null, name = '', aviso = false } = {}) {
   const st = { template: m?.template || template || 'comunicado', fields: { ...(m?.fields || fields || SLIDE_TEMPLATE[template || 'comunicado']?.sample || {}) } };
   if (st.fields.image && typeof st.fields.image === 'object') st.fields.image = st.fields.image.id ?? null;
   const title = el('input', { type: 'text', maxlength: String(LIMITS.name), value: m?.title || name || '', placeholder: 'Nome na biblioteca (só no painel)' });
@@ -86,7 +86,7 @@ export function slideEditor(m, images, onSaved, { template = null, fields = null
   tpl.addEventListener('change', () => { st.template = tpl.value; st.fields = { ...(SLIDE_TEMPLATE[st.template].sample || {}), art: st.fields.art }; paintFields(); guard(repaint)(); });
   art.addEventListener('change', () => guard(repaint)());
   paintFields(); guard(repaint)();
-  dialog(m ? `Slide · ${m.title}` : 'Novo slide', el('div', { class: 'tc-two' },
+  dialog(m ? `Slide · ${m.title}` : 'Novo slide', el('div', { class: 'tc-two tc-pv-topo' },
     el('div', { class: 'pf-grid' }, f('Modelo', tpl), fieldsBox, f('Arte de fundo', art), el('label', { class: 'pf-check' }, accentOn, el('span', { text: 'Cor de destaque própria' }), accent), el('div', { class: 'pf-grid two' }, f('Segundos na tela', seconds), f('De quem é', office)), f('Nome na biblioteca', title)),
     el('div', {}, label('Como aparece na TV'), pv, note('A cor sai do tema da empresa (Configurações). O aplicativo desenha o slide na própria TV box: a letra fica nítida em qualquer tela. A arte de fundo aparece aqui na prévia; na TV box o fundo é a cor do tema.'))), {
     wide: true,
@@ -100,9 +100,9 @@ export function slideEditor(m, images, onSaved, { template = null, fields = null
       if (fields.qr && !/^https:\/\//.test(fields.qr)) throw new Error('O endereço do QR code precisa começar com https://');
       if (!fields.title && !fields.image) throw new Error('Escreva o título do slide.');
       const body = { kind: 'slide', title: title.value.trim() || fields.title || fields.caption || t.label, template: st.template, fields, seconds: Number(seconds.value) || 12, officeId: office.value ? Number(office.value) : null };
-      if (m) await tapi(`/api/tvcorp/media/${m.id}`, { method: 'PATCH', body }); else await tapi('/api/tvcorp/media', { method: 'POST', body });
-      toast(m ? 'Slide salvo. As telas trocam em segundos.' : 'Slide criado. Ponha-o numa playlist para ir às telas.');
-      await onSaved?.();
+      const salvo = m ? await tapi(`/api/tvcorp/media/${m.id}`, { method: 'PATCH', body }) : await tapi('/api/tvcorp/media', { method: 'POST', body });
+      if (!aviso) toast(m ? 'Slide salvo. As telas trocam em segundos.' : 'Slide criado. Ponha-o numa playlist para ir às telas.');
+      await onSaved?.(salvo);
     },
   });
 }

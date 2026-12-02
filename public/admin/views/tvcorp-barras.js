@@ -153,7 +153,7 @@ function editWidget(w, reload, kindKey = 'countdown', preset = {}) {
     read = () => ({ title: title.value.trim(), showPrice: showPrice.checked, csvUrl: csv.value.trim(), days: Object.fromEntries(MENU_DAYS.map((n) => [String(n), lines(areas[n].value).slice(0, 12).map((l) => { const [nm, pr] = l.split('|').map((x) => x.trim()); const price = pr ? Number(pr.replace(',', '.')) : null; return Number.isFinite(price) ? { name: nm, price } : { name: nm }; })])) });
   }
   box.addEventListener('input', paintPv); box.addEventListener('change', paintPv); paintPv();
-  dialog(w ? `${widgetLabel(kind)} · ${w.name}` : `Novo: ${widgetLabel(kind)}`, el('div', { class: 'tc-two' }, el('div', { class: 'pf-grid' }, f('Nome', name), box), el('div', {}, label('Como aparece na TV'), pv)), {
+  dialog(w ? `${widgetLabel(kind)} · ${w.name}` : `Novo: ${widgetLabel(kind)}`, el('div', { class: 'tc-two tc-pv-topo' }, el('div', { class: 'pf-grid' }, f('Nome', name), box), el('div', {}, label('Como aparece na TV'), pv)), {
     wide: true,
     save: async () => {
       const data = read();

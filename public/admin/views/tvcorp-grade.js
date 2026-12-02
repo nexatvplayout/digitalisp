@@ -107,7 +107,7 @@ function editSchedule(s, reload) {
   };
   const preview = guard(async () => { const r = await tapi('/api/tvcorp/schedules/preview', { method: 'POST', body: { ...body(), id: s?.id ?? null } }); put(reach, previewResult(r)); });
   dialog(s ? `Grade · ${s.name}` : 'Nova grade', el('div', {},
-    el('div', { class: 'tc-two' },
+    el('div', { class: 'tc-two tc-pv-topo' },
       el('div', { class: 'pf-grid' }, f('Nome', name), f('Layout', layout), label('Playlist de cada zona'), zonesBox),
       el('div', {}, label('Como fica na TV'), pv, btns(btn('▶ Prévia grande ao vivo', () => { const l = lay(); if (l) abrirPreviaViva(l, { zonePlaylists: zp, titulo: `Prévia ao vivo · ${name.value || l.name}` }); }, 'small primary')))),
     label('Quando'),

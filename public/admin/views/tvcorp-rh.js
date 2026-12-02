@@ -142,7 +142,7 @@ export function editPost(p, reload, media = []) {
   const paint = () => put(pv, itemPreview({ kind: 'post', category: cat.value, title: title.value || 'Título do comunicado', body: body.value, qr: qr.value.startsWith('https://') ? qr.value : '' }, { theme: themeOf() }));
   for (const n of [cat, title, body, qr]) n.addEventListener('input', paint);
   paint();
-  dialog(p ? `Comunicado · ${p.title}` : 'Novo comunicado', el('div', { class: 'tc-two' },
+  dialog(p ? `Comunicado · ${p.title}` : 'Novo comunicado', el('div', { class: 'tc-two tc-pv-topo' },
     el('div', { class: 'pf-grid' }, f('Categoria', cat), f('Título', title, `Até ${LIMITS.slideTitle} letras.`), f('Texto', body, `Até ${LIMITS.slideText} letras.`), f('QR code leva para', qr), f('Imagem', img),
       el('div', { class: 'pf-grid two' }, f('Começa em', vf), f('Termina em (opcional)', vt)),
       el('label', { class: 'pf-check' }, ack, el('span', { text: 'Pedir o "Li" (confirmação de leitura no celular)' })), scope.node),

@@ -70,7 +70,7 @@ function editKpi(k, reload) {
   source.addEventListener('change', paintSrc);
   for (const n of [name, unit, value, target, dir]) n.addEventListener('input', paintPv);
   paintSrc(); paintPv();
-  dialog(k ? `Indicador · ${k.name}` : 'Novo indicador', el('div', { class: 'tc-two' },
+  dialog(k ? `Indicador · ${k.name}` : 'Novo indicador', el('div', { class: 'tc-two tc-pv-topo' },
     el('div', { class: 'pf-grid' }, f('Nome', name), el('div', { class: 'pf-grid two' }, f('Unidade de medida', unit), f('Meta', target)), f('Sentido', dir), f('De quem é', office),
       el('div', { class: 'pf-grid two' }, f('Verde a partir de (% da meta)', okFrom), f('Amarelo a partir de (% da meta)', warnFrom)), note('Abaixo do amarelo: vermelho. Em branco: verde na meta, amarelo a partir de 80% dela (no "menor é melhor", verde até a meta).'),
       f('De onde vem o valor', source), srcBox),

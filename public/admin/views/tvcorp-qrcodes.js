@@ -64,7 +64,7 @@ async function editor(q, src, again) {
   for (const n of [tipo, cor, fundo, logo]) n.addEventListener('input', paint);
   tipo.addEventListener('change', paint);
   paint();
-  dialog(q ? `QR code · ${q.nome}` : 'Novo QR code', el('div', { class: 'tc-two' },
+  dialog(q ? `QR code · ${q.nome}` : 'Novo QR code', el('div', { class: 'tc-two tc-pv-topo' },
     el('div', { class: 'pf-grid' }, f('Nome (só no painel)', nome), f('Ao ler, abre', tipo), campoLink, campoMidia, campoPl,
       el('div', { class: 'pf-grid two' }, f('Cor do código', cor), f('Cor do fundo', fundo)),
       el('label', { class: 'pf-check' }, logo, el('span', { text: LOGO ? 'Logomarca da empresa no meio' : 'Logomarca no meio (envie a logo em Configurações)' })),
