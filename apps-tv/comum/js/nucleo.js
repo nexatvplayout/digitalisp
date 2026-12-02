@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.39';
+  var VERSAO = '1.0.40';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -587,7 +587,13 @@
       marca: marca,
       tema: tema,
       clima: clima,
-      climaArte: climaArte
+      climaArte: climaArte,
+      // o painel de senha em tela cheia (01/12): o layout do contrato ('full', 'queue', 'queue-pedidos'…), o nome da unidade,
+      // a chamada de senha (queue) e o som da chamada (callSound: beep | voice | both; null = o padrão)
+      layout: str(o, 'layout') || 'full',
+      escritorio: umaLinha((o.device && str(o.device, 'office')) || '', 80),
+      fila: lerFila(o.queue),
+      somChamada: o.callSound && typeof o.callSound === 'object' ? { modo: ['beep', 'voice', 'both'].indexOf(str(o.callSound, 'mode')) >= 0 ? str(o.callSound, 'mode') : null } : null
     };
   }
 
@@ -989,6 +995,263 @@
     return o;
   }
 
+  // ------------------------------------------------------------------ painel de senha em tela cheia (01/12)
+  // Os layouts de senha do contrato (§10 e §15), os mesmos do app Android (core/QueueLayout.kt) e da prévia do painel
+  // (public/shared/telas-tipos.js, QUEUE_LAYOUT_KEYS). O servidor só manda um deles com a senha ligada na unidade; sem a
+  // grade da TV Corporativa no ar (como no Android), a tela inteira vira o painel, desenhado pelo tvPreview da prévia.
+  var LAYOUTS_SENHA = ['queue', 'queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic',
+    'queue-duo', 'queue-grid', 'queue-list', 'queue-lateral', 'queue-pedidos', 'queue-clinica', 'queue-classica'];
+  var RISCOS = ['vermelho', 'laranja', 'amarelo', 'verde', 'azul'];
+  // as cores das filas por posição (as mesmas do servidor e da prévia: SERVICE_COLORS)
+  var CORES_FILA = ['#2563eb', '#16a34a', '#d97706', '#9333ea', '#dc2626', '#0891b2', '#db2777', '#4d7c0f'];
+  var PEDIDOS_PADRAO = { title: 'Ficou pronto!', hint: 'Vá até o balcão e retire seu pedido. Bom apetite :)', message: '', seconds: 8 };
+  var PEDIDO = /^[A-Z0-9]{1,6}$/;
+  var MAX_PEDIDOS = 40;
+
+  /** `queue` da configuração: ligada, voz, título, nome na tela, as duas filas do queue-duo e os textos dos pedidos. */
+  function lerFila(q) {
+    if (!q || typeof q !== 'object') return null;
+    var par = [];
+    (Array.isArray(q.pair) ? q.pair : []).forEach(function (n) { if (typeof n === 'number' && n > 0 && Math.floor(n) === n && par.indexOf(n) < 0 && par.length < 2) par.push(n); });
+    var o = q.orders && typeof q.orders === 'object' ? q.orders : {};
+    var seg = num(o, 'seconds', 0);
+    return {
+      ligada: q.enabled === true,
+      voz: q.voice === true,
+      titulo: umaLinha(str(q, 'title') || '', 60),
+      mostrarNome: q.showName === true,
+      par: par,
+      // queue-pedidos: o cartão "pronto" (título, texto e segundos: 3 a 30, padrão 8) e a faixa de baixo (vazia = os avisos)
+      pedidos: {
+        title: umaLinha(str(o, 'title') || PEDIDOS_PADRAO.title, 60),
+        hint: umaLinha(str(o, 'hint') || PEDIDOS_PADRAO.hint, 160),
+        message: umaLinha(str(o, 'message') || '', 200),
+        seconds: seg > 0 ? Math.max(3, Math.min(30, Math.round(seg))) : PEDIDOS_PADRAO.seconds
+      }
+    };
+  }
+
+  /** O painel de senha desta programação ('queue', 'queue-pedidos', …) ou null (o layout não é de senha ou a senha está desligada). */
+  function painelSenha(prog) {
+    if (!prog || LAYOUTS_SENHA.indexOf(prog.layout) < 0) return null;
+    return prog.fila && prog.fila.ligada ? prog.layout : null;
+  }
+
+  /**
+   * O som da chamada (contrato §16, como o Android): o modo do painel (callSound.mode: beep | voice | both); com o campo e
+   * sem modo, bipe + voz; servidor antigo (sem callSound): bipe + voz se a voz da senha estiver ligada, senão só o bipe.
+   */
+  function somChamada(prog) {
+    var s = prog && prog.somChamada;
+    var modo = s ? (s.modo || 'both') : (prog && prog.fila && prog.fila.voz ? 'both' : 'beep');
+    return { bipe: modo !== 'voice', voz: modo !== 'beep' };
+  }
+
+  function horaMinuto(ms, tz) {
+    if (!(ms > 0)) return '';
+    var l = horaLocal(ms, tz), h = Math.floor(l.minuto / 60), m = l.minuto % 60;
+    return (h < 10 ? '0' : '') + h + ':' + (m < 10 ? '0' : '') + m;
+  }
+
+  /** Uma chamada do servidor ({ id, ticket, desk, name, priority, at, risk, service }) limpa, ou null. */
+  function chamadaDe(c) {
+    if (!c || typeof c !== 'object' || !str(c, 'ticket')) return null;
+    var risco = (str(c, 'risk') || '').toLowerCase();
+    return {
+      id: num(c, 'id', 0), ticket: str(c, 'ticket').slice(0, 16), desk: umaLinha(str(c, 'desk') || '', 40),
+      name: umaLinha(str(c, 'name') || '', 40), prio: c.priority === true, at: num(c, 'at', 0),
+      risk: RISCOS.indexOf(risco) >= 0 ? risco : null, service: umaLinha(str(c, 'service') || '', 40)
+    };
+  }
+
+  /** Os pedidos de uma lista do estado (preparing ou ready): os códigos válidos (A-Z0-9, 1 a 6), sem repetir, até 40. */
+  function pedidosDe(lista) {
+    var out = [], ids = {};
+    (Array.isArray(lista) ? lista : []).forEach(function (p) {
+      if (!p || typeof p !== 'object' || out.length >= MAX_PEDIDOS) return;
+      var code = String(p.code == null ? '' : p.code).trim().toUpperCase();
+      var id = num(p, 'id', 0);
+      if (!PEDIDO.test(code) || ids[id]) return;
+      ids[id] = true;
+      out.push({ id: id, code: code, at: num(p, 'at', 0) });
+    });
+    return out;
+  }
+
+  /** As filas do estado (byService) com a última senha de cada uma, na ordem do painel. */
+  function filasDe(lista, atual) {
+    var out = [];
+    (Array.isArray(lista) ? lista : []).forEach(function (s, i) {
+      if (!s || typeof s !== 'object' || !str(s, 'name') || out.length >= 12) return;
+      var c = chamadaDe(s.current);
+      out.push({ id: num(s, 'id', 0), name: umaLinha(str(s, 'name'), 40), color: cores(str(s, 'color')) || CORES_FILA[i % CORES_FILA.length],
+        ticket: c ? c.ticket : '', desk: c ? c.desk : '', at: c ? c.at : 0, hot: !!(c && atual && c.id === atual.id) });
+    });
+    return out;
+  }
+
+  /** As duas filas do queue-duo: as escolhidas no painel (queue.pair, na ordem) e, faltando, as primeiras da lista. */
+  function filasDuo(filas, par) {
+    var escolhidas = [];
+    (par || []).forEach(function (id) { filas.forEach(function (s) { if (s.id === id && escolhidas.indexOf(s) < 0) escolhidas.push(s); }); });
+    return escolhidas.concat(filas.filter(function (s) { return escolhidas.indexOf(s) < 0; })).slice(0, 2);
+  }
+
+  /** A grade (queue-grid): até 8 filas; com mais, as de chamada mais recente, na ordem do painel. */
+  function filasGrade(filas) {
+    if (filas.length <= 8) return filas;
+    var ficam = filas.slice().sort(function (a, b) { return b.at - a.at; }).slice(0, 8);
+    return filas.filter(function (s) { return ficam.indexOf(s) >= 0; });
+  }
+
+  /**
+   * O que o tvPreview da prévia desenha (public/shared/telas-previa.js) a partir da programação e do estado da fila
+   * (GET /api/telas/queue). op: { emPe (a tela em pé: o painel "queue" de sempre, como o Android), logo (endereço local da
+   * logo), cartao (o código do pedido no cartão "pronto"), relogio ('14:32'), data ('segunda, 1 de dezembro') }.
+   * Nada de exemplo: sem chamada, a senha é "—"; sem pedidos, as colunas vazias.
+   */
+  function dadosPainel(prog, estado, op) {
+    op = op || {};
+    var e = estado && typeof estado === 'object' ? estado : {};
+    var f = (prog && prog.fila) || {};
+    var tz = (prog && prog.tz) || TZ_PADRAO;
+    var layout = op.emPe ? 'queue' : (painelSenha(prog) || 'queue');
+    var cur = chamadaDe(e.current);
+    var linha = function (c) { return { ticket: c.ticket, desk: c.desk, time: horaMinuto(c.at, tz), risk: c.risk, prio: c.prio, service: c.service }; };
+    var anteriores = (Array.isArray(e.last) ? e.last : []).map(chamadaDe).filter(function (c) { return c && !(cur && c.id === cur.id); }).slice(0, 12);
+    var filas = filasDe(e.byService, cur);
+    if (layout === 'queue-duo') filas = filasDuo(filas, f.par);
+    if (layout === 'queue-grid') filas = filasGrade(filas);
+    var servindo = (Array.isArray(e.serving) ? e.serving : []).map(chamadaDe).filter(function (c) { return c && !(cur && c.ticket === cur.ticket); });
+    var w = e.waiting && typeof e.waiting === 'object' ? e.waiting : {};
+    var risco = null;
+    if (w.byRisk && typeof w.byRisk === 'object') {
+      risco = {};
+      RISCOS.forEach(function (k) { if (typeof w.byRisk[k] === 'number') risco[k] = Math.max(0, w.byRisk[k]); });
+    }
+    var o = e.orders && typeof e.orders === 'object' ? e.orders : {};
+    var p = f.pedidos || PEDIDOS_PADRAO;
+    var tema = (prog && prog.tema) || {};
+    return {
+      layout: layout,
+      office: (prog && prog.escritorio) || '',
+      logo: op.logo || null,
+      theme: { color: tema.color || '#1d4ed8', mode: tema.mode === 'light' ? 'light' : 'dark' },
+      clock: op.relogio || '', date: op.data || '',
+      ticker: (prog && prog.avisos) || [],
+      channel: ' ', program: [' ', ' '],
+      queue: {
+        title: f.titulo || 'Atendimento',
+        now: cur ? [cur.ticket, cur.desk] : ['—', ''],
+        nowRisk: cur ? cur.risk : null, nowPrio: cur ? cur.prio : false, nowTime: cur ? horaMinuto(cur.at, tz) : '', nowService: cur ? cur.service : '',
+        rows: anteriores.map(linha),
+        last: anteriores.map(function (c) { return c.ticket; }),
+        services: filas.map(function (s) { return { name: s.name, ticket: s.ticket, desk: s.desk, color: s.color, hot: s.hot }; }),
+        serving: servindo.map(function (c) { return { ticket: c.ticket, desk: c.desk, risk: c.risk }; }),
+        risk: risco,
+        waiting: typeof w.total === 'number' ? Math.max(0, w.total) : 0,
+        orders: {
+          preparing: pedidosDe(o.preparing).map(function (x) { return x.code; }),
+          ready: pedidosDe(o.ready).map(function (x) { return x.code; }),
+          title: p.title, hint: p.hint, message: p.message
+        },
+        readyCard: op.cartao || null
+      }
+    };
+  }
+
+  /**
+   * Os pedidos que ficaram prontos desde a leitura anterior (a TV lê a fila a cada 2,5 s; o Android recebe o evento "ready").
+   * antes: os ids prontos da leitura anterior (null = primeira leitura: nada é novo). Devolve { ids, novos (o mais antigo
+   * primeiro, a ordem em que os cartões aparecem), sairam (ids que voltaram ao preparo ou foram entregues) }.
+   */
+  function novosProntos(antes, estado) {
+    var o = estado && estado.orders && typeof estado.orders === 'object' ? estado.orders : {};
+    var prontos = pedidosDe(o.ready);
+    var ids = prontos.map(function (x) { return x.id; });
+    if (!antes) return { ids: ids, novos: [], sairam: [] };
+    return {
+      ids: ids,
+      novos: prontos.filter(function (x) { return antes.indexOf(x.id) < 0; }).reverse(),
+      sairam: antes.filter(function (id) { return ids.indexOf(id) < 0; })
+    };
+  }
+
+  /**
+   * Os cartões "pronto" do queue-pedidos (como o ReadyCards do Android): um de cada vez, cada um pelos segundos de
+   * queue.orders.seconds (3 a 30), na ordem em que os pedidos ficaram prontos; o mesmo pedido não entra duas vezes.
+   */
+  function cartoesProntos(segundos) {
+    var espera = [], atual = null, ate = 0, seg = segundos || PEDIDOS_PADRAO.seconds;
+    var c = {
+      definirSegundos: function (s) { seg = s > 0 ? s : PEDIDOS_PADRAO.seconds; },
+      /** Põe o pedido na fila; true se o cartão da tela mudou. */
+      por: function (p, agora) {
+        if ((atual && atual.id === p.id) || espera.some(function (x) { return x.id === p.id; })) return false;
+        espera.push(p);
+        return c.avancar(agora);
+      },
+      /** O tempo do cartão acabou? Passa para o próximo (ou tira); true se o cartão da tela mudou. */
+      avancar: function (agora) {
+        if (atual && agora < ate) return false;
+        var prox = espera.shift() || null;
+        var mudou = prox !== atual;
+        atual = prox;
+        ate = prox ? agora + Math.max(3, Math.min(30, seg)) * 1000 : 0;
+        return mudou;
+      },
+      /** O pedido voltou ao preparo ou foi entregue: sai da espera (o da tela fica até o tempo acabar). */
+      tirar: function (id) { espera = espera.filter(function (x) { return x.id !== id; }); },
+      limpar: function () { espera = []; atual = null; ate = 0; },
+      atual: function () { return atual; },
+      ate: function () { return ate; },
+      esperando: function () { return espera.length; }
+    };
+    return c;
+  }
+
+  // ---- a voz da chamada (a mesma do Android, core/Queue.kt SpeechText): letra pelo nome, algarismo por algarismo
+  var UNIDADES = ['zero', 'um', 'dois', 'três', 'quatro', 'cinco', 'seis', 'sete', 'oito', 'nove', 'dez', 'onze', 'doze', 'treze',
+    'quatorze', 'quinze', 'dezesseis', 'dezessete', 'dezoito', 'dezenove'];
+  var DEZENAS = ['', '', 'vinte', 'trinta', 'quarenta', 'cinquenta', 'sessenta', 'setenta', 'oitenta', 'noventa'];
+  var LETRAS = { A: 'á', B: 'bê', C: 'cê', D: 'dê', E: 'é', F: 'efe', G: 'gê', H: 'agá', I: 'i', J: 'jota', K: 'cá', L: 'ele', M: 'eme',
+    N: 'ene', O: 'ó', P: 'pê', Q: 'quê', R: 'erre', S: 'esse', T: 'tê', U: 'u', V: 'vê', W: 'dáblio', X: 'xis', Y: 'ípsilon', Z: 'zê' };
+
+  /** 0 a 99 por extenso; maior que isso, algarismo por algarismo. */
+  function numeroFalado(d) {
+    if (!/^\d+$/.test(d) || d.length > 2) return d.split('').map(function (x) { return /\d/.test(x) ? UNIDADES[+x] : x; }).join(' ');
+    var n = +d;
+    if (n < 20) return UNIDADES[n];
+    return n % 10 === 0 ? DEZENAS[Math.floor(n / 10)] : DEZENAS[Math.floor(n / 10)] + ' e ' + UNIDADES[n % 10];
+  }
+
+  /** "P012" → "pê zero um dois". */
+  function senhaFalada(t) {
+    return String(t || '').toUpperCase().split('').map(function (c) {
+      if (/\d/.test(c)) return UNIDADES[+c];
+      return LETRAS[c] || (/[A-ZÀ-Ý]/.test(c) ? c : null);
+    }).filter(Boolean).join(' ');
+  }
+
+  /** "Guichê 3" → "guichê três"; "Sala 12" → "sala doze". */
+  function localFalado(d) {
+    var t = String(d || '').trim().replace(/\d+/g, numeroFalado);
+    return t.charAt(0).toLowerCase() + t.slice(1);
+  }
+
+  /** "Senha pê zero um dois, guichê três"; com o nome na tela (queue.showName) e nome, o nome no lugar da senha. */
+  function falaSenha(c, mostrarNome) {
+    var quem = mostrarNome && c && c.name && String(c.name).trim() ? String(c.name).trim() : 'Senha ' + senhaFalada(c && c.ticket);
+    var onde = localFalado(c && c.desk);
+    return onde ? quem + ', ' + onde : quem;
+  }
+
+  /** "Pedido trinta e seis pronto": até 2 algarismos por extenso; com letra ou mais longo, um a um. */
+  function falaPedido(code) {
+    var c = String(code || '').trim().toUpperCase();
+    return 'Pedido ' + (c && /^\d+$/.test(c) ? numeroFalado(c) : senhaFalada(c)) + ' pronto';
+  }
+
   return {
     GIRO_AUTO: GIRO_AUTO, GIROS: GIROS, limparGiro: limparGiro, proximoGiro: proximoGiro, anguloGiro: anguloGiro,
     giroTroca: giroTroca, rotuloGiro: rotuloGiro, estiloGiro: estiloGiro, retanguloGirado: retanguloGirado,
@@ -1004,6 +1267,8 @@
     espera: espera, camadaSemConteudo: camadaSemConteudo, linhaDiagnostico: linhaDiagnostico,
     nivelAlerta: nivelAlerta, cabecaAlerta: cabecaAlerta, definirArtes: definirArtes, lerAudio: lerAudio, esperaRadio: esperaRadio,
     lerConjunto: lerConjunto, janelaConjunto: janelaConjunto, retanguloCobrir: retanguloCobrir, zonasParaTela: zonasParaTela, climaParaItem: climaParaItem, entradasHdmi: entradasHdmi, retanguloJanela: retanguloJanela, ehNoite: ehNoite, nomeFotoClima: nomeFotoClima, posicaoSincronizada: posicaoSincronizada, retanguloNaTela: retanguloNaTela,
-    vigiaNovo: vigiaNovo, vigiaAoVivo: vigiaAoVivo, vigiaFalhou: vigiaFalhou, esperaAoVivo: esperaAoVivo
+    vigiaNovo: vigiaNovo, vigiaAoVivo: vigiaAoVivo, vigiaFalhou: vigiaFalhou, esperaAoVivo: esperaAoVivo,
+    LAYOUTS_SENHA: LAYOUTS_SENHA, lerFila: lerFila, painelSenha: painelSenha, somChamada: somChamada, dadosPainel: dadosPainel,
+    novosProntos: novosProntos, cartoesProntos: cartoesProntos, falaSenha: falaSenha, falaPedido: falaPedido
   };
 });

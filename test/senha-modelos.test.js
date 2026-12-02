@@ -19,5 +19,13 @@ test('os modelos de senha por segmento', () => {
     }
   }
   assert.equal(SENHA_MODELO.hospital.risk, true);
+  // a Lanchonete (01/12): o modo Pedidos, com o painel queue-pedidos na TV e os textos do cartão "pronto" e da faixa
+  const lan = SENHA_MODELOS.find((m) => m.label === 'Lanchonete');
+  assert.ok(lan, 'o modelo Lanchonete');
+  assert.equal(lan.layout, 'queue-pedidos'); assert.equal(lan.title, 'Pedidos');
+  assert.ok(lan.services.length >= 1 && lan.voice === true);
+  assert.ok(lan.orders.title && lan.orders.hint && lan.orders.message.length <= 200 && lan.orders.seconds >= 3 && lan.orders.seconds <= 30);
+  // os outros modelos não mexem no painel da TV
+  for (const m of SENHA_MODELOS.filter((x) => x !== lan)) assert.ok(!m.layout && !m.orders, m.key);
   assert.deepEqual(filasQueFaltam(SENHA_MODELO.loterica, [{ prefix: 'c' }]).map((s) => s.prefix), ['A']);
 });

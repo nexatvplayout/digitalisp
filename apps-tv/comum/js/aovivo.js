@@ -293,6 +293,8 @@
       },
       /** O retângulo do ao vivo (% do palco), para a caixa da legenda; null parado. */
       retangulo: function () { return ativo ? ret : null; },
+      /** Só muda o lugar do ao vivo que está tocando (o painel de senha redesenhado com o vídeo noutro lugar). */
+      posicionar: function (r) { if (!ativo || !r) return; ret = r; motor.posicionar(r); },
       ativo: function () { return ativo; },
       url: function () { return ativo ? url : null; }
     };

@@ -558,7 +558,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
   }
 
   /* ---------------------------------------------------------------- relatório (90 dias) */
-  async function report(tenantId, { from, to, officeId = null }) {
+  async function report(tenantId, { from, to, officeId = null, word = 'repartição' }) {
     const args = [tenantId, from, to]; let extra = '';
     if (officeId != null) { extra = ' AND t.office_id = ?'; args.push(officeId); }
     const rows = await db.all(`SELECT t.day, t.office_id, t.service_id, COUNT(*) AS issued,
@@ -577,13 +577,13 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     const on = new Map(offices.map((x) => [Number(x.id), x.name])); const sn = new Map(services.map((x) => [Number(x.id), x]));
     const min = (ms, n) => (Number(n) > 0 ? Math.round(Number(ms) / Number(n) / 6000) / 10 : null);
     return rows.map((r) => ({
-      day: r.day, officeId: Number(r.office_id), office: on.get(Number(r.office_id)) || `repartição #${r.office_id} (excluída)`,
+      day: r.day, officeId: Number(r.office_id), office: on.get(Number(r.office_id)) || `${word} #${r.office_id} (excluída)`,
       serviceId: Number(r.service_id), service: sn.get(Number(r.service_id))?.name || `fila #${r.service_id}`, prefix: sn.get(Number(r.service_id))?.prefix || '',
       issued: Number(r.issued), priority: Number(r.priority), called: Number(r.called), served: Number(r.served), noshow: Number(r.noshow),
       avgWaitMin: min(r.wait_ms, r.called), avgServiceMin: min(r.service_ms, r.served),
     }));
   }
-  const reportCsv = (rows) => `﻿${[S.csvLine(['Dia', 'Repartição', 'Fila', 'Letra', 'Senhas emitidas', 'Prioritárias', 'Chamadas', 'Atendidas', 'Não compareceram', 'Espera média (min)', 'Atendimento médio (min)']),
+  const reportCsv = (rows, word = 'repartição') => `﻿${[S.csvLine(['Dia', word === 'unidade' ? 'Unidade' : 'Repartição', 'Fila', 'Letra', 'Senhas emitidas', 'Prioritárias', 'Chamadas', 'Atendidas', 'Não compareceram', 'Espera média (min)', 'Atendimento médio (min)']),
     ...rows.map((r) => S.csvLine([r.day, r.office, r.service, r.prefix, r.issued, r.priority, r.called, r.served, r.noshow, r.avgWaitMin == null ? '' : String(r.avgWaitMin).replace('.', ','), r.avgServiceMin == null ? '' : String(r.avgServiceMin).replace('.', ',')]))].join('\r\n')}\r\n`;
 
   /* ---------------------------------------------------------------- rotas */
@@ -664,10 +664,12 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       if (from > to) throw fail(400, 'Relatório: o primeiro dia vem depois do último.');
       if (from < S.addDays(t, -KEEP_DAYS)) from = S.addDays(t, -KEEP_DAYS); // o histórico é de 90 dias
       const officeId = req.query.officeId ? Number((await own('telas_offices', req.query.officeId, req.tenantId, 'Repartição')).id) : null;
-      const rows = await report(req.tenantId, { from, to, officeId });
+      // a mesma rota serve as contas sem o modo prefeitura (/api/tvcorp/rede/queue/report): lá a coluna é "Unidade"
+      const word = String(req.originalUrl || req.url || '').startsWith('/api/tvcorp/') ? 'unidade' : 'repartição';
+      const rows = await report(req.tenantId, { from, to, officeId, word });
       if (req.query.format === 'csv') {
         res.locals.audit = `prefeitura: relatório das senhas exportado (${from} a ${to})`;
-        return noStore(res).set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="senhas-${from}-a-${to}.csv"`, 'X-Content-Type-Options': 'nosniff' }).send(reportCsv(rows));
+        return noStore(res).set({ 'Content-Type': 'text/csv; charset=utf-8', 'Content-Disposition': `attachment; filename="senhas-${from}-a-${to}.csv"`, 'X-Content-Type-Options': 'nosniff' }).send(reportCsv(rows, word));
       }
       const sum = (k) => rows.reduce((a, r) => a + r[k], 0);
       noStore(res).json({ from, to, keepDays: KEEP_DAYS, rows, totals: { issued: sum('issued'), called: sum('called'), served: sum('served'), noshow: sum('noshow') } });

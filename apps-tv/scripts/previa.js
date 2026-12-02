@@ -9,6 +9,11 @@
  *                        vira var(--mI); o app mede cada zona e põe --cqw, --cqh e as --mI nela (TelasPrevia.MINS).
  *   comum/arte/          as artes de fundo da biblioteca (public/tvcorp/arte: .svg e as fotos .jpg), com o url() do CSS apontando para cá.
  *
+ * Os painéis de senha em tela cheia (01/12): o tvPreview de public/shared/telas-previa.js (os 14 layouts de senha, os mesmos
+ * do painel e do app Android) vai junto no previa.js, e o telas-previa.css entra no fim do previa.css. Esse CSS é de grade
+ * (display: grid): a grade fica (as TVs de 2019 em diante, Chromium 63+, têm), o gap dela vira grid-gap (o nome que o
+ * Chromium 57 a 65 entende) e só o gap do flex vira margem entre os filhos.
+ *
  * Os três são gerados (fora do git): rode `node apps-tv/scripts/previa.js` (o empacotamento e o servidor falso rodam
  * sozinhos). Precisa do esbuild-wasm (`cd apps-tv; npm install`).
  */
@@ -23,6 +28,7 @@ const FONTE_QR = path.join(REPO, 'public', 'shared', 'telas-previa.js');
 const FONTE_FAIXA = path.join(REPO, 'public', 'shared', 'faixa.js');
 const FONTE_FORMAS = path.join(REPO, 'public', 'shared', 'tvcorp-formas.js');
 const FONTE_CSS = path.join(REPO, 'public', 'shared', 'tvcorp-previa.css');
+const FONTE_CSS_SENHA = path.join(REPO, 'public', 'shared', 'telas-previa.css');
 const FONTE_ARTE = path.join(REPO, 'public', 'tvcorp', 'arte');
 const COMUM = path.join(APPS, 'comum');
 const SAIDA_JS = path.join(COMUM, 'js', 'previa.js');
@@ -43,13 +49,17 @@ function regras(css) {
 
 /**
  * Converte o CSS da prévia para as TVs. Devolve { css, mins } (mins: [[n, 'w'|'h', n, 'w'|'h'], …] na ordem das --mI).
+ * op.grade: mantém o display: grid (o CSS dos painéis de senha); o gap de quem não é flex vira grid-gap (e row-gap/column-gap
+ * viram grid-row-gap/grid-column-gap). op.mins: continua a lista de --mI de outra conversão (as duas vão no mesmo arquivo).
  */
-function converterCss(css) {
-  const mins = [];
+function converterCss(css, op) {
+  op = op || {};
+  const mins = op.mins || [];
   const conteineres = [];
   const unidade = (v) => v
     .replace(/min\(\s*([\d.]+)cq([wh])\s*,\s*([\d.]+)cq([wh])\s*\)/g, (_, a, ua, b, ub) => { mins.push([Number(a), ua, Number(b), ub]); return `var(--m${mins.length - 1})`; })
-    .replace(/(\d*\.?\d+)cq([wh])/g, (_, n, u) => `calc(${n} * var(--cq${u}))`)
+    // com o sinal: -1.2cqw vira calc(-1.2 * …) ("-calc(…)" não vale no CSS)
+    .replace(/(-?)(\d*\.?\d+)cq([wh])/g, (_, s, n, u) => `calc(${s}${n} * var(--cq${u}))`)
     // com ou sem aspas: url(/tvcorp/arte/x) e url("/tvcorp/arte/x") viram o caminho dentro do pacote
     .replace(/url\(\s*(["']?)\/tvcorp\/arte\//g, 'url($1arte/');
   const saida = [];
@@ -58,6 +68,8 @@ function converterCss(css) {
     const props = {};
     for (const d of r.decls) { const i = d.indexOf(':'); if (i > 0) props[d.slice(0, i).trim()] = d.slice(i + 1).trim(); }
     const coluna = props['flex-direction'] === 'column' || props.display === 'grid';
+    // a regra é de um flex (o gap dele vira margem mesmo no CSS de grade)
+    const flex = /flex/.test(props.display || '') || props['flex-direction'] !== undefined || props['flex-wrap'] !== undefined;
     // elemento que é ele mesmo um container (inline-size): as medidas DELE (padding, espaço entre filhos) são do
     // container de fora (--cqwp); o --cqw de dentro é a largura do conteúdo dele, medida pelo app (TelasPrevia.CONTEINERES)
     const conteiner = props['container-type'] === 'inline-size';
@@ -71,11 +83,14 @@ function converterCss(css) {
       const k = d.slice(0, i).trim();
       const v = d.slice(i + 1).trim();
       if (k === 'container-type' || k === 'aspect-ratio') continue;
+      // na grade (painéis de senha): o gap só vira margem no flex; na grade vira grid-gap
+      if (op.grade && (k === 'row-gap' || k === 'column-gap')) { decls.push(`grid-${k}: ${un(v)}`); continue; }
+      if (k === 'gap' && op.grade && !flex) { decls.push(`grid-gap: ${un(v)}`); continue; }
       if (k === 'gap') { gap = un(v); continue; }
       if (k === 'inset') { const x = un(v); decls.push(`top: ${x}`, `right: ${x}`, `bottom: ${x}`, `left: ${x}`); continue; }
       if (k === 'place-items') { decls.push(`align-items: ${v}`, `justify-content: ${v}`); continue; }
       if (k === 'display' && v === 'inline-grid') { decls.push('display: inline-flex'); continue; }
-      if (k === 'display' && v === 'grid') { decls.push('display: block'); continue; }
+      if (k === 'display' && v === 'grid' && !op.grade) { decls.push('display: block'); continue; }
       decls.push(`${k}: ${un(v)}`);
     }
     if (decls.length) saida.push(`${r.sel} { ${decls.join('; ')}; }`);
@@ -140,7 +155,8 @@ function gerarJs(mins, conteineres) {
   const eb = esbuild();
   const entrada = [
     `export * from ${JSON.stringify(FONTE_JS.replace(/\\/g, '/'))};`,
-    `export { qrSvg } from ${JSON.stringify(FONTE_QR.replace(/\\/g, '/'))};`,
+    // qrSvg e, para os painéis de senha em tela cheia (01/12), o tvPreview e o deskSplit (os 14 layouts de senha)
+    `export { qrSvg, tvPreview, deskSplit } from ${JSON.stringify(FONTE_QR.replace(/\\/g, '/'))};`,
     // o estilo da faixa de avisos (o mesmo código do servidor e do painel), quando existir no checkout
     fs.existsSync(FONTE_FAIXA) ? `export { cleanTickerStyle, sepText, fontCss } from ${JSON.stringify(FONTE_FAIXA.replace(/\\/g, '/'))};` : '',
     // os formatos especiais de zona (recorte e filete), quando existir no checkout
@@ -161,12 +177,17 @@ TelasPrevia.MINS = ${JSON.stringify(mins)};\nTelasPrevia.CONTEINERES = ${JSON.st
 /** Gera os três; `seNecessario`: só se faltar algum ou a fonte for mais nova. Devolve true se gerou. */
 function gerar(op) {
   op = op || {};
-  const fontes = [FONTE_JS, FONTE_QR, FONTE_CSS, FONTE_FAIXA, FONTE_FORMAS, path.join(REPO, 'public', 'shared', 'tvcorp-tipos.js'), __filename].filter((f) => fs.existsSync(f));
+  const fontes = [FONTE_JS, FONTE_QR, FONTE_CSS, FONTE_CSS_SENHA, FONTE_FAIXA, FONTE_FORMAS, path.join(REPO, 'public', 'shared', 'tvcorp-tipos.js'),
+    path.join(REPO, 'public', 'shared', 'telas-tipos.js'), __filename].filter((f) => fs.existsSync(f));
   if (op.seNecessario && fs.existsSync(SAIDA_JS) && fs.existsSync(SAIDA_CSS)) {
     const t = Math.min(fs.statSync(SAIDA_JS).mtimeMs, fs.statSync(SAIDA_CSS).mtimeMs);
     if (fontes.every((f) => fs.statSync(f).mtimeMs <= t)) return false;
   }
-  const { css, mins, conteineres } = converterCss(fs.readFileSync(FONTE_CSS, 'utf8'));
+  const { css: cssTvc, mins, conteineres } = converterCss(fs.readFileSync(FONTE_CSS, 'utf8'));
+  // os painéis de senha (telas-previa.css): a grade fica; as --mI continuam a numeração da conversão de cima
+  const senha = fs.existsSync(FONTE_CSS_SENHA) ? converterCss(fs.readFileSync(FONTE_CSS_SENHA, 'utf8'), { grade: true, mins }) : null;
+  const css = cssTvc + (senha ? '/* os painéis de senha (public/shared/telas-previa.css) */\n' + senha.css : '');
+  if (senha) senha.conteineres.forEach((c) => { if (conteineres.indexOf(c) < 0 && c !== '.tv-previa') conteineres.push(c); });
   const js = gerarJs(mins, conteineres);
   // escreve num temporário e renomeia: dois testes gerando ao mesmo tempo não leem um arquivo pela metade
   const gravar = (alvo, txt) => { const tmp = `${alvo}.${process.pid}.tmp`; fs.writeFileSync(tmp, txt); fs.renameSync(tmp, alvo); };

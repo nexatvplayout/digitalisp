@@ -65,13 +65,15 @@ test('a prévia gerada para as TVs: sem sintaxe nova, sem cqw/min()/gap/inset no
   }
   assert.doesNotThrow(() => new vm.Script(js));
   const css = fs.readFileSync(path.join(PASTA, 'previa.css'), 'utf8');
-  assert.ok(!/\d(cqw|cqh)/.test(css), 'cqw/cqh');
-  assert.ok(!/min\(|inset:|gap:|:has\(|container-type|aspect-ratio/.test(css), 'propriedade que as TVs não têm');
+  assert.ok(!/\d(cqw|cqh)\b/.test(css), 'cqw/cqh');
+  // (o \b destes dois tinha virado um caractere de controle e a conferência não pegava nada.) grid-gap pode: é o gap da
+  // grade dos painéis de senha (telas-previa.css), que as TVs de 2019 em diante entendem; o gap solto (o do flex), não
+  assert.ok(!/(^|[^-\w])min\(|inset:|(^|[\s;{])(row-|column-)?gap:|:has\(|container-type|aspect-ratio/.test(css), 'propriedade que as TVs não têm');
   assert.ok(/var\(--cqw\)/.test(css));
   // o mesmo código do painel: as funções que o app usa existem
   const ctx = { document: { createElement() {}, createDocumentFragment() {} }, Element: function () {}, Document: function () {}, DocumentFragment: function () {}, Node: function () {} };
   ctx.self = ctx;
   vm.runInNewContext(js + ';self.P = TelasPrevia;', ctx);
-  for (const f of ['itemPreview', 'slidePreview', 'themeClass', 'qrSvg']) assert.equal(typeof ctx.P[f], 'function', f);
+  for (const f of ['itemPreview', 'slidePreview', 'themeClass', 'qrSvg', 'tvPreview', 'deskSplit']) assert.equal(typeof ctx.P[f], 'function', f);
   assert.ok(Array.isArray(ctx.P.MINS) && ctx.P.MINS.length > 0);
 });

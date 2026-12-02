@@ -42,3 +42,23 @@
 .zona .tvc-it-wx.tvc-wx-empe.tvc-wx-fog { background-image: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url("arte/clima-fog-port.jpg"); }
 .zona .tvc-it-wx.tvc-wx-empe.tvc-wx-rain { background-image: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url("arte/clima-rain-port.jpg"); }
 .zona .tvc-it-wx.tvc-wx-empe.tvc-wx-storm { background-image: linear-gradient(rgba(0, 0, 0, 0.35), rgba(0, 0, 0, 0.35)), url("arte/clima-storm-port.jpg"); }
+/*
+ * O painel de senha em tela cheia (01/12): o desenho da prévia (public/shared/telas-previa.css, no fim do previa.css) ocupando
+ * a tela, sem a moldura de miniatura. As medidas --cqw/--cqh são postas pelo app no painel (1% da largura e da altura).
+ */
+.painel-senha { position: absolute; left: 0; top: 0; width: 100%; height: 100%; overflow: hidden; }
+.painel-senha > .tv-previa.tv-cheia { width: 100%; height: 100%; max-width: none; box-sizing: border-box; border-radius: 0; }
+.painel-senha > .tv-previa.tv-cheia:not(.l-queue-classica) { border: 0; }
+/* o vídeo de exemplo fica vazio: o conteúdo de verdade (ao vivo, vídeos guardados, YouTube) vai numa zona por cima dele */
+.tv-previa.tv-cheia .vid.vid-tv { background: #000; padding: 0; }
+/* a faixa de avisos rolando no lugar da faixa parada da prévia (a altura dela é a da faixa da prévia) */
+.tv-previa.tv-cheia .tk.tk-tv { position: relative; display: block; height: calc(4.4 * var(--cqw)); padding: 0; overflow: hidden; }
+.tv-previa.tv-cheia .tk.tk-tv .faixa { font-size: calc(2.3 * var(--cqw)); }
+.tv-previa.tv-cheia .qbanda .tk.tk-tv { height: calc(2.8 * var(--cqw)); }
+.tv-previa.tv-cheia .qbanda .tk.tk-tv .faixa { font-size: calc(1.8 * var(--cqw)); }
+.tv-previa.tv-cheia .qbanda { padding-top: 0; padding-bottom: 0; }
+/* a tela em pé: o painel de sempre (como o Android), em coluna: a senha em cima e o vídeo embaixo */
+.tv-previa.tv-cheia.tv-empe.l-queue { grid-template-columns: 100%; grid-template-rows: 1fr auto; }
+/* o gap do flex virou margem (!important) entre os filhos: os empurrões para o fim (margin auto) da prévia voltam */
+.tv-previa.tv-cheia .qleft > .vid, .tv-previa.tv-cheia .qcls > .qclab2 { margin-top: auto !important; }
+.tv-previa.tv-cheia .qb.row > .qbd { margin-left: auto !important; }

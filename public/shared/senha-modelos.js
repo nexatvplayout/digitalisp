@@ -2,6 +2,8 @@
 // (nome, letra e se tem a prioritária da lei) e a configuração do painel (título, voz, classificação de risco, totem que
 // imprime). O painel cria só as filas cuja letra ainda não existe na unidade; o resto continua como estava.
 // Letras: até 3, sem repetir no mesmo modelo (a prioritária vira <letra>P: AP001).
+// Modelo com `layout` e `orders` (a Lanchonete, 01/12): também põe o painel da TV da unidade (o layout, na própria unidade) e
+// grava os textos do cartão "pronto" e da faixa do modo Pedidos (PUT .../queue/orders/config).
 
 const F = (name, prefix, priority = true) => Object.freeze({ name, prefix, priority });
 
@@ -12,6 +14,12 @@ export const SENHA_MODELOS = Object.freeze([
     services: [F('Caixa', 'C'), F('Gerência e negócios', 'G'), F('Abertura de conta', 'A')] },
   { key: 'loja', label: 'Loja', icon: '🛍️', title: 'Atendimento', desc: 'Vendas, trocas e devoluções, retirada de compras e crediário.',
     services: [F('Vendas', 'V'), F('Trocas e devoluções', 'T', false), F('Retirada de compras', 'R', false), F('Crediário', 'C')] },
+  // 01/12 (pedido do dono): a lanchonete no modo Pedidos. O pedido entra em PREPARANDO e vai para PRONTO na TV (o painel
+  // queue-pedidos, com o cartão grande do pedido pronto); o atendente lança e marca pelos botões de pedido (Senhas → Pedidos
+  // ou o link do guichê)
+  { key: 'pedidos', label: 'Lanchonete', icon: '🍟', title: 'Pedidos', desc: 'Modo Pedidos: PREPARANDO | PRONTO na TV, o cartão grande quando o pedido fica pronto e os botões de pedido no guichê.',
+    services: [F('Pedidos', 'P', false)], layout: 'queue-pedidos',
+    orders: Object.freeze({ title: 'Ficou pronto!', hint: 'Vá até o balcão e retire seu pedido. Bom apetite :)', message: 'Acompanhe o seu pedido nesta tela', seconds: 8 }) },
   { key: 'lanchonete', label: 'Lanchonete e restaurante', icon: '🍔', title: 'Pedidos', desc: 'O número do pedido na tela quando fica pronto (balcão e retirada).',
     services: [F('Pedidos no balcão', 'P', false), F('Retirada do delivery', 'R', false)], voice: true, print: true },
   { key: 'balcao', label: 'Padaria, açougue e balcão', icon: '🥖', title: 'Balcão', desc: 'A vez no açougue, nos frios e na padaria.',

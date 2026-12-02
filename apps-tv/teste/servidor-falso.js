@@ -102,6 +102,9 @@ const est = {
   semPar: false,
   tipos: null,        // 'lateral' (vídeo 75% + playlist 25%) | 'cheia' (playlist na tela toda): um item de cada tipo
   tema: { color: '#6d28d9', mode: 'dark' }, // signage.brand.color/mode (o tema dos slides)
+  // o painel de senha em tela cheia (/teste/painel-senha?layout=queue-pedidos; vazio desliga): sem a grade, com a senha ligada
+  painelSenha: null,
+  pedidos: [],        // { id, code, status: 'preparing' | 'ready', at } (/teste/pedido?code=41[&pronto=1|&entregue=1])
   aoVivo: null,       // endereço mandado em stream.hls (/teste/aovivo?url=…; "video" = o mp4 de teste)      // true = como o servidor de produção sem /api/telas/pair (a TV cai na chave digitada)
   log: []
 };
@@ -209,7 +212,10 @@ function montarConfig(tela) {
   };
   const cfg = {
     rev: '',
-    device: { name: tela.name },
+    device: { name: tela.name, office: 'Lanchonete Centro' },
+    // o painel de senha (01/12): o layout queue-*, a chamada de senha ligada, o tema e o som da chamada
+    ...(est.painelSenha ? { layout: est.painelSenha, theme: est.tema, callSound: { mode: null, volume: 100 },
+      queue: { enabled: true, voice: true, title: 'Atendimento', showName: false, pair: [], orders: { title: 'Ficou pronto!', hint: 'Vá até o balcão e retire seu pedido. Bom apetite :)', message: '', seconds: 8 } } } : {}),
     brand: { name: 'Provedor X', logo: arquivo('logo-revenda.svg'), color: '#0ea5e9', background: '#020617' },
     stream: { hls: est.aoVivo, volume: 100, muted: true, ...(est.youtube ? { youtube: { page: est.youtube } } : {}) },
     // o clima da tela no formato do servidor (server/weather.js): /teste/clima?cond=clear|partly|cloudy|fog|rain|storm|nada
@@ -231,7 +237,8 @@ function montarConfig(tela) {
     signage: { tz: tzLocal(), brand: { logo: arquivo('logo-revenda.svg'), color: est.tema.color, mode: est.tema.mode },
       // o conjunto de telas (/teste/conjunto?modo=wall|menu&cols=2&rows=1&pos=2&moldura=2): só quando ligado
       ...(est.conjunto ? { wall: est.conjunto } : {}),
-      blocks: (est.tipos ? [blocoTipos()] : []).concat([blocoA, blocoB]), fallback: 'grade-a' },
+      // com o painel de senha, sem grade (a grade no ar vence o painel, como no Android)
+      blocks: est.painelSenha ? [] : (est.tipos ? [blocoTipos()] : []).concat([blocoA, blocoB]), fallback: est.painelSenha ? null : 'grade-a' },
     versao: est.versao
   };
   cfg.rev = sha(Buffer.from(JSON.stringify(cfg))).slice(0, 12);
@@ -363,7 +370,16 @@ async function api(req, res, url) {
     return json(res, 200, cfg, { ETag: `"${cfg.rev}"` });
   }
   // a chamada de senha (§10): /teste/chamar?senha=A002&guiche=Consult%C3%B3rio%203 chama; GET /api/telas/queue devolve o estado
-  if (p === '/api/telas/queue') return json(res, 200, est.fila || { current: null, last: [] });
+  if (p === '/api/telas/queue') {
+    const f = Object.assign({ current: null, last: [] }, est.fila || {});
+    // o painel de senha: as filas (byService) e os pedidos do dia (preparando, o mais antigo primeiro; prontos, o mais novo)
+    if (est.painelSenha) {
+      f.byService = [{ id: 1, name: 'Atendimento', color: '#2563eb', current: f.current, waiting: 3 }, { id: 2, name: 'Caixa', color: '#16a34a', current: null, waiting: 1 }];
+      f.waiting = { total: 4, byRisk: null, avgWaitMin: 6 };
+      if (est.pedidos.length) f.orders = { preparing: est.pedidos.filter((x) => x.status === 'preparing'), ready: est.pedidos.filter((x) => x.status === 'ready').sort((a, b) => b.at - a.at) };
+    }
+    return json(res, 200, f);
+  }
   if (p === '/api/telas/heartbeat' && req.method === 'POST') {
     const b = (await lerCorpo(req)) || {};
     tela.ultimo = Object.assign({ em: Date.now() }, b);
@@ -398,6 +414,10 @@ function painel(res) {
 <p>Corromper: ${est.corromper || 'nada'} · <a href="/teste/corromper">parar de corromper</a>
  · Lentidão: ${est.lentidao} ms · <a href="/teste/lento?ms=150">lento</a> <a href="/teste/lento?ms=0">normal</a>
  · <a href="/teste/alerta">alerta</a> <a href="/teste/alerta?fim=1">tirar alerta</a> · <a href="/teste/chave">gerar chave</a></p>
+<p>Painel de senha: <b>${est.painelSenha || 'desligado'}</b> · ${['queue', 'queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list', 'queue-lateral', 'queue-pedidos', 'queue-clinica', 'queue-classica'].map((l) => `<a href="/teste/painel-senha?layout=${l}">${l}</a>`).join(' ')} <a href="/teste/painel-senha">desligar</a>
+ · <a href="/teste/chamar?senha=A0${Math.floor(Math.random() * 90 + 10)}&guiche=Guich%C3%AA%203">chamar senha</a>
+ · pedidos: ${est.pedidos.map((x) => `${x.code} (${x.status === 'ready' ? 'pronto' : 'preparando'}) <a href="/teste/pedido?code=${x.code}&pronto=1">pronto</a> <a href="/teste/pedido?code=${x.code}&entregue=1">entregue</a>`).join(' · ') || 'nenhum'}
+ <a href="/teste/pedido?code=${40 + est.pedidos.length + 1}">+ novo pedido</a></p>
 <h3>Códigos esperando</h3><ul>${pares}</ul>
 <h3>Telas</h3><table><tr><th>id</th><th>nome</th><th>último sinal</th><th>estado</th><th>rev</th><th>chegando</th><th>plataforma</th><th>exibição</th></tr>${telas}</table>
 <h3>Chaves</h3><p>${[...est.chaves.entries()].map(([k, u]) => k + (u ? ' (usada)' : '')).join(', ') || '—'}</p>
@@ -431,6 +451,16 @@ function controle(req, res, url) {
     return volta();
   }
   if (p === '/teste/tipos') { est.tipos = ['lateral', 'cheia', 'sobre', 'formas', 'provedor', 'clima', 'hdmi', 'senha'].includes(q.get('modo')) ? q.get('modo') : null; est.versao++; registrar('todos os tipos: ' + (est.tipos || 'desligado')); return volta(); }
+  if (p === '/teste/painel-senha') { est.painelSenha = /^queue(-[a-z]+)?$/.test(q.get('layout') || '') ? q.get('layout') : null; est.versao++; registrar('painel de senha: ' + (est.painelSenha || 'desligado')); return volta(); }
+  if (p === '/teste/pedido') {
+    const code = String(q.get('code') || '').toUpperCase();
+    let x = est.pedidos.find((o) => o.code === code);
+    if (!x) { x = { id: proxId++, code, status: 'preparing', at: Date.now() }; est.pedidos.push(x); }
+    if (q.get('pronto') === '1') { x.status = 'ready'; x.at = Date.now(); }
+    if (q.get('entregue') === '1') est.pedidos = est.pedidos.filter((o) => o !== x);
+    registrar('pedido ' + code + ': ' + (est.pedidos.includes(x) ? x.status : 'entregue'));
+    return volta();
+  }
   if (p === '/teste/tema') { est.tema = { color: q.get('cor') || '#6d28d9', mode: q.get('modo') === 'light' ? 'light' : 'dark' }; est.versao++; return volta(); }
   if (p === '/teste/itens.json') return json(res, 200, { itens: itensTipos(arquivo, Date.now()), tema: est.tema, tz: tzLocal() });
   if (p === '/teste/previa-painel' || p === '/teste/previa-tv' || p === '/teste/comparar') {

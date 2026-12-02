@@ -76,8 +76,147 @@
       ytFrames.forEach(function (f) { try { f.contentWindow.postMessage({ telasVolume: Math.round(vol), mudo: calado || !!ctx.mudo || ctx.volume === 0 }, '*'); } catch (e) { /* carregando */ } });
     }
 
+    // ---- o painel de senha em tela cheia (01/12): o layout de senha da unidade (queue, queue-pedidos, queue-clinica…), com
+    // o desenho da prévia do painel (TelasPrevia.tvPreview, o mesmo do painel e do app Android). O vídeo de exemplo da prévia
+    // fica vazio e, por cima dele, uma zona de vídeo de verdade (o ao vivo, os vídeos guardados ou o YouTube); a faixa de
+    // avisos rola. O app atualiza a fila (senha(estado)) e o painel é redesenhado quando ela muda e a cada minuto (o relógio).
+    var painel = null;
+    var cartoes = N.cartoesProntos(8), cartaoTimer = null, prontosAntes = null;
+
+    function desenharPainel(prog, layout) {
+      var host = el('div', 'painel-senha');
+      // a margem da tela (menu → Tamanho da imagem): o painel inteiro menor, no meio de uma moldura preta
+      var jan = ctx.margem ? N.janelaMargem(ctx.margem()) : null;
+      if (jan) {
+        host.style.left = jan.offsetX + '%'; host.style.top = jan.offsetY + '%';
+        host.style.width = jan.scaleX + '%'; host.style.height = jan.scaleY + '%';
+        raizEl.style.background = '#000';
+      }
+      raizEl.appendChild(host);
+      var p = painel = { prog: prog, layout: layout, host: host, zona: null, ret: null, faixa: null, chaveFaixa: null, logo: null,
+        minuto: null, chave: null, tentativas: 0 };
+      // a logo (queue-lateral e queue-clinica): a cópia guardada no aparelho; sem ela, o nome da unidade
+      var m = prog.marca || {};
+      if (m.logo) ctx.url(m.logo.sha256).then(function (u) { if (u && painel === p) { p.logo = u; pintarPainel(true); } }, function () {});
+      else if (m.logoUrl && ctx.online && ctx.online()) p.logo = m.logoUrl;
+      if (layout !== 'queue-pedidos') cartoes.limpar();
+      pintarPainel(true);
+      // o relógio do painel: redesenha quando o minuto vira
+      enquantoNaTela(host, function () { if (painel === p && hhmm(ctx.agora(), prog.tz) !== p.minuto) pintarPainel(true); }, 5000);
+      if (cartoes.atual()) agendarCartao();
+    }
+
+    /** Redesenha o painel com a fila de agora (forcar: mesmo sem a fila ter mudado: relógio, logo, cartão). */
+    function pintarPainel(forcar) {
+      var p = painel;
+      if (!p) return;
+      var prog = p.prog;
+      var chave = JSON.stringify(filaAtual || null);
+      if (!forcar && chave === p.chave) return;
+      var W = p.host.offsetWidth, H = p.host.offsetHeight;
+      if (!W || !H) {
+        // a página ainda sem tamanho (desenhada antes de aparecer): tenta de novo logo depois
+        if (p.tentativas++ < 20) timers.push(setTimeout(function () { if (painel === p) pintarPainel(true); }, 250));
+        return;
+      }
+      p.chave = chave;
+      p.minuto = hhmm(ctx.agora(), prog.tz);
+      var emPe = H > W;
+      var atualCartao = cartoes.atual();
+      var cfg = N.dadosPainel(prog, filaAtual, { emPe: emPe, logo: p.logo, cartao: p.layout === 'queue-pedidos' && atualCartao ? atualCartao.code : null,
+        relogio: p.minuto, data: dataLonga(ctx.agora(), prog.tz) });
+      var n;
+      try { n = raiz.TelasPrevia.tvPreview(cfg); } catch (e) { if (ctx.aoErro) ctx.aoErro('painel de senha: ' + e.message); return; }
+      n.className += ' tv-cheia' + (emPe ? ' tv-empe' : '');
+      n.removeAttribute('role');
+      // as medidas da prévia (cqw/cqh viraram variáveis): 1% da largura e da altura do painel
+      n.style.setProperty('--cqw', W / 100 + 'px');
+      n.style.setProperty('--cqwp', W / 100 + 'px');
+      n.style.setProperty('--cqh', H / 100 + 'px');
+      // o vídeo de exemplo da prévia fica vazio: o conteúdo de verdade vai numa zona por cima, no mesmo lugar
+      var vid = n.querySelector('.vid');
+      if (vid) { vid.innerHTML = ''; vid.className += ' vid-tv'; }
+      var tk = n.querySelector('.tk');
+      p.host.innerHTML = '';
+      p.host.appendChild(n);
+      // a faixa de avisos: a que já está rolando continua no painel novo (os mesmos avisos), sem voltar ao começo
+      if (tk) {
+        var avisos = avisosDa(prog);
+        var chaveFaixa = avisos.map(function (a) { return a.texto; }).join('\n');
+        if (p.faixa && p.chaveFaixa === chaveFaixa) tk.parentNode.replaceChild(p.faixa, tk);
+        else {
+          tk.innerHTML = '';
+          tk.className += ' tk-tv';
+          p.faixa = tk; p.chaveFaixa = chaveFaixa;
+          if (avisos.length) faixa(tk, avisos, prog);
+        }
+      }
+      if (vid) {
+        // o vídeo sem altura própria (a prévia usa aspect-ratio, que as TVs de 2018–2020 não têm): 16:9 pela largura
+        if (vid.offsetHeight < vid.offsetWidth * 0.3) vid.style.height = Math.round(vid.offsetWidth * 9 / 16) + 'px';
+        conteudoPainel(p, vid);
+      }
+    }
+
+    /** A zona de vídeo de verdade no lugar do vídeo de exemplo (em % da tela); se o desenho mudou de lugar, ela acompanha. */
+    function conteudoPainel(p, vid) {
+      var x = 0, y = 0, e = vid;
+      while (e && e !== p.host) {
+        x += e.offsetLeft; y += e.offsetTop;
+        e = e.offsetParent;
+        if (e && e !== p.host) { x += e.clientLeft; y += e.clientTop; }
+      }
+      var RW = raizEl.offsetWidth || 1, RH = raizEl.offsetHeight || 1;
+      var r = { x: (p.host.offsetLeft + x) / RW * 100, y: (p.host.offsetTop + y) / RH * 100, w: vid.offsetWidth / RW * 100, h: vid.offsetHeight / RH * 100 };
+      var arred = function (v) { return Math.round(v * 100) / 100; };
+      r = { x: arred(r.x), y: arred(r.y), w: arred(r.w), h: arred(r.h) };
+      if (r.w <= 0 || r.h <= 0) return;
+      var pos = function (z) { z.style.left = r.x + '%'; z.style.top = r.y + '%'; z.style.width = r.w + '%'; z.style.height = r.h + '%'; };
+      if (!p.zona) {
+        p.zona = el('div', 'zona zona-video zona-painel');
+        pos(p.zona);
+        raizEl.appendChild(p.zona);
+        p.ret = r;
+        zonaVideo(p.zona, p.prog, p.ret);
+        return;
+      }
+      var mudou = ['x', 'y', 'w', 'h'].some(function (k) { return Math.abs(p.ret[k] - r[k]) > 0.2; });
+      if (!mudou) return;
+      pos(p.zona);
+      // o mesmo objeto: a próxima tentativa do ao vivo (e a reserva) já usam o lugar novo
+      p.ret.x = r.x; p.ret.y = r.y; p.ret.w = r.w; p.ret.h = r.h;
+      if (ctx.aoVivo && ctx.aoVivo.ativo() && ctx.aoVivo.posicionar) ctx.aoVivo.posicionar(p.ret);
+    }
+
+    /** Os pedidos que ficaram prontos desde a leitura anterior: o cartão grande (um de cada vez) e o aviso (bipe e voz). */
+    function pedidosProntos(estado) {
+      var r = N.novosProntos(prontosAntes, estado);
+      prontosAntes = r.ids;
+      r.sairam.forEach(function (id) { cartoes.tirar(id); });
+      if (!painel || painel.layout !== 'queue-pedidos') return;
+      cartoes.definirSegundos(painel.prog.fila && painel.prog.fila.pedidos ? painel.prog.fila.pedidos.seconds : 8);
+      var mudou = false;
+      r.novos.forEach(function (x) { if (cartoes.por(x, Date.now())) mudou = true; });
+      if (mudou) mostrarCartao();
+    }
+    function mostrarCartao() {
+      pintarPainel(true);
+      var a = cartoes.atual();
+      if (a && ctx.aoPedidoPronto) ctx.aoPedidoPronto(a);
+      agendarCartao();
+    }
+    function agendarCartao() {
+      clearTimeout(cartaoTimer);
+      if (!cartoes.atual()) return;
+      cartaoTimer = setTimeout(function () {
+        cartaoTimer = null;
+        if (cartoes.avancar(Date.now())) { if (painel) mostrarCartao(); } else agendarCartao();
+      }, Math.max(100, cartoes.ate() - Date.now() + 50));
+    }
+
     function limpar() {
       filaEls = [];
+      painel = null;
       timers.forEach(function (t) { clearTimeout(t); clearInterval(t); });
       timers = [];
       videos.forEach(function (v) { try { v.pause(); v.removeAttribute('src'); v.load(); } catch (e) { /* nada */ } });
@@ -886,6 +1025,10 @@
       atual = { prog: prog, bloco: bloco };
       raizEl.style.background = (bloco && bloco.layout.fundo) || prog.marca.fundo || '#000';
       if (!bloco) {
+        // o painel de senha da unidade (layout queue-*, com a senha ligada): a tela inteira (como o Android, a grade da TV
+        // Corporativa no ar vence)
+        var lay = N.painelSenha(prog);
+        if (lay && raiz.TelasPrevia && raiz.TelasPrevia.tvPreview) { desenharPainel(prog, lay); return; }
         // sem TV Corporativa/grade: tela cheia com o vídeo (como o layout `full` do Android) e os avisos embaixo
         var z = el('div', 'zona');
         z.style.left = '0'; z.style.top = '0'; z.style.width = '100%';
@@ -948,8 +1091,17 @@
       mostrar: mostrar,
       calar: calar,
       abaixar: abaixar,
-      temSenha: function () { return filaEls.length > 0; },
-      senha: function (estado) { filaAtual = estado || null; filaEls.forEach(pintarSenha); },
+      /** Há senha na tela (a zona de senha da grade ou o painel de senha em tela cheia)? O app só lê a fila nesse caso. */
+      temSenha: function () { return filaEls.length > 0 || !!painel; },
+      senha: function (estado, primeira) {
+        filaAtual = estado || null;
+        if (primeira) prontosAntes = null;
+        filaEls.forEach(pintarSenha);
+        pedidosProntos(filaAtual);
+        pintarPainel(false);
+      },
+      /** O painel de senha em tela cheia agora ('queue-pedidos'…) ou null. */
+      painelSenha: function () { return painel ? painel.layout : null; },
       // limpar por fora (tela revogada, TV desligada pelo horário, conteúdo apagado) para também o ao vivo
       limpar: function () { limpar(); if (ctx.aoVivo) ctx.aoVivo.parar(); if (ctx.radio) ctx.radio.parar(); semHdmi(atual && atual.prog); },
       atual: function () { return atual; }

@@ -191,6 +191,10 @@ test('plano do cliente final: sem Senhas as rotas de senha recusam e a TV não r
     assert.equal(t2.status, 201, JSON.stringify(t2.data));
     const totemTok = t2.data.url.split('/').slice(-2)[0];
     assert.equal((await anon('GET', '/api/totem', undefined, { authorization: `Bearer ${totemTok}` })).status, 200);
+    // o relatório da conta sem o modo prefeitura: a coluna é "Unidade" (no CSV também), nunca "Repartição"
+    const csvU = await com('GET', '/api/tvcorp/rede/queue/report?format=csv');
+    assert.equal(csvU.status, 200, String(csvU.data));
+    assert.match(csvU.data, /Dia;Unidade;Fila;Letra;Senhas emitidas/); assert.doesNotMatch(csvU.data, /Repartição/);
 
     // a TV: sem Senhas, a senha vai desligada (o layout de senha vira "full") e a fila vem vazia
     await sleep(2100);

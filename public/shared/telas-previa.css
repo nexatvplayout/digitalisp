@@ -225,7 +225,9 @@
 .tv-previa.qx .qpn b { font-weight: 900; font-size: 5.4cqw; line-height: 1.1; }
 .tv-previa.qx .qpe { grid-column: 1 / -1; font-size: 2cqw; opacity: .7; }
 .tv-previa.qx .qready { position: relative; background: #fff6cc; color: #15803d; padding: 1.6cqw 2cqw 1.6cqw 3cqw; display: flex; flex-direction: column; gap: 1cqw; min-height: 0; }
-.tv-previa.qx .qready::before { content: ''; position: absolute; left: -1.2cqw; top: 0; bottom: 0; width: 2.4cqw; background: radial-gradient(circle at 0 50%, #ede7fb 1.15cqw, transparent 1.2cqw) 0 0 / 2.4cqw 2.4cqw repeat-y, radial-gradient(circle at 100% 50%, #fff6cc 1.15cqw, transparent 1.2cqw) 0 1.2cqw / 2.4cqw 2.4cqw repeat-y; }
+.tv-previa.qx .qready::before { content: ''; position: absolute; left: -1.2cqw; top: 0; bottom: 0; width: 2.4cqw; background: radial-gradient(circle at 50% 25%, #fff6cc 1.05cqw, transparent 1.1cqw) 0 0 / 2.4cqw 4.4cqw repeat-y, radial-gradient(circle at 50% 75%, #ede7fb 1.05cqw, transparent 1.1cqw) 0 0 / 2.4cqw 4.4cqw repeat-y; }
+/* (a borda ondulada, como a do Android: meias-luas do PRONTO entrando no PREPARANDO e vice-versa, centradas na divisa; as de
+   antes ficavam cada uma do seu lado, cor sobre a mesma cor, e a onda não aparecia) */
 .tv-previa.qx .qrn { display: flex; flex-direction: column; gap: .4cqw; }
 .tv-previa.qx .qrn b { font-weight: 900; font-size: 5cqw; line-height: 1.1; } .tv-previa.qx .qrn b.qr1 { font-size: 8cqw; }
 .tv-previa.qx .qbanda { grid-column: 1 / -1; background: #facc15; color: #1a1a1a; font-weight: 700; font-size: 1.8cqw; padding: .8cqw 2cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

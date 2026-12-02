@@ -42,6 +42,11 @@ node apps-tv/teste/servidor-falso.js
   na grade da tela; `/teste/tema?cor=%2315803d&modo=light` troca o tema.
 
 - A tela: <http://localhost:8787/?servidor=http://localhost:8787> (no navegador o vídeo é sempre **mudo**; `&som=1` liga).
+- **Painel de senha em tela cheia** (1.0.40): no painel falso, "Painel de senha" escolhe um dos 14 layouts (`queue`,
+  `queue-pedidos`, `queue-clinica`, `queue-classica`…); "chamar senha" chama e "+ novo pedido" / "pronto" / "entregue" mexem
+  nos pedidos (o cartão "Ficou pronto!" aparece pelos segundos do painel). Sem a grade da TV Corporativa no ar, a TV com
+  layout de senha mostra o painel (o desenho é o `tvPreview` da prévia, `public/shared/telas-previa.js`) com o conteúdo de
+  verdade (ao vivo, vídeos guardados ou YouTube) no lugar do vídeo, a faixa rolando e a voz/bipe da chamada (callSound).
 - O "painel" falso: <http://localhost:8787/teste/painel>: aprovar o código da TV, cortar e religar a rede, virar a grade
   em 1 ou 2 minutos, publicar imagem nova (inteira ou corrompida), deixar o download lento, alerta em tela cheia.
 - Ajustes escondidos na tela: **↑ ↑ ↓ ↓ OK** no controle (ou a tecla INFO): servidor, programação, espaço, último erro.
