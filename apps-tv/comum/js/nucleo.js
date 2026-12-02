@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.40';
+  var VERSAO = '1.0.41';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -1144,6 +1144,8 @@
         title: f.titulo || 'Atendimento',
         now: cur ? [cur.ticket, cur.desk] : ['—', ''],
         nowRisk: cur ? cur.risk : null, nowPrio: cur ? cur.prio : false, nowTime: cur ? horaMinuto(cur.at, tz) : '', nowService: cur ? cur.service : '',
+        // o nome de quem foi chamado, escrito embaixo da senha (como no Android), só com "mostrar o nome" ligado
+        nowName: cur && f.mostrarNome && cur.name ? cur.name : '',
         rows: anteriores.map(linha),
         last: anteriores.map(function (c) { return c.ticket; }),
         services: filas.map(function (s) { return { name: s.name, ticket: s.ticket, desk: s.desk, color: s.color, hot: s.hot }; }),

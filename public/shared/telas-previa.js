@@ -73,7 +73,7 @@ function queueOf(c) {
   const serving = q.serving || [];
   return [
     h('div', 'qp', h('div', 'qt', q.title || 'Chamada de senha'),
-      h('div', 'qrow', h('div', `qn${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('div', 'qc', cur.ticket), h('div', 'qg', cur.desk)),
+      h('div', 'qrow', h('div', `qn${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('div', 'qc', cur.ticket), nm(cur), h('div', 'qg', cur.desk)),
         h('div', 'qlc', h('div', 'qt', 'Últimas chamadas'), rows.slice(0, 4).map((r) => box(r)))),
       serving.length ? h('div', 'qsv', h('span', 'qt', 'Em atendimento'), serving.slice(0, 3).map((r) => box(r, 'sm')), serving.length > 3 ? h('span', 'qmore', `+${serving.length - 3} em atendimento`) : null) : null,
       risks),
@@ -87,10 +87,12 @@ const RISK_WORDS = { vermelho: 'EMERGÊNCIA', laranja: 'MUITO URGENTE', amarelo:
 function qData(c) {
   const q = c.queue || {};
   const now = q.now || ['—', ''];
-  const cur = { ticket: now[0], desk: now[1] || '', risk: q.nowRisk || null, prio: Boolean(q.nowPrio), time: q.nowTime || '', service: q.nowService || '' };
+  const cur = { ticket: now[0], desk: now[1] || '', risk: q.nowRisk || null, prio: Boolean(q.nowPrio), time: q.nowTime || '', service: q.nowService || '', name: q.nowName || '' };
   const rows = q.rows || (q.last || []).map((t) => ({ ticket: t, desk: '', time: '', risk: null }));
   return { q, cur, rows, services: q.services || [] };
 }
+/** O nome de quem foi chamado (só vem com "mostrar o nome" ligado na senha), embaixo da senha atual. */
+const nm = (cur) => (cur.name ? h('div', 'qnm', cur.name) : null);
 /** O tipo da senha em palavras: o nível do risco (nunca o motivo da triagem), PREFERENCIAL ou NORMAL. */
 const kindOf = (r, fallback = 'NORMAL') => (r.risk ? RISK_WORDS[r.risk] : r.prio ? 'PREFERENCIAL' : fallback);
 /** Uma senha numa caixa: o código grande e o local embaixo; a faixa da cor do risco à esquerda. */
@@ -98,11 +100,11 @@ const box = (r, cls = '', withKind = false) => h('div', `qb${r.risk ? ` rk rk-${
   withKind ? h('span', 'qbk', kindOf(r)) : null, h('b', 'qbt', r.ticket), r.desk ? h('span', 'qbd', r.desk) : null, r.time ? h('span', 'qbh', r.time) : null);
 /** O cartão grande da senha atual, com o fundo da cor do risco (texto legível em cada cor: classes rkbg-*). */
 const bigCard = (cur, extra = null, fallback = 'SENHA') => h('div', `qcur${cur.risk ? ` rkbg-${cur.risk}` : ''}`,
-  h('div', 'qk', kindOf(cur, fallback)), h('div', 'qct', cur.ticket), cur.desk ? h('div', 'qcd', cur.desk) : null, extra ? h('div', 'qcx', extra) : null);
+  h('div', 'qk', kindOf(cur, fallback)), h('div', 'qct', cur.ticket), nm(cur), cur.desk ? h('div', 'qcd', cur.desk) : null, extra ? h('div', 'qcx', extra) : null);
 const clockBox = (c) => h('div', 'qclk', h('b', '', c.clock || nowClock()), h('span', '', c.date || nowDate()));
 const header = (c) => h('div', 'qhd', h('div', 'qhn', c.office || c.side?.title || 'Repartição'), clockBox(c));
 const table = (rows, cur, n) => h('div', 'qtab', h('div', 'qtr qth', h('span', '', 'SENHA'), h('span', '', 'GUICHÊ')),
-  cur ? h('div', `qtr qtnow${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('b', '', cur.ticket), h('b', '', cur.desk)) : null,
+  cur ? h('div', `qtr qtnow${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('b', '', cur.name ? `${cur.ticket} · ${cur.name}` : cur.ticket), h('b', '', cur.desk)) : null,
   rows.slice(0, n).map((r) => h('div', `qtr${r.risk ? ` rk rk-${r.risk}` : ''}`, h('span', '', r.ticket), h('span', '', r.desk || '—'))));
 /** "Guichê 3" -> { word: 'GUICHÊ', num: '3' }; "Consultório 12" -> CONSULTÓRIO e 12; sem número: LOCAL e o texto. */
 export function deskSplit(desk) {
@@ -120,13 +122,13 @@ function queueBoard(c, layout) {
   switch (layout) {
     case 'queue-table': return [vid(), table(rows, cur, 4), h('div', 'qfoot', tickerOf(c), clockBox(c))];
     case 'queue-big': return [
-      h('div', 'qbig', h('div', 'qk', kindOf(cur, title.toUpperCase())), h('div', 'qlab', 'SENHA'), h('div', `qbb${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), h('div', 'qlab', 'GUICHÊ'), h('div', 'qbb qbbd', cur.desk || '—')),
+      h('div', 'qbig', h('div', 'qk', kindOf(cur, title.toUpperCase())), h('div', 'qlab', 'SENHA'), h('div', `qbb${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), nm(cur), h('div', 'qlab', 'GUICHÊ'), h('div', 'qbb qbbd', cur.desk || '—')),
       table(rows, null, 6)];
     case 'queue-cards': return [header(c), h('div', 'qmid', vid(), bigCard(cur)), h('div', 'qstrip', h('div', 'qt', 'ÚLTIMAS SENHAS'), h('div', 'qcards', rows.slice(0, 5).map((r) => box(r))))];
     case 'queue-header': return [header(c), h('div', 'qmid', bigCard(cur, 'Dirija-se ao local indicado'), h('div', 'qcol', h('div', 'qt', 'ÚLTIMAS CHAMADAS'), rows.slice(0, 3).map((r) => box(r, 'row')), vid()))];
     case 'queue-info': return [
       h('div', 'qleft', h('div', 'qhn', c.office || c.side?.title || 'Repartição'), clockBox(c), vid()),
-      h('div', 'qbands', h('div', `qband${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qbl', 'SENHA'), h('b', 'qbv big', cur.ticket)),
+      h('div', 'qbands', h('div', `qband${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qbl', 'SENHA'), h('b', 'qbv big', cur.ticket), nm(cur)),
         h('div', 'qband', h('span', 'qbl', 'ATENDIMENTO'), h('b', 'qbv', cur.service || kindOf(cur, title))),
         h('div', 'qband', h('span', 'qbl', 'LOCAL'), h('b', 'qbv', cur.desk || '—')),
         h('div', 'qcards', rows.slice(0, 4).map((r) => box(r, 'sm'))))];
@@ -139,14 +141,14 @@ function queueBoard(c, layout) {
     case 'queue-grid': return [vid(), h('div', 'qgrid', services.slice(0, 8).map((s, i) => h('div', `qcell ${svClass(s, i)}`, h('div', 'qsn', s.name), h('b', 'qcv', s.ticket || '—'), h('span', 'qcd', s.desk || '')))), h('div', 'qfoot2', h('span', '', c.date || nowDate()), h('b', '', c.clock || nowClock()))];
     case 'queue-list': return [
       h('div', 'qleft', h('div', 'qhn', c.office || c.side?.title || 'Repartição'), h('div', 'qt', 'ÚLTIMAS CHAMADAS'), rows.slice(0, 4).map((r) => box(r, 'row', true))),
-      h('div', 'qright', h('div', `qbar${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket), h('span', 'qcd', cur.desk)), vid()),
+      h('div', 'qright', h('div', `qbar${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket), nm(cur), h('span', 'qcd', cur.desk)), vid()),
       h('div', 'qfoot', tickerOf(c), clockBox(c))];
     case 'queue-lateral': {
       // 29/11: logo, SENHA e GUICHÊ numa coluna à esquerda; o vídeo grande; a faixa SENHAS CHAMADAS embaixo
       const m = /^(.*?)\s*(\d+[A-Za-z]?)$/.exec(cur.desk || '');
       return [
         h('div', 'qside', logoOf(c, title),
-          h('div', `qsen${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket)),
+          h('div', `qsen${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket), nm(cur)),
           h('div', 'qgui', h('span', 'qk', (m ? m[1] : '') || 'Local'), h('b', 'qgn', m ? m[2] : (cur.desk || '—')))),
         vid(),
         h('div', 'qchamadas', h('div', 'qcl', 'SENHAS CHAMADAS'), h('div', 'qcards', rows.slice(0, 5).map((r) => box(r, 'row'))))];
@@ -173,11 +175,11 @@ function queueBoard(c, layout) {
       return [
         h('div', 'qcside', logoOf(c, title), h('div', 'qctit', 'ÚLTIMAS CHAMADAS'),
           rows.slice(0, 4).map((r) => h('div', 'qcrow', pills(r), h('div', 'qcnums', h('b', 'qmono', r.ticket), h('b', 'qmono', deskSplit(r.desk).num))))),
-        h('div', 'qcmain', h('div', 'qctop', pills(cur), h('div', 'qcbig', h('b', `qmono${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), h('b', 'qmono', d.num))), vid())];
+        h('div', 'qcmain', h('div', 'qctop', pills(cur), h('div', 'qcbig', h('b', `qmono${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), h('b', 'qmono', d.num))), nm(cur), vid())];
     }
     case 'queue-classica': return [
       // 01/12: fundo na cor do tema com moldura amarela; SENHA em amarelo-limão e as últimas à esquerda; conteúdo à direita
-      h('div', 'qcls', h('div', 'qclab', 'SENHA'), h('div', `qclnum${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), h('div', 'qcldesk', cur.desk || ''),
+      h('div', 'qcls', h('div', 'qclab', 'SENHA'), h('div', `qclnum${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), nm(cur), h('div', 'qcldesk', cur.desk || ''),
         h('div', 'qclab qclab2', 'ÚLTIMAS CHAMADAS'), rows.slice(0, 4).map((r) => h('div', 'qclrow', h('b', '', r.ticket), h('span', '', r.desk || '—')))),
       vid(), h('div', 'qfoot', tickerOf(c), clockBox(c))];
     default: return queueOf(c);

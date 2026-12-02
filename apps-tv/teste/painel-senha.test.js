@@ -188,3 +188,18 @@ test('o CSS dos painéis vai junto no previa.css, com a grade e sem o gap solto'
   const tela = fs.readFileSync(path.join(__dirname, '..', 'comum', 'js', 'tela.js'), 'utf8');
   assert.ok(/TelasPrevia\.tvPreview\(cfg\)/.test(tela) && /zonaVideo\(p\.zona, p\.prog, p\.ret\)/.test(tela));
 });
+
+test('mostrar o nome: com a opção ligada, o nome de quem foi chamado aparece escrito embaixo da senha em todos os layouts com senha', { skip: !P && 'esbuild-wasm não instalado' }, () => {
+  const comNome = Object.assign({}, ESTADO, { current: Object.assign({}, ESTADO.current, { name: 'Maria S.' }) });
+  const ligado = N.lerConfig(Object.assign({}, CFG, { queue: Object.assign({}, CFG.queue, { showName: true }) }));
+  const desligado = N.lerConfig(CFG);
+  assert.strictEqual(N.dadosPainel(ligado, comNome, {}).queue.nowName, 'Maria S.');
+  assert.strictEqual(N.dadosPainel(desligado, comNome, {}).queue.nowName, '', 'desligado: o nome não vai para a tela');
+  for (const k of N.LAYOUTS_SENHA) {
+    if (k === 'queue-pedidos' || k === 'queue-duo' || k === 'queue-grid') continue; // pedidos e filas lado a lado não têm a senha atual
+    const n = P.tvPreview(N.dadosPainel(Object.assign({}, ligado, { layout: k }), comNome, {}));
+    assert.ok(n.textContent.includes('Maria S.'), k + ': o nome na tela');
+    assert.ok(n.textContent.includes('A012'), k + ': a senha continua');
+  }
+  assert.ok(!P.tvPreview(N.dadosPainel(Object.assign({}, desligado, { layout: 'queue-big' }), comNome, {})).textContent.includes('Maria'));
+});

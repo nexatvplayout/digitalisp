@@ -261,3 +261,6 @@
 .tv-previa.qx .qcldesk { font-weight: 700; font-size: 3cqw; }
 .tv-previa.qx .qclrow { display: flex; justify-content: space-between; font-size: 2.2cqw; } .tv-previa.qx .qclrow b { color: #e6ff3f; }
 .tv-previa.l-queue-classica .qfoot .tk { background: rgba(0,0,0,.25); }
+/* o nome de quem foi chamado, embaixo da senha atual (só com "mostrar o nome" ligado na senha) */
+.tv-previa .qnm { font-weight: 800; font-size: 3.2cqw; line-height: 1.1; text-align: center; overflow-wrap: anywhere; }
+.tv-previa.up .qnm { font-size: 5.6cqw; }
