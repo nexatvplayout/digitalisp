@@ -227,6 +227,30 @@ test('Senhas: a visão geral soma o dia; o guichê chama a próxima; os pedidos 
   senhas.default.leave();
 });
 
+test('Senhas sem o modo prefeitura: o relatório fala em "Unidade" (nunca "Repartição"); o modelo Lanchonete monta o modo Pedidos', async () => {
+  await senhas.default.load('relatorios', { prefix: '/api/tvcorp/rede' });
+  const r = texto(snPanel);
+  assert.match(r, /\bUnidade\b/); assert.match(r, /Todas as unidades/); assert.ok(!/Repartição|repartições/.test(r), r.slice(0, 300));
+  assert.ok(snPanel.all((n) => n.attrs['aria-label'] === 'Unidade').length, 'o seletor da unidade');
+  senhas.default.leave();
+
+  await senhas.default.load('rapido', { prefix: '/api/tvcorp/rede' });
+  const lan = snPanel.all((n) => n.tagName === 'BUTTON' && /\bLanchonete\b/.test(n.textContent) && /painel Pedidos na TV/.test(n.textContent))[0];
+  assert.ok(lan, 'o botão do modelo Lanchonete');
+  chamadas.length = 0;
+  await lan.listeners.click[0]();
+  const feitas = chamadas.join('\n');
+  assert.match(feitas, /POST \/api\/tvcorp\/rede\/offices\/1\/queue\/services \{"name":"Pedidos","prefix":"P","priority":false\}/);
+  assert.match(feitas, /PUT \/api\/tvcorp\/rede\/offices\/1\/queue\/config \{"title":"Pedidos"[^\n]*"voice":true/);
+  assert.match(feitas, /PUT \/api\/tvcorp\/rede\/offices\/1\/queue\/orders\/config \{"title":"Ficou pronto!"[^\n]*"seconds":8\}/);
+  assert.match(feitas, /PATCH \/api\/tvcorp\/rede\/offices\/1 \{"config":\{"layout":"queue-pedidos"\}\}/);
+  // os outros modelos seguem sem mexer no layout nem nos pedidos
+  chamadas.length = 0;
+  await snPanel.all((n) => n.tagName === 'BUTTON' && /Lotérica/.test(n.textContent))[0].listeners.click[0]();
+  assert.ok(!chamadas.some((c) => /orders\/config|PATCH \/api\/tvcorp\/rede\/offices\/1 /.test(c)), chamadas.join('\n'));
+  senhas.default.leave();
+});
+
 test('módulo Aviso geral: cada sub-tela abre e o modelo pronto preenche o formulário', async () => {
   for (const s of AVISOS) {
     await avisos.default.load(s);

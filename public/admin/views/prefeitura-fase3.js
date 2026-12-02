@@ -54,6 +54,9 @@ const classSelect = (sel = 'utilidade') => el('select', { 'aria-label': 'Classif
 const day = (ms) => new Intl.DateTimeFormat('en-CA', { timeZone: 'America/Sao_Paulo', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date(ms));
 const brDay = (d) => String(d || '').split('-').reverse().join('/');
 const minutes = (v) => (v == null ? '—' : `${String(v).replace('.', ',')} min`);
+/** Repartição (Painel da Prefeitura, /api/prefeitura) ou unidade (as contas sem o modo prefeitura, /api/tvcorp/rede). */
+export const officeWord = (prefixOrBase) => (String(prefixOrBase || '').startsWith('/api/prefeitura') ? 'repartição' : 'unidade');
+const cap = (s) => s.charAt(0).toUpperCase() + s.slice(1);
 export const ART37 = 'Lembrete (Constituição, art. 37, §1º): a publicidade dos atos e das campanhas dos órgãos públicos é educativa, informativa ou de orientação social, sem nomes, símbolos ou imagens que caracterizem promoção pessoal de autoridades ou servidores.';
 
 /** O aviso do período eleitoral no alto do painel. */
@@ -75,6 +78,7 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura', o
   const q = await api(`${prefix}/offices/${o.id}/queue`);
   const base = `${prefix}/offices/${o.id}/queue`;
   const again = () => paintQueueOffice(box, ui, o, prefix, opts);
+  const pal = officeWord(prefix);
   const c = q.config;
   const title = el('input', { type: 'text', maxlength: String(LIMITS.queueTitle), value: c.title });
   const chk = (v) => el('input', { type: 'checkbox', checked: v });
@@ -90,17 +94,22 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura', o
   // DIGITAL ISP · começar rápido: o segmento cria as filas e ajusta o painel (o resto fica em "Mais opções")
   const aplicarModelo = (m) => guard(async () => {
     const falta = filasQueFaltam(m, q.services);
-    if (q.services.length && !confirm(`Usar o modelo "${m.label}"? ${falta.length ? `Entram as filas: ${falta.map((s) => `${s.prefix} (${s.name})`).join(', ')}.` : 'As filas dele já existem.'} As filas que já estão aqui continuam.`)) return;
+    if (q.services.length && !confirm(`Usar o modelo "${m.label}"? ${falta.length ? `Entram as filas: ${falta.map((s) => `${s.prefix} (${s.name})`).join(', ')}.` : 'As filas dele já existem.'} As filas que já estão aqui continuam.${m.layout ? ` O painel da TV desta ${pal} passa a ser o de Pedidos.` : ''}`)) return;
     for (const s of falta) await api(`${base}/services`, { method: 'POST', body: { name: s.name, prefix: s.prefix, priority: s.priority } });
     await api(`${base}/config`, { method: 'PUT', body: { title: m.title, ratio: c.ratio, voice: m.voice, showName: c.showName, risk: m.risk, print: m.print } });
-    toast(`Pronto: senha de ${m.label.toLowerCase()} configurada. Abra o link do totem na entrada e o do guichê no computador do atendente.`);
+    // o modo Pedidos (Lanchonete): os textos do cartão "pronto" e da faixa, e o painel "Pedidos" (queue-pedidos) na TV da unidade
+    if (m.orders) await api(`${base}/orders/config`, { method: 'PUT', body: { ...m.orders } });
+    if (m.layout) await api(`${prefix}/offices/${o.id}`, { method: 'PATCH', body: { config: { layout: m.layout } } });
+    toast(m.layout
+      ? `Pronto: modo Pedidos configurado. A TV da ${pal} mostra PREPARANDO | PRONTO (se o grupo ou a própria tela tiver outro layout, troque lá para "Pedidos"). Lance os pedidos em Senhas → Pedidos ou no link do guichê.`
+      : `Pronto: senha de ${m.label.toLowerCase()} configurada. Abra o link do totem na entrada e o do guichê no computador do atendente.`);
     await again();
   });
   const rapido = el('div', { class: 'pf-senha-rapido' },
     el('div', { class: 'label', text: q.services.length ? 'Trocar ou completar pelo modelo do segmento' : 'Começar rápido: escolha o seu tipo de atendimento' }),
     el('p', { class: 'dim small', text: 'Um clique cria as filas certas (com a senha prioritária da lei onde precisa), liga a voz e a impressão no totem e gera os links do totem e do guichê. Dá para mudar tudo depois.' }),
     el('div', { class: 'pf-senha-modelos' }, ...SENHA_MODELOS.map((m) => el('button', { class: 'pf-senha-modelo', type: 'button', title: m.desc, onclick: aplicarModelo(m) },
-      el('span', { class: 'pf-sm-ic', text: m.icon }), el('b', { text: m.label }), el('span', { class: 'dim small', text: m.services.map((s) => s.name).join(' · ') })))));
+      el('span', { class: 'pf-sm-ic', text: m.icon }), el('b', { text: m.label }), el('span', { class: 'dim small', text: `${m.services.map((s) => s.name).join(' · ')}${m.layout ? ' · painel Pedidos na TV' : ''}` })))));
   const rows = q.services.map((s) => el('tr', { class: s.active ? '' : 'pf-gone' },
     el('td', {}, el('b', { text: s.prefix })), el('td', { text: s.name }), el('td', { text: s.priority ? `${s.prefix}P: com prioritária` : 'sem prioritária' }), el('td', { text: s.active ? 'ativa' : 'desativada' }),
     el('td', { class: 'pf-actions' },
@@ -135,7 +144,7 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura', o
   const secOrdem = () => [el('div', { class: 'label', text: 'Ordem de chamada: a intercalação das prioritárias e a classificação de risco' }), el('div', { class: 'pf-grid' }, campoRatio, campoRisco, salvarCfg())];
   const secTotem = () => [
     el('div', { class: 'label', text: '5. Totem: onde o cliente tira a senha (tablet ou tela de toque na entrada)' }),
-    el('p', { class: 'dim small', text: q.totem.on ? `Totem ligado desde ${ui.when(q.totem.at)}. O endereço não fica guardado: se perdeu, gere outro (o anterior deixa de valer). O endereço do totem só emite senha: não abre o link de controle nem vê a fila.` : 'O totem tem um endereço próprio, que só emite senha (não é o link de controle e não precisa da senha da repartição). A emissão tem freio contra abuso.' }),
+    el('p', { class: 'dim small', text: q.totem.on ? `Totem ligado desde ${ui.when(q.totem.at)}. O endereço não fica guardado: se perdeu, gere outro (o anterior deixa de valer). O endereço do totem só emite senha: não abre o link de controle nem vê a fila.` : `O totem tem um endereço próprio, que só emite senha (não é o link de controle e não precisa da senha da ${pal}). A emissão tem freio contra abuso.` }),
     el('div', { class: 'pf-btns left' },
       el('button', { class: 'btn', type: 'button', disabled: !q.enabled, onclick: guard(async () => {
         if (q.totem.on && !confirm('Gerar outro endereço? O totem que está aberto para de emitir senhas.')) return;
@@ -161,7 +170,7 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura', o
       q.guiche?.on ? el('button', { class: 'btn danger', type: 'button', onclick: guard(async () => { if (!confirm('Desligar o endereço do guichê?')) return; await api(`${base}/guiche`, { method: 'DELETE' }); toast('Endereço do guichê desligado.'); await again(); }) }, 'Desligar') : null),
     guicheBox];
   put(box,
-    q.enabled ? null : el('p', { class: 'pf-banner', text: 'A chamada de senha está desligada nesta repartição. Ligue o módulo "Chamada de senha" em Repartições → Editar.' }),
+    q.enabled ? null : el('p', { class: 'pf-banner', text: pal === 'repartição' ? 'A chamada de senha está desligada nesta repartição. Ligue o módulo "Chamada de senha" em Repartições → Editar.' : 'A chamada de senha está desligada nesta unidade. Ligue em Senhas → Configurações.' }),
     has('contadores') ? secContadores() : null,
     has('rapido') ? rapido : null,
     has('filas') ? secFilas() : null,
@@ -171,7 +180,7 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura', o
     parts?.has('ordem') ? secOrdem() : null,
     has('totem') ? secTotem() : null,
     has('guiche') ? secGuiche() : null,
-    parts ? null : el('p', { class: 'dim small', text: 'Emitir pela recepção, chamar, repetir, encaminhar e finalizar são feitos na página de controle da repartição (o link de controle, em Repartições).' }));
+    parts ? null : el('p', { class: 'dim small', text: pal === 'repartição' ? 'Emitir pela recepção, chamar, repetir, encaminhar e finalizar são feitos na página de controle da repartição (o link de controle, em Repartições).' : 'Emitir pela recepção, chamar, repetir, encaminhar e finalizar são feitos na página de controle da unidade (o link de controle) ou no menu Senhas → Guichês.' }));
   if (has('salas')) await paintRooms(roomsBox, ui, o, base);
   // DIGITAL ISP: os links ficam à vista (guardados no servidor); o que ainda não existe nasce sozinho ao abrir
   const L = q.links || {};
@@ -256,7 +265,7 @@ async function paintRooms(box, ui, o, base) {
     }) }, 'Gerar os links de todas as salas (com QR code)')),
     keyBox,
     gradeSalas,
-    el('p', { class: 'dim small', text: `Etapas do atendimento: ${r.upa.flow.length ? r.upa.flow.map((x) => x.name || r.services.find((y) => y.id === x.serviceId)?.name).join(' → ') : 'não configuradas'}. QR do acompanhante: ${r.upa.follow ? 'ligado' : 'desligado'}. As etapas, o QR, a espera estimada e os pedidos de apoio se configuram na página da repartição, aba Salas e consultórios.` }),
+    el('p', { class: 'dim small', text: `Etapas do atendimento: ${r.upa.flow.length ? r.upa.flow.map((x) => x.name || r.services.find((y) => y.id === x.serviceId)?.name).join(' → ') : 'não configuradas'}. QR do acompanhante: ${r.upa.follow ? 'ligado' : 'desligado'}. As etapas, o QR, a espera estimada e os pedidos de apoio se configuram na página de controle da ${officeWord(base)}, aba Salas e consultórios.` }),
     el('div', { class: 'pf-btns left' }, el('button', { class: 'btn', type: 'button', onclick: csv }, 'Indicadores dos últimos 7 dias (CSV)')),
     panicBox);
   // DIGITAL ISP: os pânicos acionados nas salas, com a gravação de 2 minutos (ouvir aqui) e o encerrar
@@ -277,7 +286,9 @@ export async function paintReport(box, ui, prefix = '/api/prefeitura') {
   if (!F.to) { F.to = today; F.from = day(Date.now() - 6 * 86400000); }
   const from = el('input', { type: 'date', value: F.from, max: today, 'aria-label': 'Primeiro dia' });
   const to = el('input', { type: 'date', value: F.to, max: today, 'aria-label': 'Último dia' });
-  const office = el('select', { 'aria-label': 'Repartição' }, ui.opt('', 'Todas as repartições', !F.reportOffice), ...d.offices.map((o) => ui.opt(o.id, o.name, String(o.id) === F.reportOffice)));
+  // sem o modo prefeitura (/api/tvcorp/rede) a conta tem unidades, não repartições
+  const pal = officeWord(prefix);
+  const office = el('select', { 'aria-label': cap(pal) }, ui.opt('', pal === 'repartição' ? 'Todas as repartições' : 'Todas as unidades', !F.reportOffice), ...d.offices.map((o) => ui.opt(o.id, o.name, String(o.id) === F.reportOffice)));
   const out = el('div', {});
   const query = () => `from=${F.from}&to=${F.to}${F.reportOffice ? `&officeId=${F.reportOffice}` : ''}`;
   const load = guard(async () => {
@@ -285,7 +296,7 @@ export async function paintReport(box, ui, prefix = '/api/prefeitura') {
     const r = await api(`${prefix}/queue/report?${query()}`);
     put(out, 
       el('p', { class: 'dim small', text: `De ${brDay(r.from)} a ${brDay(r.to)}: ${r.totals.issued} senha(s) emitida(s), ${r.totals.served} atendida(s), ${r.totals.noshow} não compareceram. O histórico fica ${r.keepDays} dias.` }),
-      r.rows.length ? ui.table(['Dia', 'Repartição', 'Fila', 'Emitidas', 'Prioritárias', 'Atendidas', 'Não compareceram', 'Espera média', 'Atendimento médio'], r.rows.map((x) => el('tr', {},
+      r.rows.length ? ui.table(['Dia', cap(pal), 'Fila', 'Emitidas', 'Prioritárias', 'Atendidas', 'Não compareceram', 'Espera média', 'Atendimento médio'], r.rows.map((x) => el('tr', {},
         el('td', { text: brDay(x.day) }), el('td', { text: x.office }), el('td', { text: `${x.service}${x.prefix ? ` (${x.prefix})` : ''}` }), el('td', { text: String(x.issued) }), el('td', { text: String(x.priority) }),
         el('td', { text: String(x.served) }), el('td', { text: String(x.noshow) }), el('td', { text: minutes(x.avgWaitMin) }), el('td', { text: minutes(x.avgServiceMin) }))))
         : el('p', { class: 'dim small', text: 'Nenhuma senha no período.' }));
