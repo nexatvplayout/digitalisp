@@ -10,7 +10,7 @@ const C = await import('../server/telas-core.js');
 const S = await import('../server/telas-senha-core.js');
 const AM = await import('../public/shared/telas-amostras.js');
 
-const NEW = ['queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list', 'queue-lateral'];
+const NEW = ['queue-table', 'queue-big', 'queue-cards', 'queue-header', 'queue-info', 'queue-mosaic', 'queue-duo', 'queue-grid', 'queue-list', 'queue-lateral', 'queue-pedidos', 'queue-clinica', 'queue-classica'];
 
 test('catálogo: as chaves novas pedem a chamada de senha, com nome e descrição curtos', () => {
   assert.deepEqual(TT.QUEUE_LAYOUT_KEYS, ['queue', ...NEW]);
@@ -22,7 +22,7 @@ test('catálogo: as chaves novas pedem a chamada de senha, com nome e descriçã
   }
   assert.equal(TT.isQueueLayout('side'), false); assert.equal(TT.isQueueLayout('queue-x'), false);
   // sem vídeo: só a senha gigante e as duas filas
-  assert.deepEqual(TT.LAYOUTS.filter((l) => l.queue && !l.video).map((l) => l.key), ['queue-big', 'queue-duo']);
+  assert.deepEqual(TT.LAYOUTS.filter((l) => l.queue && !l.video).map((l) => l.key), ['queue-big', 'queue-duo', 'queue-pedidos']);
   // tipos sem o módulo de senha não oferecem nenhum painel de senha
   assert.ok(!AM.layoutsFor('escola').some(TT.isQueueLayout));
   assert.ok(NEW.every((k) => AM.layoutsFor('upa').includes(k)));
@@ -98,11 +98,22 @@ test('prévia: cada layout novo desenha a senha atual, as anteriores em caixas, 
     assert.ok(n.className.includes(`l-${k}`) && n.classList.contains('qx') && n.classList.contains('th-verde') && n.classList.contains('th-light'), `${k}: ${n.className}`);
     const txt = n.textContent;
     if (k === 'queue-duo' || k === 'queue-grid') assert.ok(txt.includes('Clínica geral'), `${k}: o nome da fila`);
+    else if (k === 'queue-pedidos') assert.ok(txt.includes('PREPARANDO') && txt.includes('PRONTO'), `${k}: as duas colunas`);
     else assert.ok(txt.includes('C 047'), `${k}: a senha atual`);
     assert.equal(n.all('vid').length > 0, TT.LAYOUTS.find((l) => l.key === k).video, `${k}: vídeo`);
     assert.ok(new RegExp(`\\.l-${k}\\b`).test(css) || ['queue-header', 'queue-cards'].includes(k), `${k}: tem estilo`);
     assert.ok(!/dor no peito|febre/i.test(txt), 'nunca o motivo da triagem');
   }
+  // 01/12: os pedidos (a cor do tema só fora do azul de fábrica; o cartão do pronto), a clínica (pílulas e o número do guichê) e a clássica
+  const ped = P.tvPreview({ layout: 'queue-pedidos', queue: { orders: { preparing: ['51', '52'], ready: ['50'], title: 'Saiu!', hint: 'Retire no balcão', message: 'Promoção do dia' }, readyCard: '50' } });
+  assert.ok(ped.textContent.includes('51') && ped.textContent.includes('Promoção do dia') && ped.textContent.includes('Saiu!') && ped.textContent.includes('Retire no balcão'));
+  assert.equal(ped.all('qcard').length, 1); assert.equal(ped.classList.contains('qo-tema'), false);
+  assert.equal(P.tvPreview({ layout: 'queue-pedidos', theme: { color: '#15803d' } }).classList.contains('qo-tema'), true);
+  const cli = P.tvPreview({ layout: 'queue-clinica', queue: { now: ['A0011', 'Guichê 3'], nowService: 'Exames', rows: [{ ticket: 'A0010', desk: 'Consultório 12' }] } });
+  assert.ok(cli.textContent.includes('ÚLTIMAS CHAMADAS') && cli.textContent.includes('A0011') && cli.textContent.includes('CONSULTÓRIO') && cli.textContent.includes('12'));
+  assert.deepEqual(P.deskSplit('Guichê 3'), { word: 'GUICHÊ', num: '3' }); assert.deepEqual(P.deskSplit('Recepção'), { word: 'LOCAL', num: 'Recepção' }); assert.deepEqual(P.deskSplit('7'), { word: 'GUICHÊ', num: '7' });
+  const lat = P.tvPreview({ layout: 'queue-lateral', queue: { now: ['A 001', 'Guichê 3'] } });
+  assert.ok(lat.all('qgn')[0].textContent === '3', 'a senha ao lado separa o número do guichê');
   // UPA: a cor do risco no cartão grande (legível: classe rkbg-*) e o nível em palavras, nunca o problema
   const big = P.tvPreview({ ...AM.sampleFor('upa', 'queue-header'), office: 'UPA' });
   assert.equal(big.all('rkbg-amarelo').length, 1); assert.ok(big.textContent.includes('URGENTE'));

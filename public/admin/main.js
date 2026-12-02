@@ -2,9 +2,9 @@
 //   /admin/       revendas (o gestor de telas) — o "Entrar" do site
 //   /superadmin/  equipe da plataforma DIGITAL ISP (www.digitalisp.com.br/superadmin leva para cá)
 // A revenda vê "Telas e conteúdo" (views/tvcorp.js, herdada da TV Corporativa do NEXA); a equipe da plataforma vê as revendas.
-import { $, $$, el, state, api, toast, guard, on, store } from './lib.js';
+import { $, $$, el, state, api, toast, guard, on, store, can } from './lib.js';
 import { ligarMascaras } from './mascaras.js';
-import { abaLiberada } from './plano-cliente.js';
+import { abaLiberada, liberado } from './plano-cliente.js';
 ligarMascaras(); // CPF, CNPJ, telefone e CEP com a pontuação padrão em todo o painel
 // as telas e o conteúdo (uns 40 arquivos) só carregam depois da entrada: a tela de login abre na hora
 let tvcorpMod = null;
@@ -14,6 +14,14 @@ let prefMod = null;
 const prefeitura = async () => (prefMod ||= (await import('./views/prefeitura.js')).default);
 /** O modo órgão público está no plano da conta e o usuário tem a permissão. */
 const temPrefeitura = () => state.me?.planFeatures?.prefeitura === true && Boolean(state.me?.permissions?.includes('prefeitura.manage'));
+// o módulo Senhas (views/senhas.js): pelas rotas da prefeitura (com o modo) ou pelas da rede da TV corporativa
+let senhasMod = null;
+const senhas = async () => (senhasMod ||= (await import('./views/senhas.js')).default);
+const temSenhas = () => (temPrefeitura() || can('tvcorp.manage')) && liberado('senhas');
+// o módulo Aviso geral (views/avisos.js): o alerta em tela cheia da rede de telas
+let avisosMod = null;
+const avisos = async () => (avisosMod ||= (await import('./views/avisos.js')).default);
+const temAvisos = () => can('tvcorp.manage') && liberado('alertas');
 
 // a porta decide quem entra; cada uma guarda a própria sessão (dá para ter as duas abertas em abas diferentes)
 const KIND = location.pathname === '/superadmin' || location.pathname.startsWith('/superadmin/') ? 'plataforma' : 'revenda';
@@ -83,6 +91,8 @@ const VIEWS = {
   guia: { area: null, load: async () => (await guiaMod()).paintGuia($('#gdPanel'), S.kind, { onChange: faixaGuia }) },
   tvcorp: { area: ['revenda', 'cliente'], load: async (sub) => (await tvcorp()).load(sub), leave: () => tvcorpMod?.leave?.() },
   prefeitura: { area: ['revenda', 'cliente'], when: temPrefeitura, load: async (sub) => (await prefeitura()).load(sub), leave: () => prefMod?.leave?.() },
+  senhas: { area: ['revenda', 'cliente'], when: temSenhas, load: async (sub, extra) => (await senhas()).load(sub, { prefix: temPrefeitura() ? '/api/prefeitura' : '/api/tvcorp/rede', unidade: extra, totem: liberado('totem') }), leave: () => senhasMod?.leave?.() },
+  avisos: { area: ['revenda', 'cliente'], when: temAvisos, load: async (sub, extra) => (await avisos()).load(sub, extra), leave: () => avisosMod?.leave?.() },
   revendas: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#rvPanel'), 'revenda') },
   // o usuário final direto da plataforma (sem clientes nem planos): o mesmo cadastro, em outro menu
   diretos: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#dtPanel'), 'final') },
@@ -96,35 +106,50 @@ const VIEWS = {
 const firstView = () => ({ plataforma: 'revendas', revenda: 'rv-resumo', cliente: 'tvcorp' }[S.area]);
 const pode = (v) => v && (v.area === null || [].concat(v.area).includes(S.area)) && (!v.when || v.when());
 
+/** A sub-tela padrão de cada tela com submenu: o realce do menu, o título e a aba do topo (#senhas = #senhas/visao). */
+const SUB_PADRAO = { tvcorp: 'resumo', prefeitura: 'mapa', senhas: 'visao', avisos: 'enviar' };
+/** O começo do título (h2) de cada tela com submenu; o resto é o nome do link do menu. */
+const TITULO_VIEW = { tvcorp: '', prefeitura: 'Prefeitura · ', senhas: 'Senhas · ', avisos: 'Aviso geral · ' };
+/** Os endereços que mudaram de lugar continuam valendo (location.replace: o endereço velho não fica no histórico). */
+const MUDOU = { 'prefeitura/senhas': '#senhas/visao', 'tvcorp/alertas': '#avisos/enviar' };
+/** As sub-telas dos módulos novos são as do menu lateral (index.html); outra qualquer abre a padrão. */
+const subsDoMenu = (v) => $$(`.side a[data-view="${v}"][data-sub]`).map((a) => a.dataset.sub);
+
+// cada link do menu é um <a href="#tela/sub"> de verdade: o clique só troca o endereço (hashchange -> route), então o botão
+// do meio, o Ctrl+clique e "Abrir em nova aba" abrem a tela certa, e colar ou recarregar o endereço volta para ela
 async function route() {
   if (!state.me) return;
-  const [id, sub] = (location.hash.slice(1) || firstView()).split('/');
+  const [id, sub0, extra] = (location.hash.slice(1) || firstView()).split('/');
+  const novo = MUDOU[`${id}/${sub0}`];
+  if (novo) { location.replace(novo); return; }
   const v = pode(VIEWS[id]) ? id : firstView();
+  let sub = v === id ? sub0 : undefined;
+  if ((v === 'senhas' || v === 'avisos') && !subsDoMenu(v).includes(sub)) sub = SUB_PADRAO[v];
   if (S.view && S.view !== v) VIEWS[S.view].leave?.();
   S.view = v;
   for (const k of Object.keys(VIEWS)) $(`#view-${k}`).hidden = k !== v;
-  for (const a of $$('.side a[data-view]')) a.classList.toggle('on', a.dataset.view === v && (!a.dataset.sub || a.dataset.sub === (sub || 'resumo')));
+  for (const a of $$('.side a[data-view]')) a.classList.toggle('on', a.dataset.view === v && (!a.dataset.sub || a.dataset.sub === (sub || SUB_PADRAO[v])));
   abrirAba(v, sub);
-  await guard(VIEWS[v].load)(sub);
+  await guard(VIEWS[v].load)(sub, v === id ? extra : undefined);
   faixaGuia();
 }
 
 /* as janelas abertas viram abas no topo (como num navegador): clicar volta para ela, o × fecha. Guardadas na aba do navegador */
 const ABAS_KEY = `disp.abas.${KIND}`;
 let abas = (() => { try { return JSON.parse(sessionStorage.getItem(ABAS_KEY) || '[]'); } catch { return []; } })();
+abas = [...new Set(abas.map((h) => MUDOU[String(h).slice(1)] || h))]; // as abas guardadas com o endereço velho vão para o novo
 const salvarAbas = () => sessionStorage.setItem(ABAS_KEY, JSON.stringify(abas.slice(-12)));
 function rotulo(hash) {
   const a = [...$$('.side a[href]')].find((x) => x.getAttribute('href') === hash && !x.hidden);
   return (a?.textContent || '').replace(/\d+\/\d+$/, '').trim() || hash.slice(1);
 }
 function abrirAba(v, sub) {
-  const hash = `#${v}${v === 'tvcorp' ? `/${sub || 'resumo'}` : v === 'prefeitura' ? `/${sub || 'mapa'}` : ''}`;
+  const hash = `#${v}${SUB_PADRAO[v] ? `/${sub || SUB_PADRAO[v]}` : ''}`;
   if (!abas.includes(hash)) abas.push(hash);
   if (abas.length > 12) abas = abas.slice(-12);
   salvarAbas();
   desenharAbas(hash);
-  if (v === 'tvcorp') { const t = document.querySelector('#view-tvcorp .head h2'); if (t) t.textContent = rotulo(hash); }
-  if (v === 'prefeitura') { const t = document.querySelector('#view-prefeitura .head h2'); if (t) t.textContent = `Prefeitura · ${rotulo(hash)}`; }
+  if (v in TITULO_VIEW) { const t = document.querySelector(`#view-${v} .head h2`); if (t) t.textContent = `${TITULO_VIEW[v]}${rotulo(hash)}`; }
 }
 function desenharAbas(ativa) {
   const bar = $('#abas');
@@ -189,7 +214,11 @@ async function start() {
     // o usuário final direto (tipo final) entra como o cliente: só as telas dele, sem o menu Revenda
     S.area = S.conta.tipo === 'cliente' || S.conta.tipo === 'final' ? 'cliente' : 'revenda';
   }
-  for (const n of $$('[data-area]')) n.hidden = !n.dataset.area.split(' ').includes(S.area) || (n.hasAttribute('data-pref') && !temPrefeitura());
+  for (const n of $$('[data-area]')) {
+    n.hidden = !n.dataset.area.split(' ').includes(S.area) || (n.hasAttribute('data-pref') && !temPrefeitura())
+      || (n.hasAttribute('data-senhas') && !temSenhas()) || (n.hasAttribute('data-avisos') && !temAvisos())
+      || Boolean(n.dataset.feature && !liberado(n.dataset.feature)); // ex.: o Totem, com a função "totem" do plano
+  }
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)
   for (const n of $$('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
   pollPrefeitura();
@@ -257,7 +286,7 @@ const plat = () => import('./views/plataforma.js');
 /* ------------------------------------------------------------------ minha conta */
 function paintConta() {
   const root = $('#ctPanel');
-  const form = el('form', { class: 'card rv-form', style: 'max-width:420px' },
+  const form = el('form', { class: 'card rv-form ct-card' },
     el('h3', { text: 'Trocar a senha' }),
     el('label', {}, 'Senha atual', el('input', { name: 'current', type: 'password', autocomplete: 'current-password', required: true })),
     el('label', {}, 'Senha nova (12 caracteres ou mais)', el('input', { name: 'next', type: 'password', autocomplete: 'new-password', required: true, minlength: 8 })),
@@ -271,7 +300,7 @@ function paintConta() {
     toast('Senha trocada.');
     if (state.me?.mustChange) { state.me.mustChange = false; location.hash = `#${firstView()}`; }
   }));
-  root.replaceChildren(el('div', { class: 'card', style: 'max-width:420px;margin-bottom:16px' },
+  root.replaceChildren(el('div', { class: 'card ct-card ct-quem' },
     el('p', {}, el('b', { text: state.me.name || state.me.username })), el('p', { class: 'dim', text: `Usuário: ${state.me.username}` })), form);
 }
 

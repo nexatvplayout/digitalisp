@@ -19,7 +19,10 @@ enum class QueueLayout(val key: String, val video: Boolean, val ticker: Boolean)
     DUO("queue-duo", false, false), // G: duas filas lado a lado, sem vídeo
     GRID("queue-grid", true, false), // I: vídeo + grade com a última senha de cada fila
     LIST("queue-list", true, true), // J: coluna das últimas chamadas, chamada atual + vídeo, texto rolante
-    SIDE("queue-lateral", true, false); // K (29/11): coluna da logo, SENHA e GUICHÊ à esquerda, o vídeo grande e a faixa SENHAS CHAMADAS
+    SIDE("queue-lateral", true, false), // K (29/11): coluna da logo, SENHA e GUICHÊ à esquerda, o vídeo grande e a faixa SENHAS CHAMADAS
+    PEDIDOS("queue-pedidos", false, true), // L (01/12): lanchonete, PREPARANDO (lilás) | PRONTO (amarelo, borda ondulada), faixa da loja e o cartão "pronto"
+    CLINIC("queue-clinica", true, false), // M (01/12): coluna da logo com as ÚLTIMAS CHAMADAS em pílulas, senha e guichê enormes em cima do vídeo
+    CLASSIC_RED("queue-classica", true, true); // N (01/12): fundo da cor com moldura amarela, SENHA e as últimas à esquerda, vídeo, texto rolante e relógio
 
     companion object {
         /** As chaves novas (sem o "queue" de sempre). */
@@ -89,6 +92,30 @@ enum class QueueLayout(val key: String, val video: Boolean, val ticker: Boolean)
         /** A linha de quem é chamado: a senha, ou "senha · nome" só com `showName` (o nome já vem reduzido do servidor). */
         fun who(call: QueueCall, showName: Boolean): String =
             if (showName && !call.name.isNullOrBlank()) "${call.ticket} · ${call.name.trim()}" else call.ticket
+
+        /**
+         * O local da chamada em duas partes (as pílulas do queue-clinica): "Consultório 3" → ("CONSULTÓRIO", "3"); "12" →
+         * ("GUICHÊ", "12"); sem número → ("LOCAL", o texto inteiro ou "—").
+         */
+        fun deskSplit(desk: String): Pair<String, String> {
+            val d = desk.trim()
+            val m = Regex("""^(.*?)\s*(\d+[A-Za-z]?)$""").find(d) ?: return "LOCAL" to d.ifEmpty { "—" }
+            return m.groupValues[1].trim().uppercase().ifEmpty { "GUICHÊ" } to m.groupValues[2]
+        }
+
+        /** A cor dos pedidos do queue-pedidos: a do tema; com o azul de fábrica, o roxo. */
+        fun orderColor(t: ThemeCfg): Int = if (t.color != ThemeCfg.DEFAULT_COLOR) t.color else ORDER_PURPLE
+        const val ORDER_PURPLE = 0xFF6D28D9.toInt()
+
+        /** Linhas da grade PREPARANDO (2 colunas): de 4 a 8, conforme a quantidade. */
+        fun prepRows(n: Int): Int = ((n + 1) / 2).coerceIn(4, 8)
+
+        /** Os pedidos em preparo que cabem na grade (o resto vira "+N"): a lista e quantos ficaram de fora. */
+        fun prepShown(list: List<QueueOrder>): Pair<List<QueueOrder>, Int> {
+            val cap = prepRows(list.size) * 2
+            if (list.size <= cap) return list to 0
+            return list.take(cap - 1) to (list.size - (cap - 1))
+        }
 
         /** "14:32" da hora da chamada (epoch ms) no fuso do aparelho; 0 = "". */
         fun hhmm(at: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {

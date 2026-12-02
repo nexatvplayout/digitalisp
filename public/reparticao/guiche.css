@@ -11,4 +11,11 @@
 .g-rk-sel { margin: 0 8px; padding: 6px 8px; border-radius: 8px; }
 /* a senha na cor da classificação (rkt: o texto; rkb: a etiqueta da fila) */
 .r-now-code.rkt-vermelho { color: #ff4d3f; } .r-now-code.rkt-laranja { color: #f08c00; } .r-now-code.rkt-amarelo { color: #e6b800; } .r-now-code.rkt-verde { color: #2f9e44; } .r-now-code.rkt-azul { color: #1c7ed6; }
+/* DIGITAL ISP: os pedidos (preparando | pronto) */
+#ordersDet > summary { cursor: pointer; font-size: 1.1rem; }
+.g-ped-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 14px; margin-top: 10px; }
+.g-ped-cols h2 { font-size: 1rem; margin: 0 0 6px; }
+.g-ped-cols .r-tag { font-size: 1.3rem; min-width: 2.6em; text-align: center; }
+.g-ped-cols li { flex-wrap: wrap; }
+@media (max-width: 520px) { .g-ped-cols { grid-template-columns: 1fr; } }
 .r-tag.rkb-vermelho { background: #d92d20; color: #fff; } .r-tag.rkb-laranja { background: #f08c00; color: #fff; } .r-tag.rkb-amarelo { background: #e6b800; color: #111; } .r-tag.rkb-verde { background: #2f9e44; color: #fff; } .r-tag.rkb-azul { background: #1c7ed6; color: #fff; }

@@ -278,7 +278,9 @@ export function createTelas({
     forget(tenantId);
     return cfg.tickerItems || [];
   }
-  const senha = createSenha({ available, audit, ipOf, publicUrl, urlConta, now, timers });
+  // 01/12: senhas e totem como módulos do plano do cliente final (só o plano 'cliente-…' desliga; os outros seguem como antes)
+  const planOk = async (tenantId, key) => { const t = await T.getTenant(tenantId); if (!t) return false; const p = await T.effectivePlan(t); return !String(p.code || '').startsWith('cliente-') || Boolean(p.features?.[key]); };
+  const senha = createSenha({ available, audit, ipOf, publicUrl, urlConta, planOk, now, timers });
   const conteudo = createConteudo({
     loadDefaults, cached, forget, available, channelsOf, weatherOf, easAiring, mediaUrl, openMedia, hold, notify, audit, now, timers,
     applyAvisos, createAlert: (tenantId, a, opts) => createAlert(tenantId, a, opts),

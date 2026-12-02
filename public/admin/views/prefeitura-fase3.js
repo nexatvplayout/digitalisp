@@ -64,12 +64,17 @@ export function electoralBanner(d) {
 }
 
 /* ================================================================== Senhas */
+/** As partes da tela da chamada de senha (o módulo Senhas, views/senhas.js, mostra uma de cada vez; sem parts, todas). */
+export const QUEUE_PARTS = Object.freeze(['contadores', 'rapido', 'filas', 'salas', 'voz', 'ordem', 'totem', 'guiche']);
 /** A chamada de senha de uma repartição (ou unidade). prefix: /api/prefeitura (Painel da Prefeitura) ou /api/tvcorp/rede (as
- * unidades da TV corporativa, as mesmas rotas com tvcorp.manage). */
-export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
+ * unidades da TV corporativa, as mesmas rotas com tvcorp.manage). opts.parts: só estas seções (QUEUE_PARTS); sem parts, a tela
+ * inteira de sempre (a janela "Chamada de senha" das unidades). */
+export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura', opts = {}) {
+  const parts = Array.isArray(opts.parts) && opts.parts.length ? new Set(opts.parts) : null;
+  const has = (p) => !parts || parts.has(p);
   const q = await api(`${prefix}/offices/${o.id}/queue`);
   const base = `${prefix}/offices/${o.id}/queue`;
-  const again = () => paintQueueOffice(box, ui, o, prefix);
+  const again = () => paintQueueOffice(box, ui, o, prefix, opts);
   const c = q.config;
   const title = el('input', { type: 'text', maxlength: String(LIMITS.queueTitle), value: c.title });
   const chk = (v) => el('input', { type: 'checkbox', checked: v });
@@ -101,32 +106,34 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
     el('td', { class: 'pf-actions' },
       el('button', { class: 'btn small', type: 'button', onclick: guard(async () => { await api(`${base}/services/${s.id}`, { method: 'PATCH', body: { active: !s.active } }); await again(); }) }, s.active ? 'Desativar' : 'Reativar'),
       el('button', { class: 'btn small danger', type: 'button', onclick: guard(async () => { if (!confirm(`Remover a fila "${s.name}"? Com histórico, ela fica desativada (o relatório ainda a mostra).`)) return; await api(`${base}/services/${s.id}`, { method: 'DELETE' }); await again(); }) }, 'Remover'))));
-  put(box, 
-    q.enabled ? null : el('p', { class: 'pf-banner', text: 'A chamada de senha está desligada nesta repartição. Ligue o módulo "Chamada de senha" em Repartições → Editar.' }),
-    el('div', { class: 'pf-counters' },
-      el('div', { class: 'pf-count' }, el('b', { text: String(q.waiting.length) }), el('span', { text: 'esperando agora' })),
-      el('div', { class: 'pf-count on' }, el('b', { text: String(q.serving.length) }), el('span', { text: 'em atendimento' })),
-      el('div', { class: 'pf-count' }, el('b', { text: q.calls[0]?.ticket || '—' }), el('span', { text: q.calls[0] ? `última chamada · ${q.calls[0].desk}` : 'nenhuma chamada hoje' })),
-      q.config.risk ? el('div', { class: `pf-count${q.overdue ? ' off' : ''}` }, el('b', { text: String(q.overdue || 0) }), el('span', { text: 'passaram do tempo-alvo' })) : null,
-      (q.support || []).length ? el('div', { class: 'pf-count off' }, el('b', { text: String(q.support.length) }), el('span', { text: 'pedidos de apoio abertos' })) : null),
-    rapido,
+  // cada parte da tela (QUEUE_PARTS); a janela das unidades e o Painel da Prefeitura mostram todas, o módulo Senhas uma de cada vez
+  const salvarCfg = () => el('div', { class: 'pf-btns left' }, el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/config`, { method: 'PUT', body: { title: title.value, ratio: Number(ratio.value), voice: voice.checked, showName: showName.checked, risk: risk.checked, print: print.checked } }); toast('Configuração da senha salva. As telas trocam em até 10 segundos.'); await again(); }) }, 'Salvar configuração'));
+  const campoTitulo = ui.f('Título do painel de senha', title);
+  const campoRatio = ui.f('Senhas normais para cada prioritária', ratio, 'A prioridade legal (60+, gestantes, pessoas com deficiência, lactantes, criança de colo) é intercalada: depois de N normais, a vez é de uma prioritária. Quem tem 80 anos ou mais passa à frente das outras prioridades.');
+  const campoVoz = el('label', { class: 'pf-check' }, voice, el('span', { text: 'A tela fala a senha e o guichê' }));
+  const campoNome = el('label', { class: 'pf-check' }, showName, el('span', { text: 'Mostrar (e falar) o primeiro nome e a inicial do sobrenome no lugar da senha, quando o nome foi informado' }));
+  const campoRisco = el('label', { class: 'pf-check' }, risk, el('span', { text: `Classificação de risco por cor (${RISKS.map((r) => r.key).join(', ')}): a ordem de chamada passa a ser a da cor e, depois, a chegada` }));
+  const campoPrint = el('label', { class: 'pf-check' }, print, el('span', { text: 'O totem imprime a senha (pela impressão do navegador do aparelho)' }));
+  const secContadores = () => el('div', { class: 'pf-counters' },
+    el('div', { class: 'pf-count' }, el('b', { text: String(q.waiting.length) }), el('span', { text: 'esperando agora' })),
+    el('div', { class: 'pf-count on' }, el('b', { text: String(q.serving.length) }), el('span', { text: 'em atendimento' })),
+    el('div', { class: 'pf-count' }, el('b', { text: q.calls[0]?.ticket || '—' }), el('span', { text: q.calls[0] ? `última chamada · ${q.calls[0].desk}` : 'nenhuma chamada hoje' })),
+    q.config.risk ? el('div', { class: `pf-count${q.overdue ? ' off' : ''}` }, el('b', { text: String(q.overdue || 0) }), el('span', { text: 'passaram do tempo-alvo' })) : null,
+    (q.support || []).length ? el('div', { class: 'pf-count off' }, el('b', { text: String(q.support.length) }), el('span', { text: 'pedidos de apoio abertos' })) : null);
+  const secFilas = () => [
     el('div', { class: 'label', text: '1. Filas (a letra é o começo da senha: A001; a prioritária leva um P: AP001)' }),
     rows.length ? ui.table(['Letra', 'Fila', 'Prioridade', 'Situação', ''], rows) : el('p', { class: 'dim small', text: 'Nenhuma fila ainda. Crie ao menos uma para emitir senhas.' }),
     el('div', { class: 'pf-bar' }, sName, sPrefix, el('label', { class: 'pf-check' }, sPrio, el('span', { text: 'Tem senha prioritária' })),
-      el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/services`, { method: 'POST', body: { name: sName.value, prefix: sPrefix.value, priority: sPrio.checked } }); toast('Fila criada.'); await again(); }) }, '+ Adicionar fila')),
-    // a ordem de configurar (pedido do dono): filas, grupos e salas; depois a ordem de chamada, o totem e o guichê
-    // o que é de quem precisa de mais: salas e consultórios, a ordem de chamada, o risco e o nome (fechado por padrão)
-    el('details', { class: 'pf-senha-mais' }, el('summary', {}, el('b', { text: 'Mais opções' }), el('span', { class: 'dim small', text: ' · salas e consultórios, título do painel, ordem das prioritárias, voz, nome na tela, risco por cor e impressão' })),
+      el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/services`, { method: 'POST', body: { name: sName.value, prefix: sPrefix.value, priority: sPrio.checked } }); toast('Fila criada.'); await again(); }) }, '+ Adicionar fila'))];
+  // a ordem de configurar (pedido do dono): filas, grupos e salas; depois a ordem de chamada, o totem e o guichê
+  // o que é de quem precisa de mais: salas e consultórios, a ordem de chamada, o risco e o nome (fechado por padrão)
+  const secMais = () => el('details', { class: 'pf-senha-mais' }, el('summary', {}, el('b', { text: 'Mais opções' }), el('span', { class: 'dim small', text: ' · salas e consultórios, título do painel, ordem das prioritárias, voz, nome na tela, risco por cor e impressão' })),
     roomsBox,
     el('div', { class: 'label', text: '4. Na tela e na ordem de chamada' }),
-    el('div', { class: 'pf-grid' },
-      ui.f('Título do painel de senha', title),
-      ui.f('Senhas normais para cada prioritária', ratio, 'A prioridade legal (60+, gestantes, pessoas com deficiência, lactantes, criança de colo) é intercalada: depois de N normais, a vez é de uma prioritária. Quem tem 80 anos ou mais passa à frente das outras prioridades.'),
-      el('label', { class: 'pf-check' }, voice, el('span', { text: 'A tela fala a senha e o guichê' })),
-      el('label', { class: 'pf-check' }, showName, el('span', { text: 'Mostrar (e falar) o primeiro nome e a inicial do sobrenome no lugar da senha, quando o nome foi informado' })),
-      el('label', { class: 'pf-check' }, risk, el('span', { text: `Classificação de risco por cor (${RISKS.map((r) => r.key).join(', ')}): a ordem de chamada passa a ser a da cor e, depois, a chegada` })),
-      el('label', { class: 'pf-check' }, print, el('span', { text: 'O totem imprime a senha (pela impressão do navegador do aparelho)' })),
-      el('div', { class: 'pf-btns left' }, el('button', { class: 'btn primary', type: 'button', onclick: guard(async () => { await api(`${base}/config`, { method: 'PUT', body: { title: title.value, ratio: Number(ratio.value), voice: voice.checked, showName: showName.checked, risk: risk.checked, print: print.checked } }); toast('Configuração da senha salva. As telas trocam em até 10 segundos.'); await again(); }) }, 'Salvar configuração')))),
+    el('div', { class: 'pf-grid' }, campoTitulo, campoRatio, campoVoz, campoNome, campoRisco, campoPrint, salvarCfg()));
+  const secVoz = () => [el('div', { class: 'label', text: 'Na tela: o título do painel, a voz, o nome e a impressão do totem' }), el('div', { class: 'pf-grid' }, campoTitulo, campoVoz, campoNome, campoPrint, salvarCfg())];
+  const secOrdem = () => [el('div', { class: 'label', text: 'Ordem de chamada: a intercalação das prioritárias e a classificação de risco' }), el('div', { class: 'pf-grid' }, campoRatio, campoRisco, salvarCfg())];
+  const secTotem = () => [
     el('div', { class: 'label', text: '5. Totem: onde o cliente tira a senha (tablet ou tela de toque na entrada)' }),
     el('p', { class: 'dim small', text: q.totem.on ? `Totem ligado desde ${ui.when(q.totem.at)}. O endereço não fica guardado: se perdeu, gere outro (o anterior deixa de valer). O endereço do totem só emite senha: não abre o link de controle nem vê a fila.` : 'O totem tem um endereço próprio, que só emite senha (não é o link de controle e não precisa da senha da repartição). A emissão tem freio contra abuso.' }),
     el('div', { class: 'pf-btns left' },
@@ -134,12 +141,13 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
         if (q.totem.on && !confirm('Gerar outro endereço? O totem que está aberto para de emitir senhas.')) return;
         const r = await api(`${base}/totem`, { method: 'POST', body: {} });
         await again();
-        const b = box.querySelector('.pf-kb-totem'); b.hidden = false; b.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        const b = box.querySelector('.pf-kb-totem'); if (!b) return; b.hidden = false; b.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
         mostrarLink(b, 'O link do totem: abra no tablet ou computador da entrada (é ali que o cliente tira a senha).', r.url);
       }) }, q.totem.on ? 'Gerar outro link e QR code do totem' : 'Gerar o link e QR code do totem'),
       q.totem.on ? el('button', { class: 'btn danger', type: 'button', onclick: guard(async () => { if (!confirm('Desligar o totem?')) return; await api(`${base}/totem`, { method: 'DELETE' }); toast('Totem desligado.'); await again(); }) }, 'Desligar o totem') : null),
-    urlBox,
-    // o endereço do guichê: só chama e dá andamento à senha (sem usuário nem senha; não emite e não abre o painel da repartição)
+    urlBox];
+  // o endereço do guichê: só chama e dá andamento à senha (sem usuário nem senha; não emite e não abre o painel da repartição)
+  const secGuiche = () => [
     el('div', { class: 'label', text: '6. Guichê: onde o atendente chama a senha (o computador de cada atendente)' }),
     el('p', { class: 'dim small', text: q.guiche?.on ? `Endereço do guichê ligado desde ${ui.when(q.guiche.at)}. Ele não fica guardado: se perdeu, gere outro (o anterior deixa de valer).` : 'Um endereço próprio, sem usuário nem senha, que só chama a próxima senha, repete, marca "não compareceu", finaliza e encaminha. Não emite senha, não escreve avisos nem alertas.' }),
     el('div', { class: 'pf-btns left' },
@@ -147,13 +155,24 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
         if (q.guiche?.on && !confirm('Gerar outro endereço? Os guichês abertos com o endereço de antes param de chamar.')) return;
         const r = await api(`${base}/guiche`, { method: 'POST', body: {} });
         await again();
-        const b = box.querySelector('.pf-kb-guiche'); b.hidden = false; b.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
+        const b = box.querySelector('.pf-kb-guiche'); if (!b) return; b.hidden = false; b.scrollIntoView?.({ block: 'center', behavior: 'smooth' });
         mostrarLink(b, 'O link do guichê: abra no computador de cada atendente (é ali que ele chama a senha).', r.url);
       }) }, q.guiche?.on ? 'Gerar outro link e QR code do guichê' : 'Gerar o link e QR code do guichê'),
       q.guiche?.on ? el('button', { class: 'btn danger', type: 'button', onclick: guard(async () => { if (!confirm('Desligar o endereço do guichê?')) return; await api(`${base}/guiche`, { method: 'DELETE' }); toast('Endereço do guichê desligado.'); await again(); }) }, 'Desligar') : null),
-    guicheBox,
-    el('p', { class: 'dim small', text: 'Emitir pela recepção, chamar, repetir, encaminhar e finalizar são feitos na página de controle da repartição (o link de controle, em Repartições).' }));
-  await paintRooms(roomsBox, ui, o, base);
+    guicheBox];
+  put(box,
+    q.enabled ? null : el('p', { class: 'pf-banner', text: 'A chamada de senha está desligada nesta repartição. Ligue o módulo "Chamada de senha" em Repartições → Editar.' }),
+    has('contadores') ? secContadores() : null,
+    has('rapido') ? rapido : null,
+    has('filas') ? secFilas() : null,
+    parts ? null : secMais(),
+    parts?.has('salas') ? roomsBox : null,
+    parts?.has('voz') ? secVoz() : null,
+    parts?.has('ordem') ? secOrdem() : null,
+    has('totem') ? secTotem() : null,
+    has('guiche') ? secGuiche() : null,
+    parts ? null : el('p', { class: 'dim small', text: 'Emitir pela recepção, chamar, repetir, encaminhar e finalizar são feitos na página de controle da repartição (o link de controle, em Repartições).' }));
+  if (has('salas')) await paintRooms(roomsBox, ui, o, base);
   // DIGITAL ISP: os links ficam à vista (guardados no servidor); o que ainda não existe nasce sozinho ao abrir
   const L = q.links || {};
   if (q.enabled && q.services?.length && (!q.totem.on || !q.guiche?.on) && !o._linksAuto) {
@@ -162,8 +181,8 @@ export async function paintQueueOffice(box, ui, o, prefix = '/api/prefeitura') {
     if (!q.guiche?.on) await api(`${base}/guiche`, { method: 'POST', body: {} }).catch(() => null);
     return again();
   }
-  if (q.totem.on && L.totem) mostrarLink(box.querySelector('.pf-kb-totem'), 'O link do totem: abra no tablet ou computador da entrada (é ali que o cliente tira a senha).', L.totem);
-  if (q.guiche?.on && L.guiche) mostrarLink(box.querySelector('.pf-kb-guiche'), 'O link do guichê: abra no computador de cada atendente (é ali que ele chama a senha).', L.guiche);
+  if (q.totem.on && L.totem && has('totem')) mostrarLink(urlBox, 'O link do totem: abra no tablet ou computador da entrada (é ali que o cliente tira a senha).', L.totem);
+  if (q.guiche?.on && L.guiche && has('guiche')) mostrarLink(guicheBox, 'O link do guichê: abra no computador de cada atendente (é ali que ele chama a senha).', L.guiche);
 }
 /** §26 a §31: as salas e consultórios da repartição, os grupos (com o automático) e o endereço de cada sala; os indicadores em CSV. */
 async function paintRooms(box, ui, o, base) {
@@ -251,7 +270,8 @@ async function paintRooms(box, ui, o, base) {
   }).catch(() => {});
 }
 
-async function paintReport(box, ui) {
+/** O relatório das senhas (JSON e CSV). prefix: /api/prefeitura ou /api/tvcorp/rede (o módulo Senhas, views/senhas.js). */
+export async function paintReport(box, ui, prefix = '/api/prefeitura') {
   const d = ui.data();
   const today = day(Date.now());
   if (!F.to) { F.to = today; F.from = day(Date.now() - 6 * 86400000); }
@@ -262,7 +282,7 @@ async function paintReport(box, ui) {
   const query = () => `from=${F.from}&to=${F.to}${F.reportOffice ? `&officeId=${F.reportOffice}` : ''}`;
   const load = guard(async () => {
     F.from = from.value; F.to = to.value; F.reportOffice = office.value;
-    const r = await api(`/api/prefeitura/queue/report?${query()}`);
+    const r = await api(`${prefix}/queue/report?${query()}`);
     put(out, 
       el('p', { class: 'dim small', text: `De ${brDay(r.from)} a ${brDay(r.to)}: ${r.totals.issued} senha(s) emitida(s), ${r.totals.served} atendida(s), ${r.totals.noshow} não compareceram. O histórico fica ${r.keepDays} dias.` }),
       r.rows.length ? ui.table(['Dia', 'Repartição', 'Fila', 'Emitidas', 'Prioritárias', 'Atendidas', 'Não compareceram', 'Espera média', 'Atendimento médio'], r.rows.map((x) => el('tr', {},
@@ -273,7 +293,7 @@ async function paintReport(box, ui) {
   // o CSV vem com a sessão do painel (vira um arquivo baixado por esta página)
   const csv = guard(async () => {
     F.from = from.value; F.to = to.value; F.reportOffice = office.value;
-    const res = await fetch(`/api/prefeitura/queue/report?${query()}&format=csv`, { headers: { 'x-admin-token': state.token || '' }, cache: 'no-store' });
+    const res = await fetch(`${prefix}/queue/report?${query()}&format=csv`, { headers: { 'x-admin-token': state.token || '' }, cache: 'no-store' });
     if (!res.ok) throw new Error('Não foi possível gerar o CSV.');
     const a = el('a', { href: URL.createObjectURL(await res.blob()), download: `senhas-${F.from}-a-${F.to}.csv` });
     document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 5000);

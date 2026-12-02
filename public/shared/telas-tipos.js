@@ -200,6 +200,11 @@ export const LAYOUTS = [
   { key: 'queue-grid', queue: true, video: true, label: 'Senha por fila (grade)', desc: 'O vídeo à esquerda e uma grade com a última senha de cada fila, na cor da fila; rodapé com a data e o relógio.' },
   { key: 'queue-list', queue: true, video: true, label: 'Últimas chamadas + vídeo', desc: 'As últimas chamadas numa coluna à esquerda; à direita a chamada atual no alto, o vídeo embaixo e o texto rolante.' },
   { key: 'queue-lateral', queue: true, video: true, label: 'Senha ao lado + vídeo', desc: 'Uma coluna à esquerda com a logomarca, a SENHA e o GUICHÊ; o vídeo grande à direita e, embaixo, a faixa das senhas chamadas.' },
+  // 01/12 (pedido do dono): pedidos de lanchonete (preparando | pronto, sem vídeo), clínica com as últimas chamadas e o
+  // conteúdo, e a senha clássica (fundo na cor do tema com moldura amarela; a cor sugerida é o vermelho)
+  { key: 'queue-pedidos', queue: true, video: false, orders: true, label: 'Pedidos: preparando | pronto', desc: 'PREPARANDO à esquerda e PRONTO em verde à direita (borda ondulada), a faixa da loja e o cartão grande do pedido pronto. Sem vídeo.' },
+  { key: 'queue-clinica', queue: true, video: true, label: 'Clínica: últimas + conteúdo', desc: 'Coluna da marca com a logo e as ÚLTIMAS CHAMADAS; a senha e o guichê enormes no alto e o conteúdo (vídeos, imagens) embaixo.' },
+  { key: 'queue-classica', queue: true, video: true, label: 'Senha clássica com moldura', desc: 'Cor do tema (sugestão: vermelho) e moldura amarela: SENHA em amarelo-limão e últimas chamadas à esquerda, conteúdo e texto rolante.' },
 ];
 export const LAYOUT_KEYS = LAYOUTS.filter((l) => !l.soon).map((l) => l.key);
 export const layoutLabel = (k) => LAYOUTS.find((l) => l.key === k)?.label || k;
@@ -219,6 +224,7 @@ export const THEME_COLORS = [
   { key: 'roxo', hex: '#6d28d9', label: 'Roxo' },
   { key: 'laranja', hex: '#c2410c', label: 'Laranja' },
   { key: 'grafite', hex: '#334155', label: 'Grafite' },
+  { key: 'vermelho', hex: '#b91c1c', label: 'Vermelho' }, // 01/12: a senha clássica (queue-classica)
 ];
 export const THEME_MODES = [{ key: 'dark', label: 'Escuro' }, { key: 'light', label: 'Claro' }];
 export const THEME_DEFAULT = Object.freeze({ color: '#1d4ed8', mode: 'dark' });

@@ -79,6 +79,9 @@ object QueueLink {
                         when (ev.event) {
                             "call" -> QueueParser.call(ev.data)?.let { call -> main.post { if (want) Engine.onQueueCall(call) } }
                             "state" -> QueueParser.snapshot(ev.data)?.let { snap -> main.post { if (want) Engine.onQueueSnapshot(snap) } }
+                            // 01/12: pedido pronto (ou de volta ao preparo / entregue) no painel queue-pedidos
+                            "order" -> QueueParser.orderEvent(ev.data)?.let { o -> main.post { if (want) Engine.onQueueOrder(o) } }
+                            // outros eventos: ignorados
                         }
                     }
                 }

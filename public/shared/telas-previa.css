@@ -125,7 +125,7 @@
 /* os painéis de senha do §15: o tema (a cor principal --qa e o claro/escuro) por classe */
 .tv-previa.qx { --qa: #1d4ed8; --qbg: #0a0e16; --qpanel: #131a27; --qtxt: #f2f5fa; --qdim: #9fb0c8; --qline: #263146; background: var(--qbg); color: var(--qtxt); gap: 1cqw; padding: 1cqw; }
 .tv-previa.qx.th-verde { --qa: #15803d; } .tv-previa.qx.th-petroleo { --qa: #0f766e; } .tv-previa.qx.th-vinho { --qa: #9f1239; }
-.tv-previa.qx.th-roxo { --qa: #6d28d9; } .tv-previa.qx.th-laranja { --qa: #c2410c; } .tv-previa.qx.th-grafite { --qa: #334155; }
+.tv-previa.qx.th-roxo { --qa: #6d28d9; } .tv-previa.qx.th-laranja { --qa: #c2410c; } .tv-previa.qx.th-grafite { --qa: #334155; } .tv-previa.qx.th-vermelho { --qa: #b91c1c; }
 .tv-previa.qx.th-light { --qbg: #eef2f7; --qpanel: #ffffff; --qtxt: #111827; --qdim: #4b5563; --qline: #cbd5e1; }
 .tv-previa.qx { --tvpanel: var(--qpanel); --tvline: var(--qline); --tvdim: var(--qdim); --tvtxt: var(--qtxt); }
 .tv-previa.qx .vid { border-radius: .8cqw; }
@@ -216,3 +216,46 @@
 .tv-previa.qx .qgui .qgn { font-size: 6.4cqw; line-height: 1; }
 .tv-previa.qx .qchamadas { grid-column: 1 / -1; display: grid; grid-template-columns: auto 1fr; gap: 1cqw; align-items: stretch; }
 .tv-previa.qx .qchamadas .qcl { background: var(--qa); color: #fff; font-weight: 700; font-size: 1.4cqw; display: flex; align-items: center; padding: 0 1.2cqw; border-radius: .8cqw; width: 9cqw; line-height: 1.2; }
+/* 01/12: pedidos (preparando | pronto), sem vídeo */
+.tv-previa.l-queue-pedidos { grid-template-columns: 55% 1fr; grid-template-rows: 1fr auto; gap: 0; padding: 0; position: relative; }
+.tv-previa.qx .qprep { background: #ede7fb; color: #6d28d9; padding: 1.6cqw 2cqw; display: flex; flex-direction: column; gap: 1cqw; min-height: 0; }
+.tv-previa.qx.qo-tema .qprep { color: var(--qa); }
+.tv-previa.qx .qpt, .tv-previa.qx .qrt { font-weight: 900; font-size: 3.4cqw; letter-spacing: .06em; }
+.tv-previa.qx .qpn { display: grid; grid-template-columns: 1fr 1fr; grid-auto-rows: min-content; gap: .4cqw 2cqw; }
+.tv-previa.qx .qpn b { font-weight: 900; font-size: 5.4cqw; line-height: 1.1; }
+.tv-previa.qx .qpe { grid-column: 1 / -1; font-size: 2cqw; opacity: .7; }
+.tv-previa.qx .qready { position: relative; background: #fff6cc; color: #15803d; padding: 1.6cqw 2cqw 1.6cqw 3cqw; display: flex; flex-direction: column; gap: 1cqw; min-height: 0; }
+.tv-previa.qx .qready::before { content: ''; position: absolute; left: -1.2cqw; top: 0; bottom: 0; width: 2.4cqw; background: radial-gradient(circle at 0 50%, #ede7fb 1.15cqw, transparent 1.2cqw) 0 0 / 2.4cqw 2.4cqw repeat-y, radial-gradient(circle at 100% 50%, #fff6cc 1.15cqw, transparent 1.2cqw) 0 1.2cqw / 2.4cqw 2.4cqw repeat-y; }
+.tv-previa.qx .qrn { display: flex; flex-direction: column; gap: .4cqw; }
+.tv-previa.qx .qrn b { font-weight: 900; font-size: 5cqw; line-height: 1.1; } .tv-previa.qx .qrn b.qr1 { font-size: 8cqw; }
+.tv-previa.qx .qbanda { grid-column: 1 / -1; background: #facc15; color: #1a1a1a; font-weight: 700; font-size: 1.8cqw; padding: .8cqw 2cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-previa.qx .qbanda .tk { background: transparent; color: inherit; }
+.tv-previa.qx .qcard { position: absolute; inset: 0; background: #facc15; display: flex; align-items: center; justify-content: center; }
+.tv-previa.qx .qcin { background: #fff; color: #1a1a1a; border-radius: 2cqw; padding: 2cqw 5cqw; display: flex; flex-direction: column; align-items: center; gap: .6cqw; text-align: center; max-width: 70%; }
+.tv-previa.qx .qok { background: #15803d; color: #fff; width: 7cqw; height: 7cqw; border-radius: 50%; display: flex; align-items: center; justify-content: center; font-size: 4.4cqw; font-weight: 900; }
+.tv-previa.qx .qcs { font-weight: 800; font-size: 2.2cqw; letter-spacing: .1em; color: #4b5563; }
+.tv-previa.qx .qcn { font-weight: 900; font-size: 12cqw; line-height: 1; color: #15803d; }
+.tv-previa.qx .qctt { font-weight: 800; font-size: 3cqw; } .tv-previa.qx .qch { font-size: 1.8cqw; color: #4b5563; }
+/* 01/12: clínica (últimas chamadas na coluna da marca, a senha enorme e o conteúdo) */
+.tv-previa.l-queue-clinica { grid-template-columns: 33% 1fr; }
+.tv-previa.qx .qmono { font-family: ui-monospace, "Cascadia Mono", Consolas, "Courier New", monospace; font-weight: 900; }
+.tv-previa.qx .qcside { background: var(--qa); color: #fff; border-radius: .8cqw; padding: 1.2cqw; display: flex; flex-direction: column; gap: .8cqw; min-height: 0; overflow: hidden; }
+.tv-previa.qx .qcside .qlogo { border-radius: .6cqw; min-height: 6cqw; }
+.tv-previa.qx .qctit { border: .25cqw solid #fff; border-radius: .6cqw; text-align: center; font-weight: 800; font-size: 1.8cqw; padding: .5cqw; letter-spacing: .06em; }
+.tv-previa.qx .qcrow { display: flex; flex-direction: column; gap: .3cqw; padding-bottom: .5cqw; border-bottom: 1px solid rgba(255,255,255,.3); }
+.tv-previa.qx .qpills { display: flex; gap: .6cqw; }
+.tv-previa.qx .qpill { flex: 1; border-radius: 99px; background: #fff; color: var(--qa); text-align: center; font-weight: 800; font-size: 1.2cqw; padding: .2cqw .8cqw; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tv-previa.qx .qcnums { display: flex; justify-content: space-around; font-size: 2.8cqw; }
+.tv-previa.qx .qcmain { display: grid; grid-template-rows: auto 1fr; gap: 1cqw; min-height: 0; }
+.tv-previa.qx .qctop { background: var(--qpanel); border: 1px solid var(--qline); border-radius: .8cqw; padding: 1cqw 1.4cqw; display: flex; flex-direction: column; gap: .6cqw; }
+.tv-previa.qx .qctop .qpill { background: var(--qa); color: #fff; font-size: 1.8cqw; }
+.tv-previa.qx .qcbig { display: flex; justify-content: space-around; align-items: center; font-size: 8cqw; line-height: 1; }
+.tv-previa.qx .qcbig b { padding: 0 1cqw; border-radius: .6cqw; }
+/* 01/12: senha clássica (a cor do tema com a moldura amarela; a senha em amarelo-limão) */
+.tv-previa.l-queue-classica { grid-template-columns: 34% 1fr; grid-template-rows: 1fr auto; background: var(--qa); color: #fff; border: .8cqw solid #facc15; }
+.tv-previa.qx .qcls { display: flex; flex-direction: column; gap: .5cqw; min-height: 0; overflow: hidden; }
+.tv-previa.qx .qclab { font-weight: 800; font-size: 2.6cqw; letter-spacing: .1em; } .tv-previa.qx .qclab2 { font-size: 1.7cqw; margin-top: auto; border-top: .25cqw solid #facc15; padding-top: .6cqw; }
+.tv-previa.qx .qclnum { font-weight: 900; font-size: 10cqw; line-height: 1; color: #e6ff3f; border-radius: .6cqw; }
+.tv-previa.qx .qcldesk { font-weight: 700; font-size: 3cqw; }
+.tv-previa.qx .qclrow { display: flex; justify-content: space-between; font-size: 2.2cqw; } .tv-previa.qx .qclrow b { color: #e6ff3f; }
+.tv-previa.l-queue-classica .qfoot .tk { background: rgba(0,0,0,.25); }

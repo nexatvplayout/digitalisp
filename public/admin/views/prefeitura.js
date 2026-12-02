@@ -21,7 +21,7 @@ function swatch(color) {
   return svg;
 }
 import { createMap, BRAZIL } from '../telas-mapa.js';
-import { paintSenhas, paintCartoes, paintVideos, paintAprovacoes, settingsFields, electoralBanner } from './prefeitura-fase3.js';
+import { paintCartoes, paintVideos, paintAprovacoes, settingsFields, electoralBanner } from './prefeitura-fase3.js';
 import { officeUsers, alertKind, severityHint, alertPreview, alertTextsEditor, paintDesaparecidos, paintOcorrencias } from './prefeitura-controle.js'; // usuários da repartição, tipos de aviso e desaparecidos
 import {
   OFFICE_TYPES, OFFICE_TYPE, typeLabel, typeShort, typeSigla, MODULES, LAYOUTS, LAYOUT_KEYS, layoutLabel, THEME_COLORS, THEME_MODES, SEVERITIES, severityOf, levelLabel, ALERT_SCOPES, COMMANDS,
@@ -31,9 +31,10 @@ import { insideCity, officeStatus, OFFICE_STATUS_LABEL, UF_VIEW, parseOutline, s
 import { ufCityPicker } from '../../shared/uf-city.js'; // o mesmo seletor de UF e Município dos cadastros (lista do IBGE)
 import { officeWizard, officeCard as repCard, accessResult } from './prefeitura-reparticoes.js'; // o assistente de nova repartição e a ficha
 
-const TABS = [['mapa', 'Mapa'], ['telas', 'Telas'], ['grupos', 'Grupos'], ['reparticoes', 'Repartições'], ['regioes', 'Regiões'], ['alertas', 'Alertas'], ['desaparecidos', 'Desaparecidos'], ['ocorrencias', 'Ocorrências'], ['senhas', 'Senhas'], ['cartoes', 'Cartões'], ['videos', 'Sem internet'], ['aprovacoes', 'Aprovações']];
+const TABS = [['mapa', 'Mapa'], ['telas', 'Telas'], ['grupos', 'Grupos'], ['reparticoes', 'Repartições'], ['regioes', 'Regiões'], ['alertas', 'Alertas'], ['desaparecidos', 'Desaparecidos'], ['ocorrencias', 'Ocorrências'], ['cartoes', 'Cartões'], ['videos', 'Sem internet'], ['aprovacoes', 'Aprovações']];
 /** As abas que leem do servidor ao abrir (e não são redesenhadas pela volta de 10 s). */
-const ASYNC_TABS = { desaparecidos: paintDesaparecidos, ocorrencias: paintOcorrencias, senhas: paintSenhas, cartoes: paintCartoes, videos: paintVideos, aprovacoes: paintAprovacoes };
+// a aba Senhas foi para o módulo Senhas (#senhas/<sub>, views/senhas.js); #prefeitura/senhas leva para lá (main.js)
+const ASYNC_TABS = { desaparecidos: paintDesaparecidos, ocorrencias: paintOcorrencias, cartoes: paintCartoes, videos: paintVideos, aprovacoes: paintAprovacoes };
 const P = {
   tab: 'mapa', data: null, alerts: null, skew: 0, timer: null, map: null, sel: null, shotUrl: null,
   // o mapa: a repartição aberta na lateral, os filtros e a tela cheia (lembrados por navegador), "No mapa" de outra aba
@@ -981,7 +982,8 @@ function paint() {
   const root = $('#pfPanel');
   if (!root || !P.data) return;
   P.map?.destroy(); P.map = null; P.amap?.destroy(); P.amap = null;
-  const tabs = el('div', { class: 'cg-tabs', role: 'tablist' }, ...TABS.map(([id, label]) => el('button', { class: `cg-tab${P.tab === id ? ' on' : ''}`, role: 'tab', type: 'button', 'aria-selected': String(P.tab === id), text: label, onclick: () => { location.hash = `#prefeitura/${id}`; } })));
+  // links de verdade (abrem em outra aba com o botão do meio ou Ctrl+clique)
+  const tabs = el('div', { class: 'cg-tabs', role: 'tablist' }, ...TABS.map(([id, label]) => el('a', { class: `cg-tab${P.tab === id ? ' on' : ''}`, role: 'tab', href: `#prefeitura/${id}`, 'aria-selected': String(P.tab === id), text: label })));
   const box = el('div', { class: 'pf-box', id: 'pfBox' });
   root.replaceChildren(...[electoralBanner(P.data), tabs, box].filter(Boolean));
   if (ASYNC_TABS[P.tab]) { put(box, el('p', { class: 'dim small', text: 'Carregando…' })); guard(() => ASYNC_TABS[P.tab](box, ui))(); return; }

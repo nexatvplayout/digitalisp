@@ -222,3 +222,18 @@
 .pf-senha-modelo .pf-sm-ic { grid-row: 1 / span 2; font-size: 26px; line-height: 1; align-self: center; }
 .pf-senha-modelo .dim { grid-column: 2; }
 .pf-senha-mais { margin: 12px 0; } .pf-senha-mais > summary { cursor: pointer; margin-bottom: 8px; }
+/* DIGITAL ISP · o módulo Senhas (views/senhas.js) e o Aviso geral (views/avisos.js) */
+.sn-box > * + * { margin-top: 12px; }
+.sn-unidade { margin-bottom: 4px; }
+.sn-atender { margin-bottom: 18px; }
+.sn-galeria { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 14px; }
+.sn-lay { display: grid; gap: 6px; align-content: start; }
+.sn-lay p { margin: 0; }
+.sn-ped-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px; align-items: start; }
+.sn-ped-col.on { border-color: #16a34a; }
+.sn-ped-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 8px; }
+.sn-ped { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 10px; padding: 8px 10px; border: 1px solid var(--line, #334155); border-radius: 10px; }
+.sn-ped-n { font-size: 1.8rem; line-height: 1; font-variant-numeric: tabular-nums; min-width: 2.2em; }
+.sn-ped-cfg > summary { cursor: pointer; }
+.sn-ped-pv { display: grid; gap: 10px; }
+@media (max-width: 800px) { .sn-ped-cols { grid-template-columns: 1fr; } .sn-ped { grid-template-columns: auto 1fr; } .sn-ped .pf-btns { grid-column: 1 / -1; } }

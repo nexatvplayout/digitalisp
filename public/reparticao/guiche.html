@@ -52,6 +52,30 @@
       <ul class="r-list" id="queue"></ul>
       <p class="r-dim" id="queueEmpty">Ninguém esperando.</p>
     </section>
+    <!-- DIGITAL ISP: os pedidos (lanchonete, restaurante e balcão): preparando -> pronto -> entregue, na TV com o layout Pedidos.
+         Fica escondido quando o servidor não tem o modo pedidos; abre sozinho quando há pedido na fila -->
+    <section class="r-card" id="ordersBox" aria-labelledby="hOrders" hidden>
+      <details id="ordersDet">
+        <summary><b id="hOrders">Pedidos</b> <span class="r-dim" id="ordersCount"></span></summary>
+        <div class="r-row end">
+          <button type="button" class="r-btn primary" id="orderNew">+ Novo pedido</button>
+          <label class="r-field"><span>Ou digite o número</span><input type="text" id="orderCode" maxlength="6" autocomplete="off" placeholder="Ex.: 37"></label>
+          <button type="button" class="r-btn" id="orderAdd">Lançar</button>
+        </div>
+        <div class="g-ped-cols">
+          <div>
+            <h2>Preparando</h2>
+            <ul class="r-list" id="ordersPrep"></ul>
+            <p class="r-dim" id="ordersPrepEmpty">Nenhum pedido em preparo.</p>
+          </div>
+          <div>
+            <h2>Pronto</h2>
+            <ul class="r-list" id="ordersReady"></ul>
+            <p class="r-dim" id="ordersReadyEmpty">Nenhum pedido esperando retirada.</p>
+          </div>
+        </div>
+      </details>
+    </section>
   </main>
   <script type="module" src="/reparticao/guiche.js"></script>
 </body>

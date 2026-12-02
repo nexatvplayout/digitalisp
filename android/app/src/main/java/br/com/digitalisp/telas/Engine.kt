@@ -35,6 +35,7 @@ import br.com.digitalisp.telas.core.OfflinePlan
 import br.com.digitalisp.telas.core.OfflineResponse
 import br.com.digitalisp.telas.core.OfflineTransport
 import br.com.digitalisp.telas.core.QueueCall
+import br.com.digitalisp.telas.core.QueueOrderEvent
 import br.com.digitalisp.telas.core.QueueReducer
 import br.com.digitalisp.telas.core.QueueSnapshot
 import br.com.digitalisp.telas.core.QueueState
@@ -72,6 +73,8 @@ object Engine {
         fun reloadPlayer()
         fun captureScreen(done: (ByteArray?) -> Unit)
         fun onQueueChanged(announce: QueueCall?)
+        /** 01/12: evento `order` do queue-pedidos (as listas já mudaram em [queueState]). */
+        fun onQueueOrder(ev: QueueOrderEvent) {}
         fun onMissingChanged()
         fun onCodesChanged()
         /** TV Corporativa: um arquivo novo ficou pronto no aparelho (imagem, logomarca, foto). */
@@ -147,6 +150,14 @@ object Engine {
         queueState = r.state
         saveQueue(old)
         ui?.onQueueChanged(r.announce)
+    }
+
+    fun onQueueOrder(ev: QueueOrderEvent) {
+        val old = queueState
+        queueState = QueueReducer.onOrder(queueState, ev)
+        saveQueue(old)
+        ui?.onQueueChanged(null)
+        ui?.onQueueOrder(ev)
     }
 
     /** Guarda o painel de senha como está (sem rede, ele volta assim na partida). */

@@ -27,11 +27,20 @@ const ready = (s) => s.kind === 'city' || (s.kind === 'groups' && s.groups.lengt
 const alertScopeText = (s) => (!s ? '—' : s.kind === 'city' ? 'Todas as telas' : s.kind === 'groups' ? `Grupos: ${(s.groups || []).map((id) => D().groups.find((g) => g.id === id)?.name || `#${id}`).join(', ')}`
   : s.kind === 'office' ? `Unidade: ${officeOf(s.office)?.name || `#${s.office}`}` : s.kind === 'radius' ? `Raio de ${s.meters} m` : s.kind);
 
-export async function paintAlertas(box, ctx) {
+/** As partes da tela do alerta: o formulário com a prévia, os em vigor e o histórico (o módulo Aviso geral, views/avisos.js). */
+export const ALERT_PARTS = Object.freeze(['form', 'ativos', 'historico']);
+/** Preenche o formulário do alerta (os modelos prontos do Aviso geral); o que não vier fica como está. */
+export function preencherAlerta(m = {}) {
+  for (const k of ['title', 'text', 'level', 'sound', 'durationMin']) if (m[k] !== undefined) A[k] = m[k];
+}
+/** opts.parts: só estas partes (ALERT_PARTS); sem parts, a tela inteira de sempre (a aba Alertas da TV Corporativa). */
+export async function paintAlertas(box, ctx, opts = {}) {
   amap?.destroy?.(); amap = null;
+  const parts = Array.isArray(opts.parts) && opts.parts.length ? new Set(opts.parts) : null;
+  const has = (p) => !parts || parts.has(p);
   const d = D();
   const r = await tapi('/api/tvcorp/rede/alerts');
-  const again = () => paintAlertas(box, ctx);
+  const again = () => paintAlertas(box, ctx, opts);
   const reach = el('p', { class: 'pf-reach', 'aria-live': 'polite' });
   const pv = el('div', {});
   const paintPv = () => put(pv, tvPreview({ alert: { level: A.level, head: severityOf(A.level).word, title: A.title || 'Título do alerta', text: A.text, foot: reach.textContent } }));
@@ -76,7 +85,9 @@ export async function paintAlertas(box, ctx) {
     if (A.level === 'critical') { if (!confirm(`Nível máximo. Confirmar o alerta EXTREMO para ${reach.dataset.total || 'as'} telas?`)) return; body.confirmExtreme = true; }
     const out = await tapi('/api/tvcorp/rede/alerts', { method: 'POST', body });
     toast(`Alerta enviado${out.reach ? `: ${out.reach.total} tela(s)` : ''}. Aparece em até 10 segundos.`);
-    Object.assign(A, { title: '', text: '' }); await again();
+    Object.assign(A, { title: '', text: '' });
+    if (opts.afterSend) { await opts.afterSend(out); return; } // o Aviso geral leva para "Em vigor"
+    await again();
   });
   const row = (x, live) => el('tr', {},
     el('td', {}, el('span', { class: `pf-level ${x.level}`, text: severityOf(x.level).label }), ' ', el('b', { text: x.title }), el('div', { class: 'dim small', text: (x.text || '').slice(0, 120) })),
@@ -84,19 +95,22 @@ export async function paintAlertas(box, ctx) {
     el('td', { class: 'pf-actions' }, live ? btn('Encerrar', guard(async () => { if (!confirm(`Encerrar o alerta "${x.title}"? Sai das telas em até 10 segundos.`)) return; await tapi(`/api/tvcorp/rede/alerts/${x.id}/cancel`, { method: 'POST' }); toast('Alerta encerrado.'); await again(); }), 'small danger') : null));
   const heads = ['Alerta', 'Para onde', 'Período', 'Mostraram', 'Enviado por', ''];
   put(box,
-    note('O alerta cobre a tela inteira, por cima de tudo, até o fim do prazo ou até ser encerrado. Use para o que é urgente: evacuação, simulado, falta de energia, aviso de crise. Para o dia a dia, use os comunicados (aba RH).'),
-    el('div', { class: 'card pf-compose' },
-      label('Novo alerta em tela cheia'),
-      el('div', { class: 'pf-compose-grid' },
-        el('div', { class: 'pf-grid' }, f('Título', title), f('Texto', text), el('div', { class: 'pf-grid two' }, f('Gravidade', level), f('Fica por', dur)),
-          el('label', { class: 'pf-check' }, sound, el('span', { text: 'Tocar o som de alerta nas telas' })), f('Para onde', scope), picks, mapBox, reach,
-          btns(btn('Enviar alerta', send, 'primary'))),
-        el('div', {}, label('Como aparece na TV'), pv))),
-    label('Em vigor'), (r.active || []).length ? table(heads, r.active.map((x) => row(x, true))) : empty('Nenhum alerta nas telas agora.'),
-    label('Histórico'), (r.history || []).length ? table(heads, r.history.map((x) => row(x, false))) : empty('Nenhum alerta enviado ainda.'));
+    has('form') ? [
+      note('O alerta cobre a tela inteira, por cima de tudo, até o fim do prazo ou até ser encerrado. Use para o que é urgente: evacuação, simulado, falta de energia, aviso de crise. Para o dia a dia, use os comunicados (aba RH).'),
+      el('div', { class: 'card pf-compose' },
+        label('Novo alerta em tela cheia'),
+        el('div', { class: 'pf-compose-grid' },
+          el('div', { class: 'pf-grid' }, f('Título', title), f('Texto', text), el('div', { class: 'pf-grid two' }, f('Gravidade', level), f('Fica por', dur)),
+            el('label', { class: 'pf-check' }, sound, el('span', { text: 'Tocar o som de alerta nas telas' })), f('Para onde', scope), picks, mapBox, reach,
+            btns(btn('Enviar alerta', send, 'primary'))),
+          el('div', {}, label('Como aparece na TV'), pv)))] : null,
+    has('ativos') ? [label('Em vigor'), (r.active || []).length ? table(heads, r.active.map((x) => row(x, true))) : empty('Nenhum alerta nas telas agora.')] : null,
+    has('historico') ? [label('Histórico'), (r.history || []).length ? table(heads, r.history.map((x) => row(x, false))) : empty('Nenhum alerta enviado ainda.')] : null);
   // o mapa mede a caixa: só depois de a aba entrar na página
-  if (A.kind === 'radius') setTimeout(openMap, 0);
-  paintPicks();
+  if (has('form')) {
+    if (A.kind === 'radius') setTimeout(openMap, 0);
+    paintPicks();
+  }
   // a coluna Mostraram anda sozinha enquanto há alerta em vigor (a TV recebe segundos depois do envio); só os números mudam
   clearInterval(paintAlertas.tick);
   if ((r.active || []).length) paintAlertas.tick = setInterval(async () => {

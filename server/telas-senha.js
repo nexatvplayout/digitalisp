@@ -54,7 +54,12 @@ const PRIO_WORD = ['normal', 'preferencial (60+)', '80 anos ou mais'];
  * deps: available(tenantId) (o modo prefeitura vale?), audit(entry), ipOf(req), publicUrl(req), now(), timers.
  * urlConta(tenantId) (opcional): o domínio principal ativo da conta com a marca própria; os links saem nele.
  */
-export function createSenha({ available, audit = async () => {}, ipOf = (req) => req.ip, publicUrl, urlConta = null, now = () => Date.now(), timers = true, pingMs = PING_MS }) {
+/**
+ * planOk(tenantId, chave) (opcional, 01/12): o plano do cliente final liga 'senhas' e 'totem'? Sem 'senhas', a TV recebe a
+ * senha desligada, o guichê e o link da repartição recusam; sem 'totem', o totem para. Ausente = sempre liga.
+ */
+export function createSenha({ available, audit = async () => {}, ipOf = (req) => req.ip, publicUrl, urlConta = null, planOk = async () => true, now = () => Date.now(), timers = true, pingMs = PING_MS }) {
+  const plano = (tenantId, key) => Promise.resolve(planOk(Number(tenantId), key)).catch(() => true);
   // o começo dos links da repartição (totem, guichê, salas, apoio, acompanhante): o domínio da conta, se houver; senão o de sempre
   const baseDe = async (o, req) => (urlConta ? await Promise.resolve(urlConta(Number(o.tenant_id))).catch(() => null) : null) || publicUrl(req);
   const today = () => S.localDay(now()).day;
@@ -101,7 +106,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
   const streams = new Map(); // "cliente:repartição" -> Set de conexões { res, deviceId, tenantId, officeId }
   const byDevice = new Map(); // tela -> conexões (a mais nova no fim)
   const lastState = new Map(); // "cliente:repartição" -> JSON do waiting + serving mandado por último
-  const stateSig = (snap) => JSON.stringify([snap.waiting, snap.serving, snap.byService, snap.overdue, snap.estimate]);
+  const stateSig = (snap) => JSON.stringify([snap.waiting, snap.serving, snap.byService, snap.overdue, snap.estimate, snap.orders]);
   const keyOf = (tenantId, officeId) => `${Number(tenantId)}:${Number(officeId)}`;
   const write = (c, text) => { try { c.res.write(text); return true; } catch { drop(c); return false; } };
   const frame = (event, data) => `event: ${event}\ndata: ${JSON.stringify(data)}\n\n`;
@@ -168,7 +173,15 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       byService: S.byServiceOf(services, perService, waiting, dto), // §15
       // §28 e §30: overdue (quem passou do tempo-alvo, só com a classificação de risco) e estimate (a espera estimada, se ligada)
       ...(o ? await salas.snapshotExtra(o, cfg, waiting) : {}),
+      ...(await ordersOf(tenantId, officeId)),
     };
+  }
+  /** 01/12: os pedidos do dia (preparando e prontos) para a TV; só vai depois do primeiro pedido do dia (sem pedidos, nada). */
+  async function ordersOf(tenantId, officeId) {
+    const day = today();
+    const rows = await db.all("SELECT id, code, status, created_at, ready_at FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? AND status IN ('preparing','ready')", [tenantId, officeId, day]);
+    if (!rows.length && !(await db.get('SELECT id FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? LIMIT 1', [tenantId, officeId, day]))) return {};
+    return { orders: S.ordersBoard(rows) };
   }
   const EMPTY = { current: null, last: [], waiting: { total: 0, byRisk: null, avgWaitMin: null }, serving: [], byService: [] };
   /** Depois de qualquer mudança: a chamada (se houve) na hora e o "state" quando o waiting mudou. */
@@ -366,18 +379,67 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     return { ticket: ticketDto({ ...tk, risk, name }) };
   }
 
+  /* ---------------------------------------------------------------- pedidos (01/12: preparando -> pronto -> entregue) */
+  const orderDto = (r) => ({ id: Number(r.id), code: r.code, status: r.status, at: Number(r.created_at), readyAt: num(r.ready_at), doneAt: num(r.done_at) });
+  const ordersCfg = async (o) => S.ordersConfigOf((await extrasOf(Number(o.tenant_id), Number(o.id))).data.orders);
+  /** A tela do balcão e da cozinha: os textos, quem prepara, quem está pronto e os últimos entregues. */
+  async function ordersPanel(o) {
+    const day = today();
+    const rows = await db.all("SELECT * FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? AND status IN ('preparing','ready')", [o.tenant_id, o.id, day]);
+    const done = await db.all("SELECT * FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? AND status = 'done' ORDER BY done_at DESC, id DESC LIMIT 10", [o.tenant_id, o.id, day]);
+    const b = S.ordersBoard(rows); const by = new Map(rows.map((r) => [Number(r.id), r]));
+    return { config: await ordersCfg(o), preparing: b.preparing.map((x) => orderDto(by.get(x.id))), ready: b.ready.map((x) => orderDto(by.get(x.id))), done: done.map(orderDto) };
+  }
+  /** Novo pedido: o número digitado ou o próximo do dia (o maior número do dia + 1). Não repete um número ainda aberto. */
+  async function newOrder(o, b, by) {
+    needOn(o);
+    const tenantId = Number(o.tenant_id); const day = today();
+    const open = Number((await db.get("SELECT COUNT(*) AS n FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? AND status IN ('preparing','ready')", [tenantId, o.id, day])).n);
+    if (open >= S.ORDER_OPEN_MAX) throw fail(429, `Há ${open} pedidos abertos: entregue ou cancele os que já saíram.`);
+    const isOpen = async (c) => Boolean(await db.get("SELECT id FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? AND code = ? AND status IN ('preparing','ready')", [tenantId, o.id, day, c]));
+    let code = S.cleanOrderCode(b?.code);
+    if (code && await isOpen(code)) throw fail(409, `O pedido ${code} já está aberto (preparando ou pronto).`);
+    if (!code) {
+      let n = Number((await db.get('SELECT MAX(seq) AS m FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ?', [tenantId, o.id, day])).m) || 0;
+      do { n = n >= 999999 ? 1 : n + 1; code = String(n); } while (await isOpen(code));
+    }
+    const t = now();
+    const id = await db.insert('INSERT INTO telas_queue_orders(tenant_id,office_id,day,code,seq,status,created_by,created_at) VALUES(?,?,?,?,?,?,?,?)', [tenantId, o.id, day, code, S.orderSeq(code), 'preparing', line(by, 64), t]);
+    await changed(o, await queueOf(o));
+    return { order: orderDto(await db.get('SELECT * FROM telas_queue_orders WHERE id = ?', [id])) };
+  }
+  /** A situação nova do pedido: ready (pronto: a TV mostra o cartão), done (entregue), back (volta a preparando), cancel. */
+  const ORDER_MOVES = { ready: ['preparing'], done: ['preparing', 'ready'], back: ['ready'], cancel: ['preparing', 'ready'] };
+  async function moveOrder(o, id, to) {
+    needOn(o);
+    const r = await db.get('SELECT * FROM telas_queue_orders WHERE id = ? AND tenant_id = ? AND office_id = ? AND day = ?', [idOf(id, 'Pedido'), o.tenant_id, o.id, today()]);
+    if (!r) throw fail(404, 'Pedido não encontrado (ou de outro dia).');
+    if (!ORDER_MOVES[to].includes(r.status)) throw fail(409, r.status === 'done' ? `O pedido ${r.code} já foi entregue.` : r.status === 'cancelled' ? `O pedido ${r.code} foi cancelado.` : to === 'back' ? `O pedido ${r.code} não está pronto.` : `O pedido ${r.code} já está pronto.`);
+    const t = now();
+    const status = to === 'back' ? 'preparing' : to === 'cancel' ? 'cancelled' : to;
+    const sets = to === 'ready' ? ', ready_at = ?' : to === 'back' ? ', ready_at = NULL, done_at = NULL' : ', done_at = ?';
+    const u = await db.run(`UPDATE telas_queue_orders SET status = ?${sets} WHERE id = ? AND tenant_id = ? AND status = ?`, [status, ...(to === 'back' ? [] : [t]), r.id, o.tenant_id, r.status]);
+    if (u.changes !== 1) throw fail(409, 'O pedido mudou agora há pouco. Tente de novo.');
+    // a TV: "ready" mostra o cartão grande do pedido pronto; "back" e "done" só ajudam a tirar da coluna (o state vem logo)
+    publish(Number(o.tenant_id), Number(o.id), 'order', { id: Number(r.id), code: r.code, status: to === 'cancel' ? 'done' : to, at: t });
+    await changed(o, await queueOf(o));
+    return { order: orderDto(await db.get('SELECT * FROM telas_queue_orders WHERE id = ?', [r.id])) };
+  }
+
   const salas = createSalas({ now, today, queueOf, extrasOf, saveExtras, guardarLink, servicesOf, ticketOf, needOn, enabledFor, changed, publicUrl, baseDe, available, audit, ipOf, timers,
     ops: { callNext, close, forward, repeat, requeue, triage } });
 
   /** O resumo para a recepção e o guichê: as filas, quem espera (na ordem em que será chamado), quem está sendo atendido. */
   async function overview(o) {
     const tenantId = Number(o.tenant_id); const cfg = await queueOf(o); const day = today();
-    const [services, tickets, calls] = await Promise.all([
+    const [services, tickets, calls, ords] = await Promise.all([
       servicesOf(tenantId, o.id),
       db.all("SELECT * FROM telas_queue_tickets WHERE tenant_id = ? AND office_id = ? AND day = ? AND status IN ('waiting','called') ORDER BY queued_at, id", [tenantId, o.id, day]),
       db.all('SELECT * FROM telas_queue_calls WHERE tenant_id = ? AND office_id = ? AND day = ? ORDER BY shown_at DESC, id DESC LIMIT 30', [tenantId, o.id, day]),
+      db.all("SELECT status, COUNT(*) AS n FROM telas_queue_orders WHERE tenant_id = ? AND office_id = ? AND day = ? AND status IN ('preparing','ready') GROUP BY status", [tenantId, o.id, day]),
     ]);
     const waiting = tickets.filter((t) => t.status === 'waiting');
+    const ordN = (st) => Number(ords.find((x) => x.status === st)?.n) || 0;
     const ranked = S.rankQueue(waitingOf(waiting), rankOpts(cfg, calls));
     const byId = new Map(waiting.map((t) => [Number(t.id), t]));
     const up = await salas.overviewExtra(o, cfg, tickets, services); // §26 a §28: salas, grupos, etapas, apoio e o atraso
@@ -388,6 +450,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       serverTime: now(), day, enabled: cfg.enabled, config: { title: cfg.title, voice: cfg.voice, showName: cfg.showName, ratio: cfg.ratio, print: cfg.print, risk: cfg.risk, targets: cfg.targets, ageBoost: cfg.ageBoost, escalate: cfg.escalate }, links: cfg.links || {}, totem: cfg.totem, guiche: cfg.guiche,
       services: services.map(serviceDto), risks: RISK_KEYS,
       waiting: ranked.map((x) => ({ ...ticketDto(byId.get(x.t.id)), reason: x.reason, why: x.kind, ...more(byId.get(x.t.id)) })), serving: tickets.filter((t) => t.status === 'called').map((t) => ({ ...ticketDto(t), ...more(t) })),
+      orders: { preparing: ordN('preparing'), ready: ordN('ready') }, // 01/12: o modo pedidos
       calls: calls.slice(0, 8).map((c) => ({ id: Number(c.id), ticket: c.code, desk: c.desk, by: c.called_by || '', at: Number(c.shown_at), repeats: Number(c.repeats) || 0, serviceId: Number(c.service_id), priority: Number(c.priority) > 0, risk: cfg.risk && c.risk ? c.risk : null })),
     };
   }
@@ -481,6 +544,16 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     reg('post', '/tickets/:tid/cancel', async ({ o, params }) => ({ body: await close(o, params.tid, 'cancelled') }));
     reg('post', '/tickets/:tid/forward', async ({ o, params, body }) => ({ body: await forward(o, params.tid, body) }));
     reg('post', '/tickets/:tid/risk', async ({ o, params, body }) => ({ body: await triage(o, params.tid, body) }));
+    // 01/12: o modo pedidos (lanchonete, praça de alimentação): o balcão e a cozinha marcam preparando, pronto e entregue
+    reg('get', '/orders', async ({ o }) => ({ body: await ordersPanel(o) }));
+    reg('post', '/orders', async ({ o, body, by }) => ({ status: 201, body: await newOrder(o, body, by) }));
+    for (const to of ['ready', 'done', 'back', 'cancel']) reg('post', `/orders/:oid/${to}`, async ({ o, params }) => ({ body: await moveOrder(o, params.oid, to) }));
+    reg('put', '/orders/config', async ({ o, body }) => {
+      const x = await extrasOf(Number(o.tenant_id), Number(o.id));
+      const cfg = S.cleanOrdersConfig(body, x.data.orders);
+      await saveExtras(Number(o.tenant_id), Number(o.id), { data: { ...x.data, orders: cfg } });
+      return { body: { config: cfg }, log: `prefeitura: textos do painel de pedidos de "${o.name}" alterados`, rev: true };
+    });
     salas.operations(reg); // §26 a §31: salas, grupos, etapas, apoio, indicadores
   }
 
@@ -526,7 +599,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     const officeOfDev = (dev) => ({ id: Number(dev.office_id), tenant_id: Number(dev.tenant_id), type: dev.o_type, modules: dev.o_modules, name: dev.o_name });
     app.get('/api/telas/queue', device, ah(async (req, res) => {
       const o = officeOfDev(req.dev);
-      if (!enabledFor(o)) return res.json(EMPTY);
+      if (!enabledFor(o) || !(await plano(o.tenant_id, 'senhas'))) return res.json(EMPTY);
       res.json(await snapshot(o.tenant_id, o.id, await queueOf(o), o));
     }));
     salas.mountDevice(app, { device, officeOfDev }); // GET /api/telas/support: os pedidos de apoio abertos (telas internas)
@@ -547,7 +620,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       req.on('close', gone); res.on('error', gone);
       write(c, ': ok\n\n');
       // o estado de agora (o app também chama o GET ao reconectar); repartição sem a senha ligada: a conexão fica, sem eventos
-      if (enabledFor(o)) { const snap = await snapshot(o.tenant_id, o.id, await queueOf(o), o); lastState.set(k, stateSig(snap)); write(c, frame('state', snap)); }
+      if (enabledFor(o) && await plano(o.tenant_id, 'senhas')) { const snap = await snapshot(o.tenant_id, o.id, await queueOf(o), o); lastState.set(k, stateSig(snap)); write(c, frame('state', snap)); }
     }));
   }
 
@@ -558,9 +631,12 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     // §26 a §28: o atendente escolhe a sala, muda Disponível/Pausa, encaminha para a próxima etapa e cuida dos pedidos de apoio
     'get /rooms', 'post /rooms/:rid/state', 'post /tickets/:tid/next-stage', 'get /support', 'post /support/:sid/accept', 'post /support/:sid/done', 'post /support/:sid/cancel',
     // §31 (20/11): o "chegou" da senha chamada (quando a sala confirma pelo painel)
-    'post /tickets/:tid/arrive']);
+    'post /tickets/:tid/arrive',
+    // 01/12: os pedidos (o balcão e a cozinha)
+    'get /orders', 'post /orders', 'post /orders/:oid/ready', 'post /orders/:oid/done', 'post /orders/:oid/back', 'post /orders/:oid/cancel']);
   function mountOffice(app, { office, note, bump }) {
     operations((method, sub, fn) => app[method](`/api/reparticao/queue${sub}`, office, ah(async (req, res) => {
+      if (!(await plano(req.office.tenant_id, 'senhas'))) return res.status(403).json({ error: 'As senhas de atendimento não estão no plano desta conta.', code: 'feature_unavailable' });
       const desk = req.role && req.role !== 'gestor';
       if (desk && !DESK_OPS.has(`${method} ${sub}`)) return res.status(403).json({ error: 'O seu usuário só alcança a chamada de senha (Atendimento e Recepção).' });
       const body = req.body || {};
@@ -612,7 +688,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       const tok = /^Bearer ([A-Za-z0-9_-]{32,64})$/.exec(req.get('authorization') || '')?.[1];
       const x = tok ? await db.get('SELECT office_id, tenant_id FROM telas_office_extras WHERE totem_hash = ?', [sha256(tok)]) : null;
       const o = x ? await db.get('SELECT * FROM telas_offices WHERE id = ? AND tenant_id = ?', [x.office_id, x.tenant_id]) : null;
-      if (!o || !enabledFor(o) || !(await available(Number(o.tenant_id)))) return res.status(401).json({ error: 'Totem desligado. Peça à recepção um endereço novo.' });
+      if (!o || !enabledFor(o) || !(await available(Number(o.tenant_id))) || !(await plano(o.tenant_id, 'totem'))) return res.status(401).json({ error: 'Totem desligado. Peça à recepção um endereço novo.' });
       req.office = o; req.tenantId = Number(o.tenant_id);
       next();
     });
@@ -646,7 +722,7 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
       const tok = /^Bearer ([A-Za-z0-9_-]{32,64})$/.exec(req.get('authorization') || '')?.[1];
       const x = tok ? await db.get('SELECT office_id, tenant_id FROM telas_guiche WHERE token_hash = ?', [sha256(tok)]) : null;
       const o = x ? await db.get('SELECT * FROM telas_offices WHERE id = ? AND tenant_id = ?', [x.office_id, x.tenant_id]) : null;
-      if (!o || !enabledFor(o) || !(await available(Number(o.tenant_id)))) return res.status(401).json({ error: 'Endereço do guichê desligado. Peça um endereço novo ao responsável da repartição.' });
+      if (!o || !enabledFor(o) || !(await available(Number(o.tenant_id))) || !(await plano(o.tenant_id, 'senhas'))) return res.status(401).json({ error: 'Endereço do guichê desligado. Peça um endereço novo ao responsável da repartição.' });
       if (!perOffice.hit(String(o.id)) || !perIp.hit(ipKey(ipOf(req) || '-'))) return res.status(429).json({ error: 'Muitos pedidos em pouco tempo. Aguarde um instante.' });
       req.office = o; req.tenantId = Number(o.tenant_id);
       next();
@@ -680,6 +756,10 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
     onTicket('forward', (o, id, b) => forward(o, id, b));
     // DIGITAL ISP: a classificação de risco pelo guichê (a cor só; o nome continua fora do alcance do guichê)
     onTicket('risk', (o, id, b) => triage(o, id, { risk: b?.risk ?? null }));
+    // 01/12: os pedidos pela página do guichê (o balcão e a cozinha: novo, pronto, entregue, voltar)
+    app.get('/api/guiche/orders', guiche, ah(async (req, res) => res.json(await ordersPanel(req.office))));
+    app.post('/api/guiche/orders', guiche, ah(async (req, res) => res.status(201).json(await newOrder(req.office, req.body || {}, by(req.office)))));
+    for (const to of ['ready', 'done', 'back']) app.post(`/api/guiche/orders/:oid/${to}`, guiche, ah(async (req, res) => res.json(await moveOrder(req.office, req.params.oid, to))));
     app.post('/api/guiche/panic/:pid/close', guiche, ah(async (req, res) => res.json(await salas.panicClose(req.office, req.params.pid, by(req.office)))));
   }
 
@@ -687,22 +767,30 @@ export function createSenha({ available, audit = async () => {}, ipOf = (req) =>
   async function prune(t = now()) {
     await db.run('DELETE FROM telas_queue_tickets WHERE issued_at < ?', [t - KEEP_DAYS * 86400_000]);
     await db.run('DELETE FROM telas_queue_calls WHERE at < ?', [t - KEEP_DAYS * 86400_000]);
+    await db.run('DELETE FROM telas_queue_orders WHERE created_at < ?', [t - KEEP_DAYS * 86400_000]);
+    await db.run("UPDATE telas_queue_orders SET status = 'expired', done_at = ? WHERE status IN ('preparing','ready') AND day < ?", [t, S.localDay(t).day]);
     // quem ficou esperando ou em atendimento num dia que já acabou: encerrada sem atendimento (o dia novo começa do 001)
     await db.run("UPDATE telas_queue_tickets SET status = 'expired', done_at = ? WHERE status IN ('waiting','called') AND day < ?", [t, S.localDay(t).day]);
     await salas.prune(t);
   }
   /** A repartição saiu (ou o cliente): as filas, as senhas e o totem dela. x = a transação. */
   async function dropOffice(x, tenantId, officeId) {
-    for (const tb of ['telas_queue_calls', 'telas_queue_tickets', 'telas_queue_services']) await x.run(`DELETE FROM ${tb} WHERE office_id = ? AND tenant_id = ?`, [officeId, tenantId]);
+    for (const tb of ['telas_queue_calls', 'telas_queue_tickets', 'telas_queue_services', 'telas_queue_orders']) await x.run(`DELETE FROM ${tb} WHERE office_id = ? AND tenant_id = ?`, [officeId, tenantId]);
     await x.run('DELETE FROM telas_office_extras WHERE office_id = ? AND tenant_id = ?', [officeId, tenantId]);
     await x.run('DELETE FROM telas_guiche WHERE office_id = ? AND tenant_id = ?', [officeId, tenantId]);
     await salas.dropOffice(x, tenantId, officeId);
   }
   /** O bloco `queue` da configuração da tela (contrato §7.1). */
-  const contractQueue = async (o) => { const q = await queueOf(o); return { enabled: q.enabled, voice: q.voice, title: q.title, showName: q.showName, pair: q.pair || [] }; };
+  const contractQueue = async (o) => {
+    const q = await queueOf(o);
+    const on = q.enabled && await plano(o.tenant_id, 'senhas'); // sem o módulo no plano: a senha vai desligada (a TV não mostra os layouts de senha)
+    // os textos do painel de pedidos só vão depois de editados (sem eles, o app usa os de fábrica: o contrato de antes não muda)
+    const ord = (await extrasOf(Number(o.tenant_id), Number(o.id))).data.orders;
+    return { enabled: on, voice: q.voice, title: q.title, showName: q.showName, pair: q.pair || [], ...(ord ? { orders: S.ordersConfigOf(ord) } : {}) };
+  };
 
   return {
-    mountDevice, mountOffice, mountPanel, mountTotem, mountGuiche, mountSalaPages: (app, opts) => salas.mountPages(app, opts), salas, prune, dropOffice, contractQueue, queueOf, kick, snapshot, issue, callNext, overview, report,
+    mountDevice, mountOffice, mountPanel, mountTotem, mountGuiche, mountSalaPages: (app, opts) => salas.mountPages(app, opts), salas, prune, dropOffice, contractQueue, queueOf, kick, snapshot, issue, callNext, overview, report, newOrder, moveOrder, ordersPanel,
     stats: () => ({ streams: [...streams.values()].reduce((a, s) => a + s.size, 0), devices: byDevice.size }),
     stop() { clearInterval(pingTimer); salas.stop(); for (const set of [...streams.values()]) for (const c of [...set]) drop(c); },
   };
