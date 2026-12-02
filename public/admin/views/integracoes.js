@@ -64,6 +64,8 @@ function cloudflareCard(c, again) {
   return card(
     el('div', { class: 'ig-head' }, el('h3', { text: 'Domínio próprio (Cloudflare, conta central)' }), chip(c.pronta ? true : null, c.pronta ? 'configurada' : 'a ligar')),
     el('p', { class: 'small dim', text: `Cada domínio cadastrado na aba "Domínio próprio" ganha uma zona na conta da DIGITAL ISP no Cloudflare, com os registros que apontam para este servidor; o cliente só troca os 2 nameservers no registro.br, e o certificado (https) sai no Caddy do servidor. Domínios cadastrados: ${c.dominios}.` }),
+    // domínios excluídos cuja limpeza na Cloudflare falhou na hora: o servidor tenta de novo a cada 10 minutos
+    c.remocoesPendentes ? el('p', { class: 'small ig-res bad', text: `${c.remocoesPendentes} ${c.remocoesPendentes === 1 ? 'remoção pendente' : 'remoções pendentes'} na Cloudflare (o servidor tenta de novo a cada 10 minutos): ${(c.remocoesPendentesLista || []).map((p) => `${p.dominio}${p.ultimoErro ? ` (${p.ultimoErro})` : ''}`).join(' · ')}` }) : null,
     el('details', {}, el('summary', { text: 'Como ligar (uma vez só)' }), el('ol', { class: 'small' },
       el('li', { text: 'Cloudflare → Meu perfil → Tokens de API → Criar token → Personalizado, com as permissões mínimas: Zone › Zone Edit, Zone › DNS Edit e Account › Account Settings Read, para a conta da DIGITAL ISP (todas as zonas da conta).' }),
       el('li', { text: 'O Account ID fica na página inicial da conta no Cloudflare (coluna da direita, "Account ID").' }),

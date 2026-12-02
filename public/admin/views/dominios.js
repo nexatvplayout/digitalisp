@@ -50,25 +50,44 @@ function registrosAntigos(x) {
     el('thead', {}, el('tr', {}, ...['Tipo', 'Nome', 'Valor'].map((h) => el('th', { text: h })))),
     el('tbody', {}, ...x.records.map((r) => el('tr', {}, el('td', {}, el('b', { text: r.type })), el('td', {}, el('code', { text: r.name })), el('td', {}, el('code', { text: r.value }))))));
 }
-/** A exclusão num diálogo, com a caixa "Remover também da Cloudflare" marcada. */
+/**
+ * A exclusão num diálogo: o domínio sai do cadastro E da Cloudflare, sempre. Antes de confirmar, a tela pergunta ao servidor
+ * (GET …/exclusao) o que sai e, se a zona inteira sai, avisa quando o domínio ainda usa os nameservers da DIGITAL ISP. Se a
+ * consulta não responder, não avisa nem trava.
+ */
 function excluir(x, again) {
-  const caixa = el('input', { type: 'checkbox' }); caixa.checked = true;
+  const novo = x.modo === 'cloudflare-zona';
   const dlg = el('dialog', { class: 'fx-dlg pf-dlg' });
   const fechar = () => { dlg.close(); dlg.remove(); };
   const ir = guard(async () => {
     btn.disabled = true;
     try {
-      await api(`/api/dominios/${x.id}?cloudflare=${caixa.checked ? 1 : 0}`, { method: 'DELETE' });
-      fechar(); toast(`${x.hostname} retirado.`); await again();
+      const r = await api(`/api/dominios/${x.id}`, { method: 'DELETE' });
+      fechar();
+      toast(r?.pendente ? `${x.hostname} retirado. A limpeza na Cloudflare ficou para depois: o sistema tenta de novo sozinho a cada 10 minutos.` : `${x.hostname} retirado${novo && x.zona ? ' (também da Cloudflare)' : ''}.`);
+      await again();
     } finally { btn.disabled = false; }
   });
   const btn = el('button', { type: 'button', class: 'btn danger', text: 'Excluir', onclick: ir });
+  const oQueSai = el('p', { class: 'small dim', text: 'Sai também da Cloudflare: a zona, se foi criada pelo sistema e nenhum outro domínio a usa; senão, só os registros que o sistema criou (os substituídos voltam como estavam). Se a Cloudflare não responder agora, o sistema termina a limpeza sozinho depois.' });
+  const aviso = el('div', { class: 'dm-aviso' });
+  if (novo && x.zona) {
+    api(`/api/dominios/${x.id}/exclusao`).then((p) => {
+      if (!dlg.isConnected || !p) return;
+      if (p.apagaZona) oQueSai.textContent = `A zona ${p.zona} foi criada pelo sistema e nenhum outro domínio a usa: ela sai inteira da Cloudflare.`;
+      else if (p.soRegistros) oQueSai.textContent = `A zona ${p.zona} fica (já existia ou outro domínio a usa): saem só os registros que o sistema criou, e os substituídos voltam como estavam.`;
+      if (p.delegado === true) {
+        const antes = Array.isArray(p.nameserversOriginais) && p.nameserversOriginais.length ? ` (${p.nameserversOriginais.join(', ')})` : '';
+        aviso.replaceChildren(el('p', { class: 'small ig-res bad', role: 'alert', text: `Este domínio ainda usa os nameservers da DIGITAL ISP: ao excluir, o site e o e-mail dele param até o dono voltar os nameservers antigos${antes} no registro.br.` }));
+      }
+    }).catch(() => {}); // sem resposta: sem aviso, e a exclusão segue liberada
+  }
   dlg.append(
     el('header', { class: 'pf-dlg-head' }, el('h3', { text: `Excluir ${x.hostname}` }), el('button', { type: 'button', class: 'btn small', text: 'Fechar', onclick: fechar })),
     el('div', { class: 'pf-dlg-body' },
       el('p', { text: 'O endereço deixa de abrir o painel e a entrada com a sua marca.' }),
-      x.modo === 'cloudflare-zona' ? el('label', { class: 'dm-check' }, caixa, ' Remover também da Cloudflare') : null,
-      x.modo === 'cloudflare-zona' ? el('p', { class: 'small dim', text: 'Remove só os registros que o sistema criou e devolve os que foram substituídos. A zona só sai se foi criada pelo sistema, nenhum outro domínio a usa e o registro.br já não aponta para ela; senão, nada é removido e o motivo aparece aqui.' }) : null),
+      novo && x.zona ? aviso : null,
+      novo && x.zona ? oQueSai : null),
     el('footer', { class: 'pf-dlg-foot' }, el('button', { type: 'button', class: 'btn', text: 'Cancelar', onclick: fechar }), btn));
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);

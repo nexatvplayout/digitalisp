@@ -16,7 +16,9 @@
 // POST   /api/dominios                         { hostname, tenantId? (um cliente da revenda) }
 // POST   /api/dominios/:id/verificar           refaz as etapas pendentes e confere a zona e o https
 // POST   /api/dominios/:id/substituir          { confirmar: true } troca os registros em conflito (guarda os originais)
-// DELETE /api/dominios/:id?cloudflare=1        Cloudflare primeiro, depois o cadastro (cloudflare=0: só o cadastro)
+// GET    /api/dominios/:id/exclusao            antes de excluir: o que sai da Cloudflare e se o domínio ainda usa os nameservers
+// DELETE /api/dominios/:id                     sai do cadastro E da Cloudflare (o ?cloudflare= antigo é ignorado); o que falhar
+//                                              na Cloudflare vai para a fila de remoções pendentes (settings 'cf_remocoes_pendentes')
 // PUT    /api/dominios/:id/principal           { on } o endereço principal da conta (os links que o sistema gera para ela)
 // GET|PUT /api/platform/integracoes/cloudflare  · POST …/cloudflare/testar
 import express from 'express';
@@ -54,6 +56,26 @@ function unseal(s) {
   try { const b = Buffer.from(s.slice(3), 'base64'); const d = createDecipheriv('aes-256-gcm', k, b.subarray(0, 12), { authTagLength: 16 }); d.setAuthTag(b.subarray(12, 28)); return Buffer.concat([d.update(b.subarray(28)), d.final()]).toString('utf8'); } catch { return null; }
 }
 const lerJson = async (key) => { try { return JSON.parse(await getSetting(key)) || {}; } catch { return {}; } };
+
+/* ------------------------------------------------------------------ a fila de remoções pendentes */
+// O domínio excluído sai do banco na hora; o que não deu para desfazer na Cloudflare (rede, 429, 5xx, integração fora) fica
+// aqui (uma chave em settings, JSON: aditivo, sem tabela nova) e a verificação periódica tenta de novo até conseguir.
+// Cada item: { id, dominio, tenantId, estado (o cf_state do domínio), criadoEm, tentativas, ultimaTentativa, ultimoErro }.
+export const FILA_KEY = 'cf_remocoes_pendentes';
+let travaFila = Promise.resolve();
+/** Lê e regrava a fila sob uma trava (a exclusão e a varredura mexem nela). fn(lista) devolve a lista nova. */
+function mexerNaFila(fn) {
+  const p = travaFila.then(async () => {
+    let lista; try { lista = JSON.parse(await getSetting(FILA_KEY)); } catch { lista = null; }
+    if (!Array.isArray(lista)) lista = [];
+    const nova = await fn(lista);
+    if (Array.isArray(nova)) await setSetting(FILA_KEY, JSON.stringify(nova));
+    return Array.isArray(nova) ? nova : lista;
+  });
+  travaFila = p.catch(() => {});
+  return p;
+}
+export const remocoesPendentes = () => mexerNaFila(() => null);
 
 /** A integração em uso: o que o superadmin salvou e, na falta, as variáveis de ambiente. */
 async function central() {
@@ -200,7 +222,50 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
   };
   const linha = (id) => db.get('SELECT * FROM domains WHERE id = ?', [Number(id)]);
   /** Os outros domínios (do fluxo novo) na mesma zona. */
-  const outrosNaZona = async (id, zonaId) => (zonaId ? (await db.all('SELECT id, cf_state FROM domains WHERE id <> ? AND cf_zone_id = ? AND mode = ?', [Number(id), String(zonaId), MODO])).map((x) => ({ id: Number(x.id), st: estadoDe(x) })) : []);
+  const outrosNaZona = async (id, zonaId) => (zonaId ? (await db.all('SELECT id, hostname, cf_state FROM domains WHERE id <> ? AND cf_zone_id = ? AND mode = ?', [Number(id), String(zonaId), MODO])).map((x) => ({ id: Number(x.id), hostname: String(x.hostname), st: estadoDe(x) })) : []);
+  /** Tira do estado o que outro domínio cadastrado usa agora na mesma zona (registros, nomes e proxies): isso nunca é desfeito. */
+  const semOsDeOutros = (st, outros) => {
+    if (!outros.length) return st;
+    const ids = new Set(); const nomes = new Set();
+    for (const o of outros) {
+      nomes.add(o.hostname); nomes.add(`www.${o.hostname}`);
+      for (const c of o.st.criados) { ids.add(String(c.id)); nomes.add(String(c.name).toLowerCase()); }
+      for (const pid of o.st.proxiesDesligados) ids.add(String(pid));
+    }
+    return {
+      ...st,
+      criados: st.criados.filter((c) => !ids.has(String(c.id)) && !nomes.has(String(c.name).toLowerCase())),
+      substituidos: st.substituidos.filter((s) => !nomes.has(String(s.original?.name || '').toLowerCase().replace(/\.$/, ''))),
+      proxiesDesligados: st.proxiesDesligados.filter((pid) => !ids.has(String(pid))),
+    };
+  };
+  /**
+   * Desfaz na Cloudflare o que o sistema fez para um domínio (o da linha idLinha, ou 0 para um item da fila). A zona criada
+   * pelo sistema sai inteira quando nenhum outro domínio cadastrado a usa; senão, saem só os registros marcados.
+   */
+  async function desfazerNaCloudflare(k, estado, idLinha) {
+    const st = CF.estadoVazio(estado);
+    const outros = await outrosNaZona(idLinha, st.zonaId);
+    return CF.removerDominio(cfDe(k), semOsDeOutros(st, outros), { zonaCompartilhada: outros.length > 0 });
+  }
+  /** A fila de remoções pendentes: tenta cada item de novo; o que deu certo (ou já não estava: 404) sai da fila. */
+  async function processarFila() {
+    const lista = await remocoesPendentes();
+    if (!lista.length) return 0;
+    const k = await central();
+    if (!k.token) return 0;
+    let feitos = 0;
+    for (const item of lista) {
+      let erroMsg = null; let esperar = false;
+      try { await desfazerNaCloudflare(k, item.estado, 0); feitos++; }
+      catch (e) { erroMsg = String(e?.message || 'Falha no Cloudflare.').slice(0, 300); esperar = e?.statusCf === 429; }
+      await mexerNaFila((l) => (erroMsg == null ? l.filter((x) => x.id !== item.id)
+        : l.map((x) => (x.id === item.id ? { ...x, tentativas: (Number(x.tentativas) || 0) + 1, ultimaTentativa: Date.now(), ultimoErro: erroMsg } : x))));
+      if (erroMsg == null) console.log(`[dominios] ${item.dominio}: limpeza pendente na Cloudflare concluída`);
+      if (esperar) break; // a Cloudflare pediu para esperar: o resto fica para a próxima volta
+    }
+    return feitos;
+  }
 
   /** Roda as etapas na Cloudflare e grava o resultado (o domínio fica verificado quando a zona está ativa e os registros prontos). */
   async function rodarEtapas(r, { substituir = false } = {}) {
@@ -208,7 +273,9 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
     if (!pronta(k)) { await db.run('UPDATE domains SET last_check_at = ? WHERE id = ?', [Date.now(), r.id]); return null; }
     const st = await CF.aplicarDominio(cfDe(k), estadoDe(r), {
       dominio: r.hostname, includeWww: Number(r.include_www) === 1, ipv4: k.ipv4, ipv6: k.ipv6, proxied: k.proxied, substituir,
-      zonaCriadaPorOutro: async (zid) => (await outrosNaZona(r.id, zid)).some((o) => o.st.criada),
+      // a zona de um domínio excluído que ainda está na fila de remoções também é "do sistema"
+      zonaCriadaPorOutro: async (zid) => (await outrosNaZona(r.id, zid)).some((o) => o.st.criada)
+        || (await remocoesPendentes()).some((p) => p?.estado?.criada && String(p.estado.zonaId) === String(zid)),
     });
     const pronto = !st.erro && st.status === 'active' && st.registrosOk;
     const status = st.erro ? r.status : pronto ? 'verified' : 'pending'; // erro passageiro não derruba um domínio ativo
@@ -273,25 +340,35 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
     res.locals.audit = on ? `domínio ${r.hostname} é o endereço principal da conta #${r.tenant_id}` : `domínio ${r.hostname} deixou de ser o principal`;
     res.json(await dto(await linha(r.id), await ctxAgora()));
   }));
+  // antes de excluir (só leitura, não conta no limite): o que vai sair da Cloudflare e, quando a zona inteira sai, se o
+  // domínio ainda usa os nameservers dela (DoH; só para avisar, nunca trava: sem resposta, delegado = null)
+  app.get('/api/dominios/:id/exclusao', M, ah(async (req, res) => {
+    const r = await own(req);
+    const st = r.mode === MODO ? estadoDe(r) : CF.estadoVazio({});
+    const outros = st.zonaId ? await outrosNaZona(r.id, st.zonaId) : [];
+    const apagaZona = Boolean(st.zonaId && st.criada && !outros.length);
+    const delegado = apagaZona ? await CF.aindaDelegada(st.zona, st.nameservers, fetchDoh).catch(() => null) : null;
+    res.set('Cache-Control', 'no-store').json({ zona: st.zona, apagaZona, soRegistros: Boolean(st.zonaId && !apagaZona), delegado, nameserversOriginais: st.nameserversOriginais.slice(0, 4) });
+  }));
+  // a exclusão sempre tira também da Cloudflare (o ?cloudflare= antigo é ignorado). O domínio sai do banco mesmo que a
+  // Cloudflare falhe agora: o que faltou vai para a fila de remoções pendentes e a verificação periódica conclui depois.
   app.delete('/api/dominios/:id', M, ah(async (req, res) => {
     if (!(await linha(req.params.id))) return res.json({ ok: true, jaRemovido: true }); // repetir a exclusão não é erro
     const r = await own(req);
     limitar(Number(req.tenantId));
-    const comCloudflare = String(req.query.cloudflare ?? '1') !== '0';
-    let cloudflare = null;
-    if (comCloudflare && r.mode === MODO) {
+    let cloudflare = null; let pendente = false;
+    if (r.mode === MODO) {
       const st = estadoDe(r);
       if (st.zonaId) {
-        const k = await central();
-        if (!k.token) throw fail(503, 'A integração com o Cloudflare não está configurada: nada foi removido. Para tirar só o cadastro, desmarque "Remover também da Cloudflare".');
-        const outros = await outrosNaZona(r.id, st.zonaId);
-        try { cloudflare = await CF.removerDominio(cfDe(k), st, { zonaCompartilhada: outros.length > 0, fetchDoh }); }
+        try { cloudflare = await desfazerNaCloudflare(await central(), st, r.id); }
         catch (e) {
-          await db.run('UPDATE domains SET last_error = ? WHERE id = ?', [String(e.message).slice(0, 400), r.id]);
-          throw fail(e.status || 502, e.message); // a linha PERMANECE: dá para tentar de novo
+          pendente = true;
+          const ultimoErro = String(e?.message || 'Falha no Cloudflare.').slice(0, 300);
+          await mexerNaFila((l) => [...l, { id: randomBytes(8).toString('hex'), dominio: r.hostname, tenantId: Number(r.tenant_id), estado: st, criadoEm: Date.now(), tentativas: 1, ultimaTentativa: Date.now(), ultimoErro }]);
+          console.warn(`[dominios] ${r.hostname}: a limpeza na Cloudflare ficou na fila (${ultimoErro})`);
         }
       }
-    } else if (comCloudflare && r.cf_id) { // linha antiga do Cloudflare for SaaS: retira o custom hostname, como antes
+    } else if (r.cf_id) { // linha antiga do Cloudflare for SaaS: retira o custom hostname, como antes
       const c = await lerJson(LEGADO_KEY); const token = unseal(c.token);
       if (c.zoneId && token) await CF.clienteCloudflare({ token, fetch: fetchCf }).chamar('DELETE', `/zones/${c.zoneId}/custom_hostnames/${r.cf_id}`).catch(() => null);
     }
@@ -299,8 +376,8 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
     await db.run('DELETE FROM domains WHERE id = ?', [r.id]);
     if ((await principalEscolhido(Number(r.tenant_id))) === Number(r.id)) await definirPrincipal(Number(r.tenant_id), null);
     invalidateHosts();
-    res.locals.audit = `domínio ${r.hostname} retirado${comCloudflare ? '' : ' (só o cadastro)'}`;
-    res.json({ ok: true, cloudflare });
+    res.locals.audit = `domínio ${r.hostname} retirado${pendente ? ' (a limpeza na Cloudflare ficou na fila de pendentes)' : ''}`;
+    res.json({ ok: true, cloudflare, pendente });
   }));
 
   /* superadmin: a conta central do Cloudflare */
@@ -308,12 +385,15 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
   app.get('/api/platform/integracoes/cloudflare', V, ah(async (_req, res) => {
     const k = await central(); const c = k.salvo;
     const total = Number((await db.get('SELECT COUNT(*) AS n FROM domains')).n);
+    const fila = await remocoesPendentes();
     res.set('Cache-Control', 'no-store').json({
       accountId: c.accountId || '', accountReserva: Boolean(config.cloudflare.accountId),
       tokenSet: Boolean(k.token), tokenFim: k.token ? k.token.slice(-4) : '', tokenOrigem: k.tokenOrigem,
       tokenReadable: c.token ? unseal(c.token) != null : null, canSeal: Boolean(sealKey()),
       proxied: k.proxied, ipv4: c.ipv4 || '', ipv6: c.ipv6 || '', ipv4Reserva: config.cloudflare.serverIpv4 || '', ipv6Reserva: config.cloudflare.serverIpv6 || '',
       pronta: pronta(k), dominios: total,
+      remocoesPendentes: fila.length, // a fila de remoções pendentes na Cloudflare (o nome, as tentativas e o último erro)
+      remocoesPendentesLista: fila.slice(0, 20).map((p) => ({ dominio: String(p.dominio || ''), tentativas: Number(p.tentativas) || 0, ultimoErro: p.ultimoErro || null })),
     });
   }));
   app.put('/api/platform/integracoes/cloudflare', S, express.json({ limit: '4kb' }), ah(async (req, res) => {
@@ -344,13 +424,14 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
     } catch (e) { res.json({ ok: false, message: cf.semToken(e.message) }); }
   }));
 
-  /* verificação periódica leve: a cada 10 min, os domínios ainda não ativos (ou sem https), um por vez */
+  /* verificação periódica leve: a cada 10 min, a fila de remoções pendentes e os domínios ainda não ativos (ou sem https), um por vez */
   let rodando = false;
   async function varrer() {
     if (rodando) return 0;
     rodando = true;
     let n = 0;
     try {
+      await processarFila().catch((e) => console.warn(`[dominios] fila de remoções: ${e.message}`));
       if (!pronta(await central())) return 0;
       const rows = await db.all("SELECT * FROM domains WHERE mode = ? AND (status <> 'verified' OR https_status IS NULL OR https_status <> 'ativo') ORDER BY last_check_at", [MODO]);
       for (const r of rows) { await rodarEtapas(r).catch((e) => console.warn(`[dominios] ${r.hostname}: ${e.message}`)); n++; }
@@ -358,5 +439,5 @@ export function mountDominios(app, { needs, needsPlatform, fetch: fetchCf = glob
     return n;
   }
   if (periodico ?? (process.env.NODE_ENV !== 'test' && !process.env.NODE_TEST_CONTEXT)) setInterval(() => { varrer().catch(() => {}); }, 10 * 60 * 1000).unref();
-  return { varrer };
+  return { varrer, processarFila };
 }

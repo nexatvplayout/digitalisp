@@ -74,11 +74,25 @@ As revendas e os clientes cadastram o próprio endereço (ex.: `provedor.com.br`
    `https://<domínio>/healthz`. O servidor confere sozinho a cada 10 minutos os domínios ainda pendentes.
 
 Regras de segurança: um registro que já existe com o mesmo nome apontando para outro lugar **nunca** é sobrescrito; o conflito
-aparece na tela e só é substituído com a confirmação do cliente (o original fica guardado). Na exclusão (com "Remover também da
-Cloudflare"), saem só os registros com a marca e ainda iguais ao que o sistema criou; os substituídos e os proxies voltam como
-estavam. A zona só é apagada se foi criada pelo sistema, nenhum outro domínio cadastrado a usa e o NS público (consultado em
-`cloudflare-dns.com` e `dns.google`) já não aponta para ela; se a consulta falhar, nada é removido. Zona que já existia nunca é
-apagada. Domínios antigos do Cloudflare for SaaS continuam aparecendo e podem ser excluídos.
+aparece na tela e só é substituído com a confirmação do cliente (o original fica guardado).
+
+Exclusão (automática: excluiu no painel, sai da Cloudflare; não há mais a caixa "Remover também da Cloudflare", e o
+`?cloudflare=` antigo da rota é ignorado):
+
+- **Zona criada pelo sistema** e que nenhum outro domínio cadastrado usa: a zona é apagada, **mesmo que o registro.br ainda
+  aponte para ela**. O NS público (DoH em `cloudflare-dns.com` e `dns.google`) só serve para **avisar** na janela de exclusão,
+  antes de confirmar ("Este domínio ainda usa os nameservers da DIGITAL ISP: ao excluir, o site e o e-mail dele param…", via
+  `GET /api/dominios/:id/exclusao`); se o DoH não responder, não avisa nem trava.
+- **Zona que já existia** (não criada pelo sistema) **ou compartilhada** com outro domínio cadastrado: a zona nunca é apagada;
+  saem só os registros com a marca e ainda iguais ao que o sistema criou, e os substituídos e os proxies voltam como estavam.
+- **A Cloudflare falhou na hora** (rede, 429, 5xx, integração desligada): o domínio sai do banco do mesmo jeito e o que faltou
+  vai para a **fila de remoções pendentes** (chave `cf_remocoes_pendentes` na tabela `settings`, JSON com o estado guardado do
+  domínio; nada de tabela nova). A verificação periódica (a cada 10 min) tenta de novo até conseguir; o 404 da zona ou do
+  registro conta como feito. Se o mesmo domínio (ou outro na mesma zona) for cadastrado antes, a nova tentativa não mexe no
+  que ele usa. A tela avisa que a limpeza ficou para depois, e o superadmin (Integrações → Cloudflare) mostra "N remoções
+  pendentes" com o último erro de cada uma.
+
+Domínios antigos do Cloudflare for SaaS continuam aparecendo e podem ser excluídos.
 
 ### Uma vez só
 

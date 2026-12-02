@@ -8,8 +8,9 @@
 //   · nunca sobrescreve um registro que já existe: o conflito (mesmo nome, tipo A/AAAA/CNAME com outro conteúdo) volta para a
 //     tela e só é substituído com a confirmação explícita, guardando o registro original completo para restaurar;
 //   · todo registro criado leva o comentário MARCA; a remoção apaga só os marcados e ainda iguais ao que foi guardado;
-//   · a zona só é apagada se foi criada pelo sistema, nenhum outro domínio cadastrado a usa e o NS público (DoH em dois
-//     resolvedores) já não aponta para ela; se a consulta falhar, nada é removido (503). Zona que já existia nunca é apagada;
+//   · a zona só é apagada se foi criada pelo sistema e nenhum outro domínio cadastrado a usa (mesmo que o registro.br ainda
+//     aponte para ela: o NS público, via DoH, serve só para avisar antes). Zona que já existia ou compartilhada nunca é
+//     apagada: saem só os registros marcados;
 //   · o token nunca entra em mensagem de erro nem em log.
 //
 // Endpoints usados (API v4):
@@ -17,7 +18,7 @@
 //   POST   /zones {name, account:{id}, type:'full', jump_start:true}    criar (1061 = já existe: usa a existente)
 //   GET|POST|PUT /zones/{id}/subscription      o plano Free (nunca derruba o cadastro)
 //   GET    /zones/{id}                         status (pending/active) e os nameservers
-//   DELETE /zones/{id}                         só na exclusão, com as condições acima
+//   DELETE /zones/{id}                         só na exclusão, com as condições acima (404 = já não estava)
 //   GET    /zones/{id}/dns_records?name.exact= o que já existe com o nome
 //   POST   /zones/{id}/dns_records             criar (81057/81058 = já existe igual)
 //   PATCH  /zones/{id}/dns_records/{rid}       desligar/religar o proxy
@@ -287,9 +288,9 @@ const RESOLVEDORES = (zona) => [
   `https://cloudflare-dns.com/dns-query?name=${enc(zona)}&type=NS`,
   `https://dns.google/resolve?name=${enc(zona)}&type=NS`,
 ];
-/** Os nameservers públicos da zona nos dois resolvedores (NXDOMAIN = não delegado: []). Falhou um: 503. */
-export async function nameserversPublicos(zona, fetchImpl = globalThis.fetch) {
-  const res = await Promise.all(RESOLVEDORES(zona).map(async (url) => {
+/** O NS da zona em cada resolvedor: [] = não delegado (NXDOMAIN), null = não deu para saber. */
+async function nsPorResolvedor(zona, fetchImpl) {
+  return Promise.all(RESOLVEDORES(zona).map(async (url) => {
     try {
       const r = await fetchImpl(url, { headers: { accept: 'application/dns-json' }, signal: AbortSignal.timeout(5000) });
       if (!r.ok) return null;
@@ -300,32 +301,38 @@ export async function nameserversPublicos(zona, fetchImpl = globalThis.fetch) {
       return ns.length ? ns : null;
     } catch { return null; }
   }));
-  if (res.some((x) => x === null)) throw erro(503, `Não consegui confirmar os nameservers públicos de ${zona} nos dois resolvedores. Nada foi removido; tente de novo em instantes.`, { transitorio: true });
+}
+/** Os nameservers públicos da zona nos dois resolvedores (NXDOMAIN = não delegado: []). Falhou um: 503. */
+export async function nameserversPublicos(zona, fetchImpl = globalThis.fetch) {
+  const res = await nsPorResolvedor(zona, fetchImpl);
+  if (res.some((x) => x === null)) throw erro(503, `Não consegui confirmar os nameservers públicos de ${zona} nos dois resolvedores.`, { transitorio: true });
   return new Set(res.flat());
+}
+/**
+ * Só para AVISAR antes da exclusão (nunca trava nada): o domínio ainda usa estes nameservers (os da zona na conta central)?
+ * true = algum resolvedor mostra um deles; false = os dois responderam e nenhum mostra; null = não deu para saber.
+ */
+export async function aindaDelegada(zona, nameservers, fetchImpl = globalThis.fetch) {
+  const nossos = new Set((nameservers || []).map(limpar).filter(Boolean));
+  if (!zona || !nossos.size) return null;
+  const res = await nsPorResolvedor(limpar(zona), fetchImpl).catch(() => [null]);
+  if (res.some((x) => Array.isArray(x) && x.some((n) => nossos.has(n)))) return true;
+  return res.every((x) => Array.isArray(x)) ? false : null;
 }
 
 /**
- * Desfaz no Cloudflare o que o sistema fez para o domínio. Lança se algo impedir (nada é removido quando a checagem dos
- * nameservers falha ou a zona ainda está delegada). opts: { zonaCompartilhada, fetchDoh }
+ * Desfaz no Cloudflare o que o sistema fez para o domínio. Idempotente (o 404 da zona ou do registro conta como feito), para
+ * a fila de remoções pendentes poder repetir. Lança no que falhar (rede, 429, 5xx): quem chama põe na fila.
+ *   · zona criada pelo sistema e não compartilhada: apaga a zona, mesmo que o registro.br ainda aponte para ela;
+ *   · senão: apaga só os registros com a MARCA ainda iguais ao criado, devolve os substituídos e religa os proxies.
+ * opts: { zonaCompartilhada }
  */
-export async function removerDominio(cf, estado, { zonaCompartilhada = false, fetchDoh = globalThis.fetch } = {}) {
+export async function removerDominio(cf, estado, { zonaCompartilhada = false } = {}) {
   const st = estadoVazio(estado);
   if (!st.zonaId) return { zonaRemovida: false, registrosRemovidos: 0, restaurados: 0 };
   if (st.criada && !zonaCompartilhada) {
-    let ns = st.nameservers;
-    let zona = st.zona;
-    if (!ns.length || !zona) {
-      try { const z = fichaDaZona((await cf.chamar('GET', `/zones/${enc(st.zonaId)}`)).result); ns = z.nameservers; zona = z.zona; }
-      catch (e) { if (e?.statusCf === 404) return { zonaRemovida: true, jaNaoEstava: true, registrosRemovidos: 0, restaurados: 0 }; throw e; }
-    }
-    if (!ns.length || !zona) throw erro(503, 'Não consegui confirmar os nameservers da zona. Nada foi removido; tente de novo em instantes.');
-    const publicos = await nameserversPublicos(zona, fetchDoh);
-    const ainda = ns.filter((n) => publicos.has(n));
-    if (ainda.length) {
-      const antes = st.nameserversOriginais.length ? ` No registro.br, volte aos nameservers anteriores (${st.nameserversOriginais.join(', ')}) ou aponte para outro provedor de DNS.` : ' No registro.br, aponte o domínio para outro provedor de DNS.';
-      throw erro(409, `O domínio ${zona} ainda usa os nameservers ${ainda.join(', ')} do Cloudflare.${antes} Depois tente excluir de novo; nada foi removido.`, { nameservers: ainda });
-    }
-    try { await cf.chamar('DELETE', `/zones/${enc(st.zonaId)}`); } catch (e) { if (e?.statusCf !== 404) throw e; }
+    try { await cf.chamar('DELETE', `/zones/${enc(st.zonaId)}`); }
+    catch (e) { if (e?.statusCf === 404) return { zonaRemovida: true, jaNaoEstava: true, registrosRemovidos: 0, restaurados: 0 }; throw e; }
     return { zonaRemovida: true, registrosRemovidos: 0, restaurados: 0 };
   }
   const z = `/zones/${enc(st.zonaId)}/dns_records`;

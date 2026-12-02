@@ -1,9 +1,11 @@
 // Domínios automáticos (server/dominios.js + server/cloudflare-central.js): o domínio vai para a conta central da DIGITAL ISP
 // no Cloudflare, com a API simulada por um fetch falso com estado. Confere: criar a zona (e o 1061), os registros com a
 // marca, a idempotência (2x não duplica), o conflito devolvido e substituído só com a confirmação, a exclusão restaurando o
-// substituído e o proxy, a zona compartilhada e a preexistente que não são apagadas, o NS ainda delegado e a falha do DoH
-// que bloqueiam, o ask do Caddy (200/404, com o www e o não verificado), o /internal/* 404 na porta principal e o token
-// que nunca aparece no GET da integração nem nas mensagens de erro.
+// substituído e o proxy, a zona compartilhada e a preexistente que não são apagadas, a zona criada pelo sistema que sai mesmo
+// com o NS ainda apontando (o NS só gera o aviso da pré-exclusão; o DoH fora do ar não trava), a Cloudflare fora do ar que
+// põe a limpeza na fila de remoções pendentes (e a varredura que conclui), a janela de exclusão sem a caixa, o ask do Caddy
+// (200/404, com o www e o não verificado), o /internal/* 404 na porta principal e o token que nunca aparece no GET da
+// integração nem nas mensagens de erro.
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import express from 'express';
@@ -45,6 +47,8 @@ function cloudflareFalso() {
   S.fetch = async (url, init = {}) => {
     const u = new URL(url); const m = (init.method || 'GET').toUpperCase(); const p = u.pathname.replace('/client/v4', '');
     chamadas.push(`${m} ${p}${u.search}`);
+    if (S.foraDoAr === 'rede') throw new TypeError('fetch failed'); // Cloudflare fora do ar: sem rede, 429 ou 5xx
+    if (S.foraDoAr) return nao(S.foraDoAr, 0, 'indisponível');
     if (init.headers?.authorization !== `Bearer ${TOKEN}`) return nao(401, 10000, S.ecoarToken ? `Authentication error for ${String(init.headers?.authorization)}` : 'Authentication error');
     const body = init.body ? JSON.parse(init.body) : null;
     let g;
@@ -106,7 +110,7 @@ async function montar(cf, limite = { max: 1000, janelaMs: 600000 }) {
   const needsPlatform = () => (req, _res, next) => { req.user = { id: 1, platform: true }; next(); };
   // na mesma ordem do server/index.js: a rota genérica de teste das integrações vem antes e não pode engolir a do Cloudflare
   mountIntegracoes(app, { needsPlatform });
-  mountDominios(app, { needs, needsPlatform, fetch: cf.fetch, fetchDoh: cf.fetchDoh, fetchHttps: cf.fetchHttps, limite, periodico: false });
+  const dom = mountDominios(app, { needs, needsPlatform, fetch: cf.fetch, fetchDoh: cf.fetchDoh, fetchHttps: cf.fetchHttps, limite, periodico: false });
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => res.status(Number(err.status) || 500).json({ error: err.message }));
   const srv = await new Promise((r) => { const s = app.listen(0, '127.0.0.1', () => r(s)); });
@@ -116,7 +120,7 @@ async function montar(cf, limite = { max: 1000, janelaMs: 600000 }) {
     const text = await r.text(); let data; try { data = JSON.parse(text); } catch { data = text; }
     return { status: r.status, data, text };
   };
-  return { call, close: () => new Promise((r) => srv.close(r)) };
+  return { call, varrer: dom.varrer, processarFila: dom.processarFila, close: () => new Promise((r) => srv.close(r)) };
 }
 async function conta(slug) {
   const id = await db.insert('INSERT INTO tenants(slug, name, status, created_at, updated_at) VALUES(?,?,?,?,?)', [slug, `Provedor ${slug}`, 'active', Date.now(), Date.now()]);
@@ -276,32 +280,111 @@ test('domínios automáticos na conta central do Cloudflare', { timeout: 120000 
   assert.equal(s1.data.www, null, 'subdomínio não leva o www');
   assert.equal([...cf.zonas.values()].filter((z) => z.name === 'junto.com.br').length, 1);
   const zj = [...cf.zonas.values()].find((z) => z.name === 'junto.com.br');
-  cf.doh['junto.com.br'] = 'nx';
+  cf.doh['junto.com.br'] = [...NS]; // ainda delegada: não muda nada na exclusão
+  const preJ = await A.call(tid2, 'GET', `/api/dominios/${s1.data.id}/exclusao`);
+  assert.deepEqual([preJ.data.apagaZona, preJ.data.soRegistros], [false, true], 'compartilhada: só os registros');
   assert.equal((await A.call(tid2, 'DELETE', `/api/dominios/${s1.data.id}`)).status, 200);
   assert.ok(cf.zonas.has(zj.id), 'outro domínio usa a zona: fica');
   assert.equal(cf.registros('a.junto.com.br').length, 0);
   assert.equal(cf.registros('b.junto.com.br').length, 1);
   assert.equal((await A.call(tid2, 'DELETE', `/api/dominios/${s2.data.id}`)).status, 200);
-  assert.ok(!cf.zonas.has(zj.id), 'o último domínio da zona criada pelo sistema leva a zona (NXDOMAIN = não delegado)');
+  assert.ok(!cf.zonas.has(zj.id), 'o último domínio da zona criada pelo sistema leva a zona (mesmo com o NS apontando)');
 
-  /* 5) NS ainda delegado bloqueia; falha do DoH bloqueia; cloudflare=0 tira só o cadastro */
+  /* 5) a zona criada pelo sistema sai mesmo com o NS ainda apontando (o NS só gera o aviso antes); o ?cloudflare=0 antigo é ignorado */
   const n = await A.call(tid2, 'POST', '/api/dominios', { hostname: 'delegado.com.br' });
   assert.equal(n.data.zonaCriada, true);
   const zn = [...cf.zonas.values()].find((z) => z.name === 'delegado.com.br');
   cf.doh['delegado.com.br'] = [...NS];
-  let x = await A.call(tid2, 'DELETE', `/api/dominios/${n.data.id}`);
-  assert.equal(x.status, 409, x.text);
-  assert.match(x.data.error, /ana\.ns\.cloudflare\.com/);
-  assert.ok(cf.zonas.has(zn.id)); assert.ok(await linhaDe(n.data.id), 'a linha permanece');
-  assert.equal(cf.registros('delegado.com.br').length, 1, 'nada foi removido');
-  cf.doh['delegado.com.br'] = 'falha';
-  x = await A.call(tid2, 'DELETE', `/api/dominios/${n.data.id}`);
-  assert.equal(x.status, 503, x.text);
-  assert.ok(cf.zonas.has(zn.id)); assert.ok(await linhaDe(n.data.id));
-  x = await A.call(tid2, 'DELETE', `/api/dominios/${n.data.id}?cloudflare=0`);
-  assert.equal(x.status, 200);
+  let pre = await A.call(tid2, 'GET', `/api/dominios/${n.data.id}/exclusao`);
+  assert.equal(pre.status, 200, pre.text);
+  assert.deepEqual([pre.data.apagaZona, pre.data.soRegistros, pre.data.delegado], [true, false, true], 'avisa: ainda usa os nameservers');
+  assert.deepEqual(pre.data.nameserversOriginais, ['a.dns.br', 'b.dns.br']);
+  let x = await A.call(tid2, 'DELETE', `/api/dominios/${n.data.id}?cloudflare=0`);
+  assert.equal(x.status, 200, x.text);
+  assert.equal(x.data.pendente, false);
+  assert.equal(x.data.cloudflare.zonaRemovida, true);
+  assert.ok(!cf.zonas.has(zn.id), 'a zona criada pelo sistema sai mesmo com o NS apontando');
   assert.equal(await linhaDe(n.data.id), undefined);
-  assert.ok(cf.zonas.has(zn.id), 'só o cadastro saiu');
+
+  /* 5b) DoH fora do ar não avisa nem trava */
+  const n2 = await A.call(tid2, 'POST', '/api/dominios', { hostname: 'semdoh.com.br' });
+  const zn2 = [...cf.zonas.values()].find((z) => z.name === 'semdoh.com.br');
+  cf.doh['semdoh.com.br'] = 'falha';
+  pre = await A.call(tid2, 'GET', `/api/dominios/${n2.data.id}/exclusao`);
+  assert.equal(pre.status, 200, pre.text);
+  assert.equal(pre.data.delegado, null, 'sem resposta do DoH: sem aviso');
+  cf.doh['semdoh.com.br'] = 'nx';
+  assert.equal((await A.call(tid2, 'GET', `/api/dominios/${n2.data.id}/exclusao`)).data.delegado, false);
+  cf.doh['semdoh.com.br'] = 'falha';
+  x = await A.call(tid2, 'DELETE', `/api/dominios/${n2.data.id}`);
+  assert.equal(x.status, 200, x.text);
+  assert.equal(x.data.pendente, false);
+  assert.ok(!cf.zonas.has(zn2.id), 'DoH fora do ar não trava a exclusão');
+  assert.ok(!cf.chamadas.some((c) => c.includes('dns-query')), 'a exclusão não consulta o DoH');
+
+  /* 5c) zona preexistente: a pré-exclusão diz que só saem os registros; a zona fica mesmo sem nenhum outro domínio */
+  const zp = cf.zona('preexiste.com.br', { registros: [{ type: 'MX', name: 'preexiste.com.br', content: 'mx.exemplo.net', priority: 10 }] });
+  const p1 = await A.call(tid2, 'POST', '/api/dominios', { hostname: 'preexiste.com.br' });
+  assert.equal(p1.data.zonaCriada, false);
+  pre = await A.call(tid2, 'GET', `/api/dominios/${p1.data.id}/exclusao`);
+  assert.deepEqual([pre.data.apagaZona, pre.data.soRegistros, pre.data.delegado], [false, true, null]);
+  x = await A.call(tid2, 'DELETE', `/api/dominios/${p1.data.id}`);
+  assert.equal(x.status, 200, x.text);
+  assert.ok(cf.zonas.has(zp.id), 'zona preexistente nunca é apagada');
+  assert.deepEqual(cf.registros().filter((r) => r.name.endsWith('preexiste.com.br')).map((r) => r.type), ['MX'], 'só os registros marcados saíram');
+
+  /* 5d) Cloudflare fora do ar: o domínio sai do banco, a limpeza vai para a fila e a próxima varredura conclui */
+  const tid3 = await conta('prov-fila');
+  const fz = await A.call(tid3, 'POST', '/api/dominios', { hostname: 'fila.com.br' }); // zona criada pelo sistema
+  const zf = [...cf.zonas.values()].find((z) => z.name === 'fila.com.br');
+  const zfp = cf.zona('filapre.com.br', { registros: [{ type: 'MX', name: 'filapre.com.br', content: 'mx.exemplo.net', priority: 10 }] });
+  const fp = await A.call(tid3, 'POST', '/api/dominios', { hostname: 'filapre.com.br' }); // zona preexistente: só os registros
+  const f404 = await A.call(tid3, 'POST', '/api/dominios', { hostname: 'sumiu.com.br' }); // a zona some antes da nova tentativa
+  const freg = await A.call(tid3, 'POST', '/api/dominios', { hostname: 'volta.com.br' }); // recadastrado enquanto está na fila
+  const zv = [...cf.zonas.values()].find((z) => z.name === 'volta.com.br');
+  const fila = async () => JSON.parse((await db.get("SELECT value FROM settings WHERE key = 'cf_remocoes_pendentes'"))?.value || '[]');
+  cf.foraDoAr = 503;
+  x = await A.call(tid3, 'DELETE', `/api/dominios/${fz.data.id}`);
+  assert.equal(x.status, 200, x.text);
+  assert.equal(x.data.pendente, true, 'a tela fica sabendo que a limpeza ficou para depois');
+  assert.equal(await linhaDe(fz.data.id), undefined, 'o domínio sai do banco do mesmo jeito');
+  assert.ok(cf.zonas.has(zf.id));
+  cf.foraDoAr = 'rede';
+  assert.equal((await A.call(tid3, 'DELETE', `/api/dominios/${fp.data.id}`)).data.pendente, true);
+  cf.foraDoAr = 429;
+  assert.equal((await A.call(tid3, 'DELETE', `/api/dominios/${f404.data.id}`)).data.pendente, true);
+  assert.equal((await A.call(tid3, 'DELETE', `/api/dominios/${freg.data.id}`)).data.pendente, true);
+  let pend = await fila();
+  assert.deepEqual(pend.map((p) => p.dominio), ['fila.com.br', 'filapre.com.br', 'sumiu.com.br', 'volta.com.br']);
+  assert.ok(pend.every((p) => p.ultimoErro && p.tentativas === 1 && p.estado.zonaId));
+  assert.ok(!JSON.stringify(pend).includes(TOKEN), 'sem o token na fila');
+  let integP = await A.call(0, 'GET', '/api/platform/integracoes/cloudflare');
+  assert.equal(integP.data.remocoesPendentes, 4);
+  assert.deepEqual(integP.data.remocoesPendentesLista.map((p) => p.dominio), pend.map((p) => p.dominio));
+  // ainda fora (429): a varredura tenta, conta a tentativa e para (o resto fica para a próxima volta)
+  assert.equal(await A.processarFila(), 0);
+  pend = await fila();
+  assert.equal(pend.length, 4);
+  assert.equal(pend[0].tentativas, 2);
+  assert.equal(pend[1].tentativas, 1, 'depois do 429 a volta para');
+  // voltou: a zona de sumiu.com.br foi apagada por fora (404 = feito) e volta.com.br foi cadastrado de novo
+  cf.foraDoAr = false;
+  cf.zonas.delete([...cf.zonas.values()].find((z) => z.name === 'sumiu.com.br').id);
+  const volta = await A.call(tid3, 'POST', '/api/dominios', { hostname: 'volta.com.br' });
+  assert.equal(volta.status, 201, volta.text);
+  assert.equal(volta.data.zonaCriada, true, 'a zona na fila continua sendo do sistema');
+  await A.varrer();
+  assert.deepEqual(await fila(), [], 'a fila esvaziou');
+  assert.ok(!cf.zonas.has(zf.id), 'a zona criada pelo sistema saiu');
+  assert.ok(cf.zonas.has(zfp.id), 'a zona preexistente ficou');
+  assert.deepEqual(cf.registros().filter((r) => r.name.endsWith('filapre.com.br')).map((r) => r.type), ['MX']);
+  assert.ok(cf.zonas.has(zv.id), 'a zona de volta.com.br, usada de novo, não sai');
+  assert.equal(cf.registros().filter((r) => r.name.endsWith('volta.com.br') && r.comment === CFM.MARCA).length, 2, 'os registros do recadastrado ficam');
+  integP = await A.call(0, 'GET', '/api/platform/integracoes/cloudflare');
+  assert.equal(integP.data.remocoesPendentes, 0);
+  // e a exclusão do recadastrado leva a zona
+  assert.equal((await A.call(tid3, 'DELETE', `/api/dominios/${volta.data.id}`)).data.pendente, false);
+  assert.ok(!cf.zonas.has(zv.id));
 
   /* 6) o token nunca aparece nas mensagens de erro */
   cf.ecoarToken = true;
@@ -324,6 +407,20 @@ test('domínios automáticos na conta central do Cloudflare', { timeout: 120000 
   assert.equal((await L.call(tl, 'POST', '/api/dominios', { hostname: 'lim1.com.br' })).status, 201);
   assert.equal((await L.call(tl, 'POST', '/api/dominios', { hostname: 'lim2.com.br' })).status, 201);
   assert.equal((await L.call(tl, 'POST', '/api/dominios', { hostname: 'lim3.com.br' })).status, 429);
+});
+
+test('a janela de exclusão não tem mais a caixa "Remover também da Cloudflare"', async () => {
+  const fs = await import('node:fs');
+  const src = fs.readFileSync(new URL('../public/admin/views/dominios.js', import.meta.url), 'utf8');
+  const ini = src.indexOf('function excluir(');
+  const corpo = src.slice(ini, src.indexOf('\nexport async function paintDominios', ini));
+  assert.ok(ini > 0 && corpo.length > 100);
+  assert.ok(!/Remover também da Cloudflare/.test(src), 'sem o texto da caixa');
+  assert.ok(!/checkbox/.test(corpo), 'sem caixa de marcar na exclusão');
+  assert.ok(!/cloudflare=/.test(src), 'a exclusão não manda mais o ?cloudflare=');
+  assert.match(corpo, /\/exclusao`/, 'pergunta antes o que sai e se ainda usa os nameservers');
+  assert.match(corpo, /ainda usa os nameservers da DIGITAL ISP: ao excluir, o site e o e-mail dele param até o dono voltar os nameservers antigos/);
+  assert.match(corpo, /pendente/, 'mostra que a limpeza ficou para depois');
 });
 
 test('o /internal/* não abre na porta principal', { timeout: 120000 }, async (t) => {
