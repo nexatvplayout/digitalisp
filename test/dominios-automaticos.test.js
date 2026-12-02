@@ -16,6 +16,7 @@ for (const k of ['CLOUDFLARE_API_TOKEN', 'CLOUDFLARE_ACCOUNT_ID', 'SERVER_IPV4',
 
 const { db } = await import('../server/db.js');
 const { mountDominios, caddyAsk, normalizarDominio } = await import('../server/dominios.js');
+const { mountIntegracoes } = await import('../server/integracoes.js');
 const { ligarMarca } = await import('../server/marca-contas.js');
 const CFM = await import('../server/cloudflare-central.js');
 
@@ -103,6 +104,8 @@ async function montar(cf, limite = { max: 1000, janelaMs: 600000 }) {
   const app = express();
   const needs = () => (req, _res, next) => { req.tenantId = Number(req.get('x-tenant')); req.user = { id: 7, tenantId: req.tenantId }; next(); };
   const needsPlatform = () => (req, _res, next) => { req.user = { id: 1, platform: true }; next(); };
+  // na mesma ordem do server/index.js: a rota genérica de teste das integrações vem antes e não pode engolir a do Cloudflare
+  mountIntegracoes(app, { needsPlatform });
   mountDominios(app, { needs, needsPlatform, fetch: cf.fetch, fetchDoh: cf.fetchDoh, fetchHttps: cf.fetchHttps, limite, periodico: false });
   // eslint-disable-next-line no-unused-vars
   app.use((err, _req, res, _next) => res.status(Number(err.status) || 500).json({ error: err.message }));

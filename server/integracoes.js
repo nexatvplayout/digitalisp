@@ -56,7 +56,8 @@ export function mountIntegracoes(app, { needsPlatform }) {
     res.locals.audit = `integrações: clima ${out.providerChanged ? `→ ${out.provider}` : out.provider}${out.keyChange ? ` (chave ${out.keyChange === 'set' ? 'definida' : 'apagada'})` : ''}`;
     res.json({ ok: true, ...(await weatherConfig()) });
   }));
-  r.post('/:id/testar', V, ah(async (req, res) => {
+  // o teste do Cloudflare (domínios automáticos) é de server/dominios.js: deixa passar para a rota dele
+  r.post('/:id/testar', (req, _res, next) => next(req.params.id === 'cloudflare' ? 'route' : undefined), V, ah(async (req, res) => {
     const id = String(req.params.id);
     if (id === 'clima') return res.json(await testWeather());
     if (id === 'radios') { const x = radiosInfo(); return res.json({ ok: x.total > 0, message: x.total ? `${x.total} rádios na lista` : 'A lista de rádios não foi encontrada no servidor.' }); }
