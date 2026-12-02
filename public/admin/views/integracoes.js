@@ -68,7 +68,7 @@ function cloudflareCard(c, again) {
       el('li', { text: 'Cloudflare → Meu perfil → Tokens de API → Criar token → Personalizado, com as permissões mínimas: Zone › Zone Edit, Zone › DNS Edit e Account › Account Settings Read, para a conta da DIGITAL ISP (todas as zonas da conta).' }),
       el('li', { text: 'O Account ID fica na página inicial da conta no Cloudflare (coluna da direita, "Account ID").' }),
       el('li', { text: 'O IPv4 (e o IPv6, se houver) é o endereço público deste servidor: os registros A/AAAA dos domínios apontam para ele.' }),
-      el('li', { text: 'No servidor (com o administrador): o site pega-tudo do Caddy com o on-demand TLS e as portas 80 e 443 abertas. O passo exato está em docs/SERVIDOR.md, seção "Domínio próprio (domínios automáticos)".' }))),
+      el('li', { text: 'Neste servidor o firewall só deixa a Cloudflare entrar: deixe o "Proxy do Cloudflare" LIGADO. O Caddy já tem o site pega-tudo dos domínios dos clientes (certificado sob demanda, só para domínio aprovado). Detalhes em docs/SERVIDOR.md, seção "Domínio próprio (domínios automáticos)".' }))),
     el('label', { class: 'rv-f' }, el('span', { text: 'Account ID' }), conta),
     el('label', { class: 'rv-f' }, el('span', { text: 'Token da API' }), token),
     el('label', { class: 'rv-f' }, el('span', { text: 'IPv4 do servidor' }), ipv4),

@@ -67,9 +67,10 @@ As revendas e os clientes cadastram o próprio endereço (ex.: `provedor.com.br`
    domínio registrável (tipo "full", plano Free, os registros atuais importados, como o e-mail).
 2. Cria os registros que apontam para este servidor, todos com o comentário `gerenciado-pelo-digital-isp`: `A` (IPv4) e
    `AAAA` (IPv6, se houver) no domínio e, no domínio raiz (ou quando o cliente digitou `www.`), o `CNAME` `www` → domínio.
-   O proxy (nuvem laranja) fica **desligado** por padrão ("Somente DNS").
+   O proxy (nuvem laranja) segue a opção da integração; **neste servidor ele fica ligado** (o firewall só deixa a Cloudflare
+   entrar; veja o item 3 abaixo).
 3. A tela mostra os **2 nameservers** da zona; o cliente troca no registro.br (Domínio → DNS → Alterar servidores DNS).
-4. Quando a zona fica ativa, o domínio passa a `verified`, o Caddy emite o certificado (on-demand TLS) e o sistema testa o
+4. Quando a zona fica ativa, o domínio passa a `verified`, o Caddy emite o certificado interno (on-demand TLS, atrás da Cloudflare) e o sistema testa o
    `https://<domínio>/healthz`. O servidor confere sozinho a cada 10 minutos os domínios ainda pendentes.
 
 Regras de segurança: um registro que já existe com o mesmo nome apontando para outro lugar **nunca** é sobrescrito; o conflito
@@ -97,37 +98,48 @@ apagada. Domínios antigos do Cloudflare for SaaS continuam aparecendo e podem s
    Depois, `systemctl --user restart digitalisp`. O servidor abre o "ask" do Caddy só em `127.0.0.1:3401`
    (`GET /internal/caddy-ask?domain=…`: 200 para domínio verificado, 404 para o resto). Na porta principal (3400), qualquer
    `/internal/*` responde 404, porque todo o tráfego público também chega lá por `127.0.0.1` (via Caddy).
-3. **Caddy** (precisa do administrador do servidor; o usuário `digitalisp` não tem sudo):
-   - nas opções globais do `/etc/caddy/Caddyfile` (dentro do bloco `{ … }` que já existe no começo do arquivo):
+3. **Caddy e Cloudflare neste servidor** (aplicado em 02/12/2026, como root). O servidor só recebe visitantes **pela
+   Cloudflare**: o `ufw` libera as portas 80 e 443 apenas para as faixas de IP da Cloudflare, e o Caddy roda com
+   `auto_https off` e o "certificado de origem" da Cloudflare em cada site. Por isso os domínios dos clientes vão com o
+   **proxy ligado** (nuvem laranja): em **Integrações → Cloudflare**, marque "Proxy do Cloudflare … ligado".
+   - opções globais do `/etc/caddy/Caddyfile`:
      ```
      {
+     	auto_https off
+     	admin localhost:2019
+     	skip_install_trust
      	on_demand_tls {
      		ask http://127.0.0.1:3401/internal/caddy-ask
      	}
      }
      ```
-   - o site pega-tudo, em `/etc/caddy/sites/zz-dominios-clientes.caddy`:
+   - o pega-tudo dos clientes, em `/etc/caddy/sites/zz-dominios-clientes.caddy` (os sites com nome, como o painel e o
+     Radar, vêm antes e não mudam). O certificado é **interno** do Caddy e sai na hora, só para o domínio que o DIGITAL ISP
+     aprova (o ask); a Cloudflare, no modo "Completo", aceita esse certificado:
      ```
      https:// {
-     	tls {
+     	tls internal {
      		on_demand
      	}
-     	reverse_proxy 127.0.0.1:3400 {
-     		header_up -Cf-Connecting-Ip
-     		header_up Cf-Connecting-Ip {remote_host}
-     	}
+     	reverse_proxy 127.0.0.1:3400
+     	log { output file /var/log/caddy/dominios-clientes.log }
      }
      ```
-     Com o DNS em "Somente DNS", o visitante chega direto ao Caddy; o app confia no `CF-Connecting-IP` que vem do loopback
-     (`CF_TUNNEL=1`, `server/clientip.js`). As duas linhas `header_up` apagam o que o visitante mandou nesse cabeçalho e põem
-     o IP real dele, para ninguém forjar o próprio IP.
-   - a linha `default_sni painel.digitalisp.com.br` e o certificado de origem no pega-tudo, do fluxo antigo (Cloudflare for
-     SaaS), **não são mais necessários**: cada domínio ganha o próprio certificado do Let's Encrypt. Pode tirar o `default_sni`.
-   - **portas 80 e 443 abertas para qualquer origem** no firewall (o Let's Encrypt valida por elas; não restrinja aos IPs do
-     Cloudflare).
-   - `caddy validate --config /etc/caddy/Caddyfile` e `systemctl reload caddy`.
-   - O Radar (`radar.ispsummit.com.br`, porta 3333) não muda: o site dele é mais específico que o pega-tudo, e o
-     `painel.digitalisp.com.br` também segue no site dele.
+   - o bloco `http://` redireciona para https só os nossos nomes; o resto (domínio de cliente com a zona no modo
+     "Flexível" da Cloudflare) vai direto ao painel, para a Cloudflare não entrar em laço:
+     ```
+     http:// {
+     	@nossos host painel.digitalisp.com.br digitalisp.com.br www.digitalisp.com.br radar.ispsummit.com.br
+     	redir @nossos https://{host}{uri} 308
+     	reverse_proxy 127.0.0.1:3400
+     }
+     ```
+   - O IP real do visitante chega no `CF-Connecting-IP` (a Cloudflare põe; só ela chega às portas 80/443), e o app confia
+     nele vindo do loopback (`CF_TUNNEL=1`, `server/clientip.js`).
+   - Para mudar: copie `/etc/caddy` antes, `caddy validate --config /etc/caddy/Caddyfile` e `systemctl reload caddy`
+     (o reload mantém a configuração antiga se a nova falhar). A cópia de 02/12 está em `/root/caddy-backup-20261202-012408`.
+   - Teste feito em 02/12: painel e www 200, Radar com o login dele (401, como antes), domínio desconhecido recusado no TLS e
+     certificado interno emitido sob demanda num Caddy de teste à parte.
 
 O servidor reconhece o domínio verificado (`domains`, status `verified`, com o `www` quando `include_www = 1`) e abre a entrada
 com a marca da conta dona (`/c/<identificador>`). Sem a integração, o cadastro fica "aguardando a plataforma".
