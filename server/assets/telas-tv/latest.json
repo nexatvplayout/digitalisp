@@ -1,16 +1,16 @@
 {
   "tizen": {
-    "version": "1.0.36",
+    "version": "1.0.40",
     "appId": "DgIspTela1.Telas",
-    "file": "DigitalISP-1.0.36.wgt",
-    "sha256": "bbbf843d60fbd52cf30e8d02811a78045932fb1568a9ce0858dcb16c56108e26",
-    "bytes": 46211742
+    "file": "DigitalISP-1.0.40.wgt",
+    "sha256": "3ac49d3f4a535cd595fbde182d77f258f6b9aa7dfd6a2a9da46863f561766959",
+    "bytes": 46242549
   },
   "webos": {
-    "version": "1.0.36",
+    "version": "1.0.40",
     "appId": "br.com.digitalisp.telas",
-    "file": "br.com.digitalisp.telas_1.0.36_all.ipk",
-    "sha256": "f87cde72d5f7feaad5c1cbbc5fce46c96c54f1588b04acc135697fe55b0fe67e",
-    "bytes": 46163462
+    "file": "br.com.digitalisp.telas_1.0.40_all.ipk",
+    "sha256": "f6f6d991bf255e6a3f6edbe5db7e87c40728ddae147286398a3541d025305d92",
+    "bytes": 46192964
   }
 }
