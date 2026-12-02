@@ -304,7 +304,7 @@ export function createTvcorpDados({
         const cache = await F.fetchFeed(row, fetchDeps());
         // o token do Instagram renovado (vale mais 60 dias) volta para a configuração, nunca para o cache
         if (cache?._token) { const cfg = { ...j(row.config, {}), token: cache._token }; delete cache._token; await db.run('UPDATE tvcorp_feeds SET config = ? WHERE id = ?', [JSON.stringify(cfg), row.id]); row.config = JSON.stringify(cfg); }
-        if (row.kind === 'rss' && newsImages && Array.isArray(cache?.items)) cache.items = await newsImages.enrich(cache.items).catch(() => cache.items);
+        if (row.kind === 'rss' && newsImages && Array.isArray(cache?.items)) cache.items = await newsImages.enrich(cache.items).catch(() => cache.items.filter((i) => i?.img)); // sem foto: descartada (server/noticias-img.js)
         await db.run('UPDATE tvcorp_feeds SET cache = ?, fetched_at = ?, last_error = NULL WHERE id = ?', [JSON.stringify(cache), now(), row.id]);
         return { ok: true, cache };
       } catch (e) {

@@ -62,14 +62,19 @@ export function createNewsImages({ dir, fetcher = safeFetch, now = Date.now, toJ
     }
   }
 
-  /** As manchetes da fonte com a cópia da foto em img: { file, sha256, bytes } (sem foto, fica sem). */
+  /**
+   * As manchetes da fonte com a cópia da foto em img: { file, sha256, bytes }. 01/12 (pedido do dono): a notícia SEM foto é
+   * descartada: sem endereço de imagem nem se baixa nada, e a que tem endereço mas a foto não veio (erro, formato) também sai.
+   * Só as com foto vão para o cache da fonte (o banco), na ordem da fonte, até perFeed (15). Olha no máximo 3 × perFeed.
+   */
   async function enrich(items) {
-    const list = Array.isArray(items) ? items.map((i) => ({ ...i })) : [];
-    const todo = list.slice(0, NEWS_IMG_LIMITS.perFeed).filter((i) => /^https?:\/\//i.test(String(i.image || '')));
-    let next = 0;
-    const worker = async () => { while (next < todo.length) { const it = todo[next++]; const got = await fetchOne(it.image); if (got) it.img = got; } };
+    const list = (Array.isArray(items) ? items : []).filter((i) => /^https?:\/\//i.test(String(i?.image || ''))).slice(0, NEWS_IMG_LIMITS.perFeed * 3).map((i) => ({ ...i }));
+    let next = 0; let comFoto = 0;
+    const worker = async () => {
+      while (next < list.length && comFoto < NEWS_IMG_LIMITS.perFeed) { const it = list[next++]; const got = await fetchOne(it.image); if (got) { it.img = got; comFoto += 1; } }
+    };
     await Promise.all(Array.from({ length: NEWS_IMG_LIMITS.concurrent }, worker));
-    return list;
+    return list.filter((i) => i.img).slice(0, NEWS_IMG_LIMITS.perFeed);
   }
 
   /** O arquivo guardado (para a rota /tvcorp/noticia/:nome), ou null. */
