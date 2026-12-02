@@ -156,7 +156,7 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 
 /* menu lateral: as telas da TV Corporativa como itens (sem ícone), rolando quando não cabem */
 .side { overflow-y: auto; overflow-x: hidden; } /* nunca rolar de lado (o menu aparecia cortado à esquerda) */
-.side a { min-width: 0; overflow-wrap: anywhere; }
+@media (min-width: 961px) { .side a { min-width: 0; overflow-wrap: anywhere; } } /* no celular o menu é uma fileira que rola: cada item no tamanho dele */
 .side a.side-sub { padding: 6px 10px 6px 14px; font-size: .9rem; }
 .side .sep { margin-top: 12px; }
 /* as janelas abertas no topo */
