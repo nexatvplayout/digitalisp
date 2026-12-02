@@ -66,6 +66,9 @@ import br.com.digitalisp.telas.core.StartupClock
 import br.com.digitalisp.telas.core.Insets
 import br.com.digitalisp.telas.core.Overscan
 import br.com.digitalisp.telas.core.QueueLayout
+import br.com.digitalisp.telas.core.QueueOrder
+import br.com.digitalisp.telas.core.QueueOrderEvent
+import br.com.digitalisp.telas.core.ReadyCards
 import br.com.digitalisp.telas.core.QueueReducer
 import br.com.digitalisp.telas.core.SpeechText
 import br.com.digitalisp.telas.core.CallSound
@@ -175,6 +178,8 @@ class MainActivity : Activity(), Engine.Ui {
     private var queueViews: QueueViews? = null
     /** O painel de senha do §15 em uso (QueueLayouts.kt); null nos outros layouts. */
     private var board: QueueBoard? = null
+    /** Os cartões "pronto" do queue-pedidos (01/12): um de cada vez. */
+    private val readyCards = ReadyCards()
     private var queueHighlight: Boolean? = null
 
     /** Cartão da chamada por cima do vídeo, nos layouts sem painel de senha (QueueCallCard). */
@@ -862,6 +867,9 @@ class MainActivity : Activity(), Engine.Ui {
             val b = QueueBoards.build(this, qStyle, c, sw, sh, ins, frame, { buildTicker(c) }, brandBmp)
             board = b
             compHost.addView(b.root, match())
+            // queue-pedidos: o cartão "pronto" que estava na tela continua depois de remontar; nos outros, sem cartões
+            readyCards.seconds = c.queue.orders.seconds
+            if (b.showReady == null) readyCards.clear() else b.showReady?.invoke(readyCards.shown, c)
             clockView = b.clock
             dateView = b.date
         } else if (layout == Layout.QUEUE) {
@@ -1808,6 +1816,57 @@ class MainActivity : Activity(), Engine.Ui {
         if (!announcing) nextAnnounce()
     }
 
+    /**
+     * Evento `order` (01/12, só no queue-pedidos): o pedido pronto entra na fila dos cartões (um de cada vez, pelos segundos
+     * de `queue.orders.seconds`); "back"/"done" só tiram o pedido da espera (as listas já mudaram no Engine).
+     */
+    override fun onQueueOrder(ev: QueueOrderEvent) {
+        if (ev.status != "ready") {
+            readyCards.drop(ev.order.id)
+            return
+        }
+        val c = cfg ?: return
+        if (board?.showReady == null || !scheduleOn || !visible || !QueueCallCard.callsHere(c, signBlock)) return
+        readyCards.seconds = c.queue.orders.seconds
+        if (readyCards.push(ev.order, SystemClock.uptimeMillis())) showReadyCard(c)
+    }
+
+    /** O tempo do cartão "pronto" acabou? Passa para o próximo (ou tira). Chamado a cada segundo e no fim de cada cartão. */
+    private fun tickReady() {
+        val c = cfg ?: return
+        if (board?.showReady == null) return
+        if (readyCards.advance(SystemClock.uptimeMillis())) showReadyCard(c)
+    }
+
+    private fun showReadyCard(c: TelaConfig) {
+        val o = readyCards.shown
+        board?.showReady?.invoke(o, c)
+        if (o == null) return
+        handler.postDelayed({ tickReady() }, readyCards.until - SystemClock.uptimeMillis() + 50L)
+        announceOrder(o)
+    }
+
+    /** O toque da chamada e, com a voz ligada e a voz do Android em português, "Pedido 36 pronto". */
+    private fun announceOrder(o: QueueOrder) {
+        val snd = callSound()
+        // a voz da senha em andamento não é cortada (a fala do Android é uma só): aí fica só o toque
+        val voice = snd.mode.voice && speaker.ready && !announcing
+        if (snd.mode.beep || !voice) try {
+            soundPool?.play(chimeId, 1f, 1f, 2, 0, 1f)
+        } catch (_: Exception) {
+        }
+        duckProgram(true)
+        val release = { if (!announcing && shownCode == null) duckProgram(false) }
+        if (voice) {
+            handler.postDelayed({
+                if (!speaker.speak(SpeechText.order(o.code), snd.volume / 100f) { handler.post { release() } }) release()
+            }, if (snd.mode.beep) 900L else 150L)
+            handler.postDelayed({ release() }, 8_000L) // garantia: se a voz não avisar que terminou
+        } else {
+            handler.postDelayed({ release() }, 1_500L)
+        }
+    }
+
     private val announceQueue = ArrayDeque<QueueCall>()
     private val ANNOUNCE_GAP_MS = 2_000L
     private var announcing = false
@@ -2171,6 +2230,7 @@ class MainActivity : Activity(), Engine.Ui {
         // o destaque de 10 s da chamada acabou (ou começou)? redesenha a senha
         if (queueViews != null && queueHighlight != QueueReducer.highlighted(Engine.queueState, now)) refreshQueue()
         if (callCardOn != QueueCallCard.show(c, Engine.queueState, now, scheduleOn, signBlock)) refreshCallCard()
+        tickReady()
 
         Engine.noteClock()
         wd.internetDown = internetDown()

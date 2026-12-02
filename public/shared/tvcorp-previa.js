@@ -52,7 +52,7 @@ export function weatherIcon(cond = 'partly', cls = 'tvc-wx-ico') {
   return s('svg', { class: cls, viewBox: '0 0 64 64', 'aria-hidden': 'true' }, ...(kids[cond] || kids.partly));
 }
 /** As cores do tema (as mesmas chaves de THEME_COLORS em telas-tipos.js); hex desconhecido = azul. */
-const THEME_KEYS = { '#1d4ed8': 'azul', '#15803d': 'verde', '#0f766e': 'petroleo', '#9f1239': 'vinho', '#6d28d9': 'roxo', '#c2410c': 'laranja', '#334155': 'grafite' };
+const THEME_KEYS = { '#1d4ed8': 'azul', '#15803d': 'verde', '#0f766e': 'petroleo', '#9f1239': 'vinho', '#6d28d9': 'roxo', '#c2410c': 'laranja', '#334155': 'grafite', '#b91c1c': 'vermelho' };
 export const themeClass = (theme) => `th-${THEME_KEYS[String(theme?.color || '').toLowerCase()] || 'azul'}${theme?.mode === 'light' ? ' th-light' : ''}`;
 /** As cores próprias do slide (fields.palette, DIGITAL ISP): vencem a cor do tema da empresa. */
 const PALETTE_KEYS = new Set(TVC_PALETTES.map((x) => x.key));

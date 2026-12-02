@@ -25,7 +25,28 @@ data class QueueWaiting(val total: Int, val byRisk: List<Pair<String, Int>>?, va
 
 /** O objeto inteiro do GET /api/telas/queue (e do evento `state`). */
 /** `serving` (contrato §12): as senhas ainda em atendimento, sem a atual, a mais nova primeiro; null = servidor sem o campo. */
-data class QueueSnapshot(val current: QueueCall?, val last: List<QueueCall>, val waiting: QueueWaiting?, val serving: List<QueueCall>? = null, val byService: List<QueueServiceRow>? = null)
+data class QueueSnapshot(
+    val current: QueueCall?, val last: List<QueueCall>, val waiting: QueueWaiting?, val serving: List<QueueCall>? = null, val byService: List<QueueServiceRow>? = null,
+    /** Os pedidos da lanchonete (01/12, queue-pedidos); ausente = sem pedidos. */
+    val orders: QueueOrders = QueueOrders(),
+)
+
+/** Um pedido (01/12, painel queue-pedidos): `code` de 1 a 6 caracteres A-Z0-9. */
+data class QueueOrder(val id: Long, val code: String, val at: Long)
+
+/** Pedidos em preparo (mais antigo primeiro) e prontos (mais novo primeiro), até [MAX] cada. */
+data class QueueOrders(val preparing: List<QueueOrder> = emptyList(), val ready: List<QueueOrder> = emptyList()) {
+    companion object {
+        const val MAX = 40
+    }
+}
+
+/** Evento SSE `order`: o pedido ficou pronto ("ready"), voltou para o preparo ("back") ou foi entregue ("done"). */
+data class QueueOrderEvent(val order: QueueOrder, val status: String) {
+    companion object {
+        val STATUSES = setOf("ready", "back", "done")
+    }
+}
 
 /** O que o painel de senha mostra agora. */
 data class QueueState(
@@ -37,6 +58,8 @@ data class QueueState(
     val serving: List<QueueCall>? = null,
     /** As filas com a última senha de cada uma (§15); null = o servidor não manda. */
     val byService: List<QueueServiceRow>? = null,
+    /** Os pedidos da lanchonete (01/12); vazio = nenhum. */
+    val orders: QueueOrders = QueueOrders(),
 )
 
 /** Estado novo e, se for o caso, a chamada a anunciar (toque + voz). */
@@ -91,7 +114,36 @@ object QueueParser {
                 QueueServiceRow(x.optLong("id", 0L), name, QueueLayout.color(ConfigParser.str(x, "color"), i), call(x.optJSONObject("current")), x.optInt("waiting", 0).coerceAtLeast(0))
             }.take(QueueLayout.MAX_SERVICES)
         }
-        return QueueSnapshot(call(o.optJSONObject("current")), last, waiting, serving, byService)
+        return QueueSnapshot(call(o.optJSONObject("current")), last, waiting, serving, byService, orders(o.optJSONObject("orders")))
+    }
+
+    private val ORDER_CODE = Regex("[A-Z0-9]{1,6}")
+
+    /** Um pedido; null se o código não for de 1 a 6 caracteres A-Z0-9 (minúsculas viram maiúsculas). */
+    fun order(o: JSONObject?): QueueOrder? {
+        if (o == null) return null
+        val code = ConfigParser.str(o, "code")?.trim()?.uppercase() ?: return null
+        if (!code.matches(ORDER_CODE)) return null
+        return QueueOrder(o.optLong("id", 0L), code, o.optLong("at", 0L))
+    }
+
+    /** `orders` do estado: as duas listas na ordem em que vieram, sem repetidos, até 40 cada; ausente = vazio. */
+    fun orders(o: JSONObject?): QueueOrders {
+        if (o == null) return QueueOrders()
+        fun list(name: String): List<QueueOrder> = o.optJSONArray(name)?.let { a ->
+            (0 until a.length()).mapNotNull { order(a.optJSONObject(it)) }.distinctBy { it.id }.take(QueueOrders.MAX)
+        }.orEmpty()
+        return QueueOrders(list("preparing"), list("ready"))
+    }
+
+    /** Evento `order`; null se o pedido ou o status não se lê. */
+    fun orderEvent(json: String): QueueOrderEvent? = try {
+        val o = JSONObject(json)
+        val status = ConfigParser.str(o, "status")?.lowercase()
+        val order = order(o)
+        if (order == null || status !in QueueOrderEvent.STATUSES) null else QueueOrderEvent(order, status!!)
+    } catch (_: Exception) {
+        null
     }
 }
 
@@ -111,7 +163,7 @@ object QueueReducer {
             return if (call.repeat) QueueReduced(s.copy(highlightUntil = now + HIGHLIGHT_MS), call) else QueueReduced(s, null)
         }
         val last = (listOfNotNull(s.current) + s.last).filter { it.id != call.id }.distinctBy { it.id }.take(MAX_LAST)
-        return QueueReduced(QueueState(call.copy(repeat = false), last, s.waiting, now + HIGHLIGHT_MS, servingAfterCall(s, call), servicesAfterCall(s.byService, call)), call)
+        return QueueReduced(QueueState(call.copy(repeat = false), last, s.waiting, now + HIGHLIGHT_MS, servingAfterCall(s, call), servicesAfterCall(s.byService, call), s.orders), call)
     }
 
     /**
@@ -137,7 +189,24 @@ object QueueReducer {
             highlightUntil = if (keepHighlight) s.highlightUntil else 0L,
             serving = snap.serving?.filter { it.ticket != snap.current?.ticket }?.distinctBy { it.ticket },
             byService = snap.byService,
+            orders = snap.orders,
         )
+    }
+
+    /**
+     * Evento `order` (01/12): já mexe nas listas (o `state` que vem logo depois manda a lista certa). "ready": sai do
+     * preparo e entra no topo dos prontos; "back": sai dos prontos e volta ao fim do preparo; "done": sai das duas.
+     */
+    fun onOrder(s: QueueState, ev: QueueOrderEvent): QueueState {
+        val o = ev.order
+        val prep = s.orders.preparing.filter { it.id != o.id }
+        val ready = s.orders.ready.filter { it.id != o.id }
+        val next = when (ev.status) {
+            "ready" -> QueueOrders(prep, (listOf(o) + ready).take(QueueOrders.MAX))
+            "back" -> QueueOrders((prep + o).take(QueueOrders.MAX), ready)
+            else -> QueueOrders(prep, ready)
+        }
+        return s.copy(orders = next)
     }
 
     /**
@@ -202,6 +271,13 @@ object SpeechText {
     fun desk(desk: String): String =
         Regex("""\d+""").replace(desk.trim()) { number(it.value) }.replaceFirstChar { it.lowercase() }
 
+    /** "Pedido trinta e seis pronto": até 2 algarismos por extenso; com letra ou mais longo, um a um ("Pedido á um dois pronto"). */
+    fun order(code: String): String {
+        val c = code.trim().uppercase()
+        val said = if (c.isNotEmpty() && c.all { it in '0'..'9' }) number(c) else ticket(c)
+        return "Pedido $said pronto"
+    }
+
     /** "Senha P zero um dois, guichê três"; com `showName` e nome, o nome no lugar da senha. */
     fun build(call: QueueCall, showName: Boolean): String {
         val who = if (showName && !call.name.isNullOrBlank()) call.name.trim() else "Senha " + ticket(call.ticket)
@@ -232,4 +308,46 @@ object Backoff {
     const val FIRST_MS = 1000L
     const val MAX_MS = 30_000L
     fun next(currentMs: Long): Long = (currentMs * 2).coerceIn(FIRST_MS, MAX_MS)
+}
+
+/**
+ * Os cartões "pronto" do queue-pedidos (01/12): um de cada vez, cada um por [seconds] segundos, na ordem em que os pedidos
+ * ficaram prontos. O mesmo pedido não entra duas vezes enquanto está na tela ou esperando.
+ */
+class ReadyCards(var seconds: Int = OrdersCfg.DEFAULT_SECONDS) {
+    private val waiting = ArrayDeque<QueueOrder>()
+    var shown: QueueOrder? = null
+        private set
+    var until = 0L
+        private set
+
+    /** Põe o pedido na fila; true se o cartão da tela mudou. */
+    fun push(o: QueueOrder, now: Long): Boolean {
+        if (shown?.id == o.id || waiting.any { it.id == o.id }) return false
+        waiting.addLast(o)
+        return advance(now)
+    }
+
+    /** Passa para o próximo quando o tempo do atual acaba; true se o cartão da tela mudou (ou sumiu). */
+    fun advance(now: Long): Boolean {
+        if (shown != null && now < until) return false
+        val next = waiting.removeFirstOrNull()
+        val changed = next != shown
+        shown = next
+        until = if (next != null) now + seconds.coerceIn(OrdersCfg.MIN_SECONDS, OrdersCfg.MAX_SECONDS) * 1000L else 0L
+        return changed
+    }
+
+    /** O pedido voltou ao preparo ou foi entregue: sai da espera (o da tela fica até o tempo acabar). */
+    fun drop(id: Long) {
+        waiting.removeAll { it.id == id }
+    }
+
+    fun clear() {
+        waiting.clear()
+        shown = null
+        until = 0L
+    }
+
+    val pending: Int get() = waiting.size
 }

@@ -11,7 +11,9 @@
 //     side: { title, widgets: ['clock', 'weather', 'qr', 'queue'], queue: ['A 128', 'Guichê 3'], queueLast: ['A 127', …], card: { title, lines: [] }, city },
 //     queue: { title, now: ['A 128', 'Guichê 3'], last: ['P 031', …], risk: { vermelho: 1, … } | null, waiting: 14,
 //              nowRisk, nowPrio, nowTime, rows: [{ ticket, desk, time, risk, prio }], services: [{ name, ticket, desk, color, hot }],
-//              serving: [{ ticket, desk, risk }] },
+//              serving: [{ ticket, desk, risk }],
+//              orders: { preparing: ['41', …], ready: ['40', …], title, hint, message }, readyCard: '40' },   // queue-pedidos (01/12)
+//     logo: url,                                                               // queue-lateral e queue-clinica
 //     office: 'UBS Centro', theme: { color: '#1d4ed8', mode: 'dark' | 'light' },   // os painéis de senha do §15
 //     alert: { level: 'info' | 'warn' | 'critical', title, text, foot },      // cobre tudo
 //     missing: { mode: 'full' | 'banner', kind, name, age, since, lastSeen, description, contact, photo: url | null },
@@ -102,6 +104,14 @@ const header = (c) => h('div', 'qhd', h('div', 'qhn', c.office || c.side?.title 
 const table = (rows, cur, n) => h('div', 'qtab', h('div', 'qtr qth', h('span', '', 'SENHA'), h('span', '', 'GUICHÊ')),
   cur ? h('div', `qtr qtnow${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('b', '', cur.ticket), h('b', '', cur.desk)) : null,
   rows.slice(0, n).map((r) => h('div', `qtr${r.risk ? ` rk rk-${r.risk}` : ''}`, h('span', '', r.ticket), h('span', '', r.desk || '—'))));
+/** "Guichê 3" -> { word: 'GUICHÊ', num: '3' }; "Consultório 12" -> CONSULTÓRIO e 12; sem número: LOCAL e o texto. */
+export function deskSplit(desk) {
+  const m = /^(.*?)\s*(\d+[A-Za-z]?)$/.exec(String(desk || '').trim());
+  if (m) return { word: (m[1] || 'Guichê').toUpperCase(), num: m[2] };
+  return { word: 'LOCAL', num: String(desk || '').trim() || '—' };
+}
+/** A logo da conta (c.logo) ou o nome do local. */
+const logoOf = (c, title) => h('div', 'qlogo', c.logo ? Object.assign(h('img', ''), { src: c.logo, alt: '' }) : h('span', '', c.office || c.side?.title || title));
 const svClass = (s, i) => { const k = SERVICE_COLORS.indexOf(s.color); return `sv-${k >= 0 ? k : i % SERVICE_COLORS.length}`; };
 function queueBoard(c, layout) {
   const { q, cur, rows, services } = qData(c);
@@ -133,14 +143,43 @@ function queueBoard(c, layout) {
       h('div', 'qfoot', tickerOf(c), clockBox(c))];
     case 'queue-lateral': {
       // 29/11: logo, SENHA e GUICHÊ numa coluna à esquerda; o vídeo grande; a faixa SENHAS CHAMADAS embaixo
-      const m = /^(.*?)s*(d+[A-Za-z]?)$/.exec(cur.desk || '');
+      const m = /^(.*?)\s*(\d+[A-Za-z]?)$/.exec(cur.desk || '');
       return [
-        h('div', 'qside', h('div', 'qlogo', c.logo ? Object.assign(h('img', ''), { src: c.logo, alt: '' }) : h('span', '', c.office || c.side?.title || title)),
+        h('div', 'qside', logoOf(c, title),
           h('div', `qsen${cur.risk ? ` rkbg-${cur.risk}` : ''}`, h('span', 'qk', kindOf(cur, 'SENHA')), h('b', 'qct', cur.ticket)),
           h('div', 'qgui', h('span', 'qk', (m ? m[1] : '') || 'Local'), h('b', 'qgn', m ? m[2] : (cur.desk || '—')))),
         vid(),
         h('div', 'qchamadas', h('div', 'qcl', 'SENHAS CHAMADAS'), h('div', 'qcards', rows.slice(0, 5).map((r) => box(r, 'row'))))];
     }
+    case 'queue-pedidos': {
+      // 01/12: lanchonete. PREPARANDO à esquerda (2 colunas), PRONTO à direita (borda ondulada, em verde), a faixa da loja
+      const o = q.orders || {};
+      const prep = (o.preparing || ['41', '42', '43', '44', '45', '46']).slice(0, 12);
+      const ready = (o.ready || ['39', '40']).slice(0, 5);
+      const out = [
+        h('div', 'qprep', h('div', 'qpt', 'PREPARANDO'), h('div', 'qpn', prep.length ? prep.map((x) => h('b', '', x)) : h('span', 'qpe', 'Nenhum pedido em preparo'))),
+        h('div', 'qready', h('div', 'qrt', 'PRONTO'), h('div', 'qrn', ready.map((x, i) => h('b', i === 0 ? 'qr1' : '', x)))),
+        h('div', 'qbanda', o.message ? h('span', 'qbm', o.message) : tickerOf(c)),
+      ];
+      // o cartão grande do pedido que acabou de ficar pronto (na TV, por alguns segundos)
+      if (q.readyCard) out.push(h('div', 'qcard', h('div', 'qcin', h('div', 'qok', '✓'), h('div', 'qcs', 'SENHA'), h('div', 'qcn', q.readyCard),
+        h('div', 'qctt', o.title || 'Ficou pronto!'), h('div', 'qch', o.hint || 'Vá até o balcão e retire seu pedido. Bom apetite :)'))));
+      return out;
+    }
+    case 'queue-clinica': {
+      // 01/12: coluna da marca com a logo e as ÚLTIMAS CHAMADAS; à direita a senha e o guichê enormes e o conteúdo embaixo
+      const pills = (r) => h('div', 'qpills', h('span', 'qpill', (r.service || 'SENHA').toUpperCase()), h('span', 'qpill', deskSplit(r.desk).word));
+      const d = deskSplit(cur.desk);
+      return [
+        h('div', 'qcside', logoOf(c, title), h('div', 'qctit', 'ÚLTIMAS CHAMADAS'),
+          rows.slice(0, 4).map((r) => h('div', 'qcrow', pills(r), h('div', 'qcnums', h('b', 'qmono', r.ticket), h('b', 'qmono', deskSplit(r.desk).num))))),
+        h('div', 'qcmain', h('div', 'qctop', pills(cur), h('div', 'qcbig', h('b', `qmono${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), h('b', 'qmono', d.num))), vid())];
+    }
+    case 'queue-classica': return [
+      // 01/12: fundo na cor do tema com moldura amarela; SENHA em amarelo-limão e as últimas à esquerda; conteúdo à direita
+      h('div', 'qcls', h('div', 'qclab', 'SENHA'), h('div', `qclnum${cur.risk ? ` rkbg-${cur.risk}` : ''}`, cur.ticket), h('div', 'qcldesk', cur.desk || ''),
+        h('div', 'qclab qclab2', 'ÚLTIMAS CHAMADAS'), rows.slice(0, 4).map((r) => h('div', 'qclrow', h('b', '', r.ticket), h('span', '', r.desk || '—')))),
+      vid(), h('div', 'qfoot', tickerOf(c), clockBox(c))];
     default: return queueOf(c);
   }
 }
@@ -196,6 +235,8 @@ export function tvPreview(c = {}) {
     // os do §15 (contrato): o tema (a cor e o claro/escuro) por classe
     n.classList.add('qx', `th-${themeColorKey(c.theme?.color)}`);
     if (c.theme?.mode === 'light') n.classList.add('th-light');
+    // os pedidos usam a cor do tema no PREPARANDO; com o azul de fábrica, o roxo do modelo
+    if (layout === 'queue-pedidos' && themeColorKey(c.theme?.color) !== 'azul') n.classList.add('qo-tema');
     n.append(...queueBoard(c, layout));
   }
   else {

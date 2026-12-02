@@ -114,11 +114,53 @@ $('requeue').addEventListener('click', onMine('requeue', null, 'A senha voltou p
 $('finish').addEventListener('click', onMine('finish', null, 'Atendimento finalizado.'));
 $('forward').addEventListener('click', onMine('forward', () => ({ serviceId: Number($('forwardTo').value) }), 'Senha encaminhada.'));
 
+/* ------------------------------------------------------------------ DIGITAL ISP: os pedidos (preparando -> pronto -> entregue) */
+// GET/POST /api/guiche/orders e /orders/:id/ready|done|back. Sem o modo pedidos no servidor, a seção fica escondida.
+let ordersOn = null; let ordersAbertos = false;
+const hora = (ms) => (ms ? new Date(ms).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '');
+const botao = (text, cls, fn) => { const b = document.createElement('button'); b.type = 'button'; b.className = `r-btn small${cls ? ` ${cls}` : ''}`; b.textContent = text; b.addEventListener('click', fn); return b; };
+const orderRun = (fn, msg) => async () => { try { const r = await fn(); ok(typeof msg === 'function' ? msg(r) : msg); await loadOrders(); } catch (x) { err(x.message); } };
+function orderItem(x, quando, ...botoes) {
+  const li = document.createElement('li');
+  const tag = document.createElement('span'); tag.className = 'r-tag live'; tag.textContent = x.code;
+  const mid = document.createElement('span'); const sm = document.createElement('small'); sm.textContent = quando; mid.append(sm);
+  li.append(tag, mid, ...botoes);
+  return li;
+}
+function paintOrders(r) {
+  const prep = r.preparing || []; const ready = r.ready || [];
+  $('ordersBox').hidden = false;
+  // abre sozinho na primeira vez que houver pedido (depois, fica como o atendente deixou)
+  if ((prep.length || ready.length) && !ordersAbertos) { $('ordersDet').open = true; ordersAbertos = true; }
+  $('ordersCount').textContent = `${prep.length} preparando · ${ready.length} pronto(s)`;
+  $('ordersPrep').replaceChildren(...prep.map((x) => orderItem(x, `desde ${hora(x.at)}`,
+    botao('Pronto', 'primary', orderRun(() => api(`/orders/${x.id}/ready`, {}), `Pedido ${x.code} pronto: aparece na TV.`)))));
+  $('ordersReady').replaceChildren(...ready.map((x) => orderItem(x, `pronto às ${hora(x.readyAt)}`,
+    botao('Entregue', 'primary', orderRun(() => api(`/orders/${x.id}/done`, {}), `Pedido ${x.code} entregue.`)),
+    botao('Voltar', '', orderRun(() => api(`/orders/${x.id}/back`, {}), `Pedido ${x.code} voltou para preparando.`)))));
+  $('ordersPrepEmpty').hidden = prep.length > 0; $('ordersReadyEmpty').hidden = ready.length > 0;
+}
+async function loadOrders() {
+  if (ordersOn === false) return;
+  try { const r = await api('/orders'); ordersOn = true; paintOrders(r); } catch { if (ordersOn === null) { ordersOn = false; $('ordersBox').hidden = true; } }
+}
+$('orderNew').addEventListener('click', orderRun(() => api('/orders', {}), (r) => `Pedido ${r.order.code} em preparo.`));
+const lancar = orderRun(async () => {
+  const c = $('orderCode').value.trim().toUpperCase();
+  if (!/^[A-Z0-9]{1,6}$/.test(c)) { $('orderCode').focus(); throw new Error('O número do pedido tem de 1 a 6 letras ou números.'); }
+  const r = await api('/orders', { code: c });
+  $('orderCode').value = '';
+  return r;
+}, (r) => `Pedido ${r.order.code} em preparo.`);
+$('orderAdd').addEventListener('click', lancar);
+$('orderCode').addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); lancar(); } });
+
 const clock = () => { $('clock').textContent = new Date().toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }); };
 clock(); setInterval(clock, 20000);
 try { $('deskName').value = localStorage.getItem(KEY) || sessionStorage.getItem(KEY) || ''; } catch { /* sem armazenamento */ }
 if (!/^[A-Za-z0-9_-]{32,64}$/.test(token)) err('Endereço incompleto. Peça o endereço do guichê ao responsável da repartição.');
 else {
   load().catch((x) => err(x.message));
-  setInterval(() => { if (!document.hidden) load().catch(() => {}); }, 4000);
+  loadOrders();
+  setInterval(() => { if (!document.hidden) { load().catch(() => {}); loadOrders(); } }, 4000);
 }

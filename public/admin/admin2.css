@@ -692,3 +692,6 @@ input[type=range] { accent-color: var(--amber); padding: 0; border: 0; backgroun
 .lgid-more { margin-top: 10px; }
 .lgid-more summary { cursor: pointer; font-size: .86rem; }
 .lgid-tipos { margin-top: 6px; max-width: 520px; }
+/* Minha conta (main.js paintConta): a largura por classe, sem estilo pelo script */
+.ct-card { max-width: 420px; }
+.ct-card.ct-quem { margin-bottom: 16px; }

@@ -9,6 +9,8 @@ main[data-view="cg"] { max-width: none; }
 .cg-tab:first-child { border-left: 0; }
 .cg-tab:hover { color: var(--c-fg); background: var(--c-panel-2); }
 .cg-tab.on { background: var(--c-accent); color: var(--c-on-accent); font-weight: var(--weight-strong); }
+/* a aba como link (<a href>: abre em outra aba com o botão do meio): o mesmo desenho do botão */
+a.cg-tab { display: inline-flex; align-items: center; text-decoration: none; cursor: pointer; }
 /* AO VIVO (Plantão) mantém as abas sublinhadas de antes até adotar os tokens */
 :where(#view-aovivo) .cg-tabs { display: flex; flex-wrap: wrap; gap: 4px; width: auto; overflow: visible; border: 0; border-bottom: 1px solid var(--line); border-radius: 0; background: none; }
 :where(#view-aovivo) .cg-tab { min-height: 0; padding: 9px 14px; border-left: 0; border-bottom: 2px solid transparent; margin-bottom: -1px; color: var(--dim); font: 600 .82rem var(--f-body); }

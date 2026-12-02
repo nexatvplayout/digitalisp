@@ -64,7 +64,11 @@ export const SECTIONS = [
   {
     id: 'atendimento', label: 'Atendimento',
     menus: [
-      { key: 'senhas', label: 'Senhas e chamada falada', desc: 'Fila com senha, guichês, totem e chamada falada na tela, para clínicas e atendimento.' },
+      // 01/12 (pedido do dono): senhas e totem são módulos do plano do cliente final; legacy true: o plano gravado antes (sem a
+      // chave) continua com eles. Sem o módulo: o menu some, as rotas do painel recusam (clienteRoutes), o totem e o guichê
+      // param (server/telas-senha.js, planOk) e a TV não recebe os layouts de senha (o contrato manda a senha desligada).
+      { key: 'senhas', legacy: true, clienteRoutes: ['* /api/tvcorp/rede/offices/:id/queue*', '* /api/tvcorp/rede/queue*', '* /api/prefeitura/offices/:id/queue*', '* /api/prefeitura/queue*'], label: 'Senhas de atendimento', desc: 'Fila com senha, guichês, pedidos (preparando e pronto), salas e chamada falada na tela, para clínicas, lanchonetes e atendimento.' },
+      { key: 'totem', legacy: true, requires: ['senhas'], clienteRoutes: ['* /api/tvcorp/rede/offices/:id/queue/totem', '* /api/prefeitura/offices/:id/queue/totem'], label: 'Totem de atendimento', desc: 'O endereço do totem (tablet ou tela de toque na entrada) onde o cliente tira a senha, com impressão.' },
     ],
   },
   {

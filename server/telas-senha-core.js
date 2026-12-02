@@ -91,6 +91,59 @@ export function cleanQueueConfig(b, stored, officeType) {
   return out;
 }
 
+/* ------------------------------------------------------------------ pedidos (01/12: preparando -> pronto -> entregue) */
+/** Os textos do cartão "pronto" e da faixa do painel de pedidos (queue-pedidos), com o de fábrica no que falta. */
+export const ORDER_DEFAULTS = Object.freeze({ title: 'Ficou pronto!', hint: 'Vá até o balcão e retire seu pedido. Bom apetite :)', message: '', seconds: 8 });
+export const ORDER_SECONDS_MIN = 3; export const ORDER_SECONDS_MAX = 30;
+export const ORDER_TEXT_MAX = { title: 40, hint: 120, message: 200 };
+/** Pedidos abertos (preparando + prontos) por repartição: freio contra o botão preso. */
+export const ORDER_OPEN_MAX = 200;
+/** Na tela: até 40 em cada coluna. */
+export const ORDER_SHOW_MAX = 40;
+const secondsOf = (v) => { const n = Math.round(Number(v)); return Number.isFinite(n) && n > 0 ? Math.min(ORDER_SECONDS_MAX, Math.max(ORDER_SECONDS_MIN, n)) : ORDER_DEFAULTS.seconds; };
+export function ordersConfigOf(stored) {
+  const s = stored && typeof stored === 'object' ? stored : {};
+  return {
+    title: line(s.title, ORDER_TEXT_MAX.title) || ORDER_DEFAULTS.title,
+    hint: line(s.hint, ORDER_TEXT_MAX.hint) || ORDER_DEFAULTS.hint,
+    message: line(s.message, ORDER_TEXT_MAX.message),
+    seconds: secondsOf(s.seconds),
+  };
+}
+/** O que o painel mandou por cima do guardado (campo ausente fica; texto vazio volta ao de fábrica, a faixa fica vazia). */
+export function cleanOrdersConfig(b, stored) {
+  if (!b || typeof b !== 'object' || Array.isArray(b)) throw fail(400, 'Pedidos: envie os textos.');
+  const out = { ...ordersConfigOf(stored) };
+  for (const k of ['title', 'hint', 'message']) if (b[k] !== undefined) {
+    if (b[k] !== null && typeof b[k] !== 'string') throw fail(400, `Pedidos: "${k}" é um texto.`);
+    out[k] = line(b[k] || '', ORDER_TEXT_MAX[k]) || (k === 'message' ? '' : ORDER_DEFAULTS[k]);
+  }
+  if (b.seconds !== undefined) {
+    const n = Number(b.seconds);
+    if (!Number.isInteger(n) || n < ORDER_SECONDS_MIN || n > ORDER_SECONDS_MAX) throw fail(400, `Pedidos: o cartão "pronto" fica de ${ORDER_SECONDS_MIN} a ${ORDER_SECONDS_MAX} segundos.`);
+    out.seconds = n;
+  }
+  return out;
+}
+/** O número do pedido digitado: 1 a 6 letras ou números (maiúsculas, sem acento nem espaço). null = vazio (o próximo do dia). */
+export function cleanOrderCode(v) {
+  if (v == null || String(v).trim() === '') return null;
+  const c = fold(v).toUpperCase().replace(/[\s.-]/g, '');
+  if (!/^[A-Z0-9]{1,6}$/.test(c)) throw fail(400, 'Número do pedido: de 1 a 6 letras ou números (ex.: 37 ou B12).');
+  return c;
+}
+/** A ordem numérica de um código ("037" -> 37; "B12" -> 0): o próximo automático segue o maior número do dia. */
+export const orderSeq = (code) => (/^\d{1,6}$/.test(code) ? Number(code) : 0);
+/** As colunas da TV: preparando na ordem de chegada; prontos, o mais novo primeiro. */
+export function ordersBoard(rows) {
+  const prep = rows.filter((r) => r.status === 'preparing').sort((a, b) => Number(a.created_at) - Number(b.created_at) || Number(a.id) - Number(b.id));
+  const ready = rows.filter((r) => r.status === 'ready').sort((a, b) => Number(b.ready_at) - Number(a.ready_at) || Number(b.id) - Number(a.id));
+  return {
+    preparing: prep.slice(0, ORDER_SHOW_MAX).map((r) => ({ id: Number(r.id), code: r.code, at: Number(r.created_at) })),
+    ready: ready.slice(0, ORDER_SHOW_MAX).map((r) => ({ id: Number(r.id), code: r.code, at: Number(r.ready_at) || Number(r.created_at) })),
+  };
+}
+
 /* ------------------------------------------------------------------ filas (serviços) */
 const fold = (s) => String(s ?? '').normalize('NFD').replace(/[̀-ͯ]/g, '');
 /** Letra(s) da senha: 1 a 3 letras A-Z (acentos e minúsculas viram a letra). */

@@ -2,8 +2,14 @@ package br.com.digitalisp.telas
 
 import android.content.Context
 import android.graphics.Bitmap
+import android.graphics.Canvas
 import android.graphics.Color
+import android.graphics.ColorFilter
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
 import android.graphics.Typeface
+import android.graphics.drawable.Drawable
 import android.graphics.drawable.GradientDrawable
 import android.text.TextUtils
 import android.util.TypedValue
@@ -17,7 +23,9 @@ import android.widget.TextView
 import br.com.digitalisp.telas.core.Insets
 import br.com.digitalisp.telas.core.QueueCall
 import br.com.digitalisp.telas.core.QueueCallCard
+import br.com.digitalisp.telas.core.QueueColors
 import br.com.digitalisp.telas.core.QueueLayout
+import br.com.digitalisp.telas.core.QueueOrder
 import br.com.digitalisp.telas.core.QueueServiceRow
 import br.com.digitalisp.telas.core.QueueState
 import br.com.digitalisp.telas.core.RiskColors
@@ -90,9 +98,12 @@ object QueueBoxes {
 class QueueBoard(val root: View, val clock: TextView?, val date: TextView?, private val paint: (QueueState, TelaConfig) -> Unit) {
     private var sig = ""
 
+    /** Só no queue-pedidos (01/12): mostra o cartão "pronto" deste pedido (null = tira). */
+    var showReady: ((QueueOrder?, TelaConfig) -> Unit)? = null
+
     /** Redesenha só quando o que aparece mudou (o estado vem a cada evento e a cada repaint). */
     fun refresh(s: QueueState, c: TelaConfig) {
-        val key = listOf(s.current, s.last, s.serving, s.byService, c.queue).hashCode().toString()
+        val key = listOf(s.current, s.last, s.serving, s.byService, s.orders, c.queue).hashCode().toString()
         if (key == sig) return
         sig = key
         paint(s, c)
@@ -214,6 +225,8 @@ object QueueBoards {
         fun detach(v: View) = (v.parent as? ViewGroup)?.removeView(v)
         detach(frame)
         val paint: (QueueState, TelaConfig) -> Unit
+        var overlay: View? = null
+        var showReady: ((QueueOrder?, TelaConfig) -> Unit)? = null
 
         when (style) {
             QueueLayout.TABLE -> {
@@ -496,14 +509,264 @@ object QueueBoards {
                     boxes(calls, QueueLayout.previous(s, 5), 5, u * 4.2f, horizontalBox = true)
                 }
             }
+            QueueLayout.PEDIDOS -> {
+                // L (01/12): lanchonete. À esquerda PREPARANDO (lilás) em 2 colunas; à direita PRONTO (amarelo claro, borda
+                // ondulada), o mais novo em cima e maior; embaixo a faixa amarela com a mensagem da loja (ou o texto rolante).
+                // Sem vídeo. Pedido pronto (evento `order`): o cartão grande por cima de tudo (showReady).
+                val lilac = 0xFFEDE7FB.toInt()
+                val cream = 0xFFFFF6CC.toInt()
+                val green = ORDER_GREEN
+                val dark = 0xFF1F2937.toInt()
+                val accent = QueueLayout.orderColor(t)
+                val heavy = Typeface.create("sans-serif-black", Typeface.BOLD)
+                content.setBackgroundColor(lilac)
+                content.setPadding(0, 0, 0, 0)
+                val r = row()
+                val pad = gap * 2
+                val left = col().apply { setPadding(ins.left + pad, ins.top + pad, pad, gap) }
+                left.addView(tv(u * 7f, accent, true, Gravity.CENTER).apply { text = "PREPARANDO"; letterSpacing = 0.06f; typeface = heavy }, lpWrap())
+                val prep = col()
+                left.addView(prep, lpH(1f, gap))
+                r.addView(left, lpW(55f))
+                val wave = u * 2.2f
+                val right = col().apply {
+                    background = WavyEdge(cream, wave, u * 8f)
+                    setPadding((wave * 2).toInt() + pad, ins.top + pad, ins.right + pad, gap)
+                }
+                right.addView(tv(u * 7f, green, true, Gravity.CENTER).apply { text = "PRONTO"; letterSpacing = 0.06f; typeface = heavy }, lpWrap())
+                val ready = col().apply { gravity = Gravity.CENTER_HORIZONTAL }
+                right.addView(ready, lpH(1f, gap))
+                r.addView(right, lpW(45f))
+                content.addView(r, lpH(1f))
+                val bandH = (u * 9).toInt() + ins.bottom
+                val foot = FrameLayout(ctx).apply { setBackgroundColor(ORDER_BAND); setPadding(ins.left + gap, 0, ins.right + gap, ins.bottom) }
+                val msg = c.queue.orders.message
+                if (msg.isNotEmpty()) foot.addView(tv(u * 4.2f, dark, true, Gravity.CENTER).apply {
+                    text = msg
+                    setSingleLine(true)
+                    ellipsize = TextUtils.TruncateAt.MARQUEE
+                    marqueeRepeatLimit = -1
+                    isSelected = true
+                }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                else foot.addView(makeTicker(), FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                content.addView(foot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, bandH))
+                // medidas para o tamanho dos números (a área das listas, sem os títulos)
+                val listH = (sh - bandH - ins.top - pad - gap * 2 - u * 9f).coerceAtLeast(u * 20f)
+                val leftW = sw * 0.55f - ins.left - pad * 2
+                val rightW = sw * 0.45f - ins.right - pad * 2 - wave * 2
+                paint = { s, _ ->
+                    prep.removeAllViews()
+                    val all = s.orders.preparing
+                    val (shown, more) = QueueLayout.prepShown(all)
+                    val items = shown.map { it.code } + (if (more > 0) listOf("+$more") else emptyList())
+                    if (items.isEmpty()) {
+                        prep.addView(tv(u * 4f, accent, false, Gravity.CENTER).apply { text = "Nenhum pedido em preparo" }, lpH(1f))
+                    } else {
+                        val rows = QueueLayout.prepRows(all.size)
+                        val px = minOf(listH / rows * 0.74f, leftW / 2f / (4f * 0.62f), u * 16f)
+                        for (i in 0 until rows) {
+                            val line = row()
+                            for (k in 0 until 2) {
+                                line.addView(tv(px, accent, true, Gravity.CENTER).apply { text = items.getOrNull(i * 2 + k).orEmpty(); typeface = heavy }, lpW(1f))
+                            }
+                            prep.addView(line, lpH(1f))
+                        }
+                    }
+                    ready.removeAllViews()
+                    val list = s.orders.ready
+                    if (list.isEmpty()) {
+                        ready.addView(tv(u * 4f, green, false, Gravity.CENTER).apply { text = "—" }, lpWrap(gap))
+                    } else {
+                        val first = list[0].code
+                        val bigPx = minOf(u * 20f, rightW / (maxOf(first.length, 3) * 0.66f), listH * 0.4f)
+                        ready.addView(tv(bigPx, green, true, Gravity.CENTER).apply { text = first; typeface = heavy }, lpWrap())
+                        val smallPx = minOf(u * 9f, rightW / (6 * 0.66f))
+                        val fit = ((listH - bigPx * 1.15f) / (smallPx * 1.3f)).toInt().coerceAtLeast(0)
+                        list.drop(1).take(fit).forEach { o ->
+                            ready.addView(tv(smallPx, green, true, Gravity.CENTER).apply { text = o.code; typeface = heavy }, lpWrap((smallPx * 0.3f).toInt()))
+                        }
+                    }
+                }
+                // o cartão "pronto": fundo amarelo cobrindo a tela e o cartão branco no meio
+                val ov = FrameLayout(ctx).apply { setBackgroundColor(ORDER_BAND); visibility = View.GONE }
+                val cardW = (sw * 0.62f).toInt()
+                val card = col().apply {
+                    gravity = Gravity.CENTER_HORIZONTAL
+                    background = QueueBoxes.rounded(Color.WHITE, u * 3f)
+                    setPadding((u * 4).toInt(), (u * 3).toInt(), (u * 4).toInt(), (u * 3).toInt())
+                }
+                val check = (u * 18).toInt()
+                card.addView(tv(u * 12f, Color.WHITE, true, Gravity.CENTER).apply {
+                    text = "✓"
+                    background = GradientDrawable().apply { shape = GradientDrawable.OVAL; setColor(green) }
+                }, LinearLayout.LayoutParams(check, check))
+                card.addView(tv(u * 4.4f, dark, true, Gravity.CENTER).apply { text = "SENHA"; letterSpacing = 0.2f }, lpWrap(gap))
+                val num = tv(u * 30f, green, true, Gravity.CENTER).apply { typeface = heavy }
+                card.addView(num, lpWrap())
+                val head = tv(u * 6f, dark, true, Gravity.CENTER, 2)
+                card.addView(head, lpWrap(gap))
+                val hint = tv(u * 3.6f, dark, false, Gravity.CENTER, 3)
+                card.addView(hint, lpWrap(gap))
+                ov.addView(card, FrameLayout.LayoutParams(cardW, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER))
+                overlay = ov
+                showReady = { o, cfg ->
+                    if (o == null) ov.visibility = View.GONE
+                    else {
+                        num.text = o.code
+                        num.setTextSize(TypedValue.COMPLEX_UNIT_PX, minOf(u * 30f, (cardW - u * 8) / (maxOf(o.code.length, 2) * 0.66f), sh * 0.3f))
+                        head.text = cfg.queue.orders.title
+                        hint.text = cfg.queue.orders.hint
+                        head.visibility = if (cfg.queue.orders.title.isEmpty()) View.GONE else View.VISIBLE
+                        hint.visibility = if (cfg.queue.orders.hint.isEmpty()) View.GONE else View.VISIBLE
+                        ov.visibility = View.VISIBLE
+                    }
+                }
+            }
+            QueueLayout.CLINIC -> {
+                // M (01/12): coluna da cor com a logo e as ÚLTIMAS CHAMADAS (pílulas do serviço e do local, senha e número);
+                // à direita a faixa com as pílulas, a senha e o guichê ENORMES e, embaixo, o vídeo
+                val mono = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+                val p = (u * 1.6f).toInt()
+                val r = row()
+                val left = col().apply { background = colorBg(t.color); setPadding(p, p, p, p) }
+                val logoBox = FrameLayout(ctx)
+                if (logo != null) logoBox.addView(ImageView(ctx).apply { setImageBitmap(logo); scaleType = ImageView.ScaleType.FIT_CENTER }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                else logoBox.addView(tv(u * 4.4f, t.onColor, true, Gravity.CENTER, 2).apply { text = office }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                left.addView(logoBox, lpH(1f))
+                left.addView(tv(u * 2.8f, t.onColor, true, Gravity.CENTER).apply {
+                    text = "ÚLTIMAS CHAMADAS"; letterSpacing = 0.06f
+                    background = QueueBoxes.rounded(Color.TRANSPARENT, u * 0.8f, t.onColor, maxOf(1, (u * 0.25f).toInt()))
+                    setPadding(0, (u * 1f).toInt(), 0, (u * 1f).toInt())
+                }, lpWrap(gap))
+                val list = col()
+                left.addView(list, lpH(3.4f, gap))
+                r.addView(left, lpW(33f))
+                val right = col()
+                val band = col().apply { background = panelBg(); gravity = Gravity.CENTER; setPadding(p * 2, p, p * 2, p) }
+                right.addView(band, lpH(1f))
+                right.addView(frame, lpH(1.5f, gap))
+                r.addView(right, lpW(67f, left = gap))
+                content.addView(r, lpH(1f))
+                fun pill(text: String, px: Float, fill: Int, fg: Int) = tv(px, fg, true, Gravity.CENTER).apply {
+                    this.text = text; letterSpacing = 0.04f
+                    background = QueueBoxes.rounded(fill, px * 2f)
+                    setPadding(px.toInt(), (px * 0.35f).toInt(), px.toInt(), (px * 0.35f).toInt())
+                }
+                /** As duas pílulas (serviço | local) com os mesmos pesos da linha da senha e do número embaixo. */
+                fun pills(call: QueueCall?, px: Float, fill: Int, fg: Int, space: Int): LinearLayout {
+                    val l = row()
+                    val word = if (call == null) "GUICHÊ" else QueueLayout.deskSplit(call.desk).first
+                    l.addView(pill(call?.service?.uppercase() ?: "SENHA", px, fill, fg), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
+                    l.addView(pill(word, px, fill, fg), LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = space })
+                    return l
+                }
+                val bandW = innerW * 0.67f - gap - p * 4
+                val leftW = innerW * 0.33f - p * 2
+                paint = { s, _ ->
+                    val cur = s.current
+                    band.removeAllViews()
+                    band.addView(pills(cur, u * 3f, t.color, t.onColor, gap * 2), lpWrap())
+                    val big = row().apply { gravity = Gravity.CENTER_VERTICAL }
+                    val tk = cur?.ticket ?: "—"
+                    val num = cur?.let { QueueLayout.deskSplit(it.desk).second } ?: "—"
+                    val rc = RiskColors.of(cur?.risk)
+                    big.addView(tv(minOf(u * 22f, bandW * 0.56f / (maxOf(tk.length, 3) * 0.62f)), if (rc != null) RiskColors.textOn(rc) else t.text, true, Gravity.CENTER).apply {
+                        text = tk; typeface = mono
+                        if (rc != null) background = colorBg(rc)
+                    }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
+                    big.addView(tv(minOf(u * 22f, bandW * 0.4f / (maxOf(num.length, 2) * 0.62f)), t.text, true, Gravity.CENTER).apply { text = num; typeface = mono },
+                        LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = gap * 2 })
+                    band.addView(big, lpWrap(gap))
+                    txtName(cur)?.let { n -> band.addView(tv(u * 3.4f, t.dim, true, Gravity.CENTER).apply { text = n }, lpWrap()) }
+                    list.removeAllViews()
+                    val prev = QueueLayout.previous(s, 4)
+                    for (i in 0 until 4) {
+                        val call = prev.getOrNull(i)
+                        val e = col().apply { gravity = Gravity.CENTER_VERTICAL }
+                        if (call != null) {
+                            e.addView(pills(call, u * 1.8f, t.onColor, t.color, gap), lpWrap())
+                            val l = row()
+                            val n = QueueLayout.deskSplit(call.desk).second
+                            l.addView(tv(minOf(u * 5.4f, leftW * 0.56f / (maxOf(call.ticket.length, 3) * 0.62f)), t.onColor, true, Gravity.CENTER).apply { text = call.ticket; typeface = mono },
+                                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.4f))
+                            l.addView(tv(minOf(u * 5.4f, leftW * 0.4f / (maxOf(n.length, 2) * 0.62f)), t.onColor, true, Gravity.CENTER).apply { text = n; typeface = mono },
+                                LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f).apply { leftMargin = gap })
+                            e.addView(l, lpWrap(gap / 2))
+                        }
+                        list.addView(e, lpH(1f, if (i > 0) gap else 0))
+                    }
+                }
+            }
+            QueueLayout.CLASSIC_RED -> {
+                // N (01/12): fundo da cor do tema (o painel sugere vermelho) com moldura amarela; à esquerda SENHA, o número
+                // em amarelo-limão, o guichê e as ÚLTIMAS CHAMADAS; à direita o vídeo; embaixo o texto rolante e o relógio
+                val white = t.onColor
+                // o amarelo-limão só se ele se lê sobre a cor; senão o texto de sempre
+                val lime = if (QueueColors.contrast(LIME, t.color) >= 3.0) LIME else t.onColor
+                content.setBackgroundColor(t.color)
+                content.setPadding(ins.left, ins.top, ins.right, ins.bottom)
+                val border = maxOf(2, u.toInt())
+                val ip = border + gap
+                val inner = col().apply { background = QueueBoxes.rounded(t.color, u * 1.2f, ORDER_BAND, border); setPadding(ip, ip, ip, ip) }
+                content.addView(inner, lpH(1f))
+                val r = row()
+                val left = col()
+                left.addView(tv(u * 5f, white, true, Gravity.CENTER).apply { text = "SENHA"; letterSpacing = 0.12f }, lpWrap())
+                val ticket = FrameLayout(ctx)
+                left.addView(ticket, lpH(1.5f))
+                val desk = tv(u * 6f, white, true, Gravity.CENTER, 2)
+                left.addView(desk, lpWrap())
+                left.addView(View(ctx).apply { setBackgroundColor(ORDER_BAND) }, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, maxOf(2, (u * 0.3f).toInt())).apply { topMargin = gap * 2 })
+                left.addView(tv(u * 3f, white, true, Gravity.CENTER).apply { text = "ÚLTIMAS CHAMADAS"; letterSpacing = 0.06f }, lpWrap(gap))
+                val list = col()
+                left.addView(list, lpH(1.4f, gap / 2))
+                r.addView(left, lpW(34f))
+                r.addView(frame, lpW(66f, left = gap * 2))
+                inner.addView(r, lpH(1f))
+                val foot = row()
+                foot.addView(makeTicker(), lpW(1f))
+                foot.addView(clockChip(), LinearLayout.LayoutParams(ViewGroup.LayoutParams.WRAP_CONTENT, ViewGroup.LayoutParams.MATCH_PARENT).apply { leftMargin = gap })
+                inner.addView(foot, LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, (u * 8).toInt()).apply { topMargin = gap })
+                val leftW = (sw - ins.left - ins.right - 2 * ip) * 0.34f
+                paint = { s, _ ->
+                    val cur = s.current
+                    ticket.removeAllViews()
+                    val rc = RiskColors.of(cur?.risk)
+                    val tk = cur?.let { QueueLayout.who(it, showName) } ?: "—"
+                    ticket.addView(tv(minOf(u * 20f, leftW / (maxOf(tk.length, 3) * 0.62f)), if (rc != null) RiskColors.textOn(rc) else lime, true, Gravity.CENTER).apply {
+                        text = tk
+                        if (rc != null) background = colorBg(rc)
+                    }, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+                    desk.text = cur?.let { QueueCallCard.text(it, false).desk }?.ifEmpty { "—" } ?: "Aguarde a chamada"
+                    list.removeAllViews()
+                    val prev = QueueLayout.previous(s, 4)
+                    for (i in 0 until 4) {
+                        val call = prev.getOrNull(i)
+                        val l = row().apply { gravity = Gravity.CENTER_VERTICAL }
+                        if (call != null) {
+                            l.addView(tv(u * 4.4f, lime, true).apply { text = call.ticket }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f))
+                            l.addView(tv(u * 3.4f, white, true, Gravity.END or Gravity.CENTER_VERTICAL).apply { text = call.desk.ifEmpty { "—" } }, LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1.2f))
+                        }
+                        list.addView(l, lpH(1f, if (i > 0) gap / 2 else 0))
+                    }
+                }
+            }
             QueueLayout.CLASSIC -> error("o painel queue é montado pelo MainActivity")
         }
         val root = FrameLayout(ctx)
         root.addView(content, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         // sem vídeo: a moldura fica com 1 px no canto (o tocador segue ligado; a tela mostra só a senha)
         if (!style.video) root.addView(frame, FrameLayout.LayoutParams(1, 1, Gravity.TOP or Gravity.START))
-        return QueueBoard(root, clock, date, paint)
+        // o cartão "pronto" do queue-pedidos por cima de tudo
+        overlay?.let { root.addView(it, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT)) }
+        return QueueBoard(root, clock, date, paint).also { it.showReady = showReady }
     }
+
+    /** Amarelo da faixa e do cartão "pronto" do queue-pedidos (e da moldura do queue-classica). */
+    const val ORDER_BAND = 0xFFFACC15.toInt()
+    const val ORDER_GREEN = 0xFF15803D.toInt()
+    /** O amarelo-limão das senhas do queue-classica. */
+    const val LIME = 0xFFE6FF3F.toInt()
 
     private fun dot(color: Int, size: Float) = GradientDrawable().apply {
         shape = GradientDrawable.OVAL
@@ -511,4 +774,47 @@ object QueueBoards {
         setStroke(maxOf(1, (size / 10).toInt()), Color.WHITE)
         setBounds(0, 0, size.toInt(), size.toInt())
     }
+}
+
+/**
+ * Fundo com a borda esquerda ondulada (o painel PRONTO do queue-pedidos, 01/12): uma onda senoidal de [amp] px de altura e
+ * [len] px de comprimento descendo pela esquerda; o resto do retângulo na cor [fill]. O que fica à esquerda da onda é o
+ * fundo de quem está atrás (o lilás do PREPARANDO).
+ */
+class WavyEdge(fill: Int, private val amp: Float, private val len: Float) : Drawable() {
+    private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = fill; style = Paint.Style.FILL }
+    private val path = Path()
+
+    override fun draw(canvas: Canvas) {
+        val b = bounds
+        if (b.isEmpty) return
+        val top = b.top.toFloat()
+        val bottom = b.bottom.toFloat()
+        val mid = b.left + amp
+        fun x(y: Float) = mid + amp * Math.sin(2.0 * Math.PI * (y - top) / len).toFloat()
+        path.reset()
+        path.moveTo(b.right.toFloat(), top)
+        path.lineTo(x(top), top)
+        var y = top
+        val step = maxOf(2f, len / 24f)
+        while (y < bottom) {
+            path.lineTo(x(y), y)
+            y += step
+        }
+        path.lineTo(x(bottom), bottom)
+        path.lineTo(b.right.toFloat(), bottom)
+        path.close()
+        canvas.drawPath(path, paint)
+    }
+
+    override fun setAlpha(alpha: Int) {
+        paint.alpha = alpha
+    }
+
+    override fun setColorFilter(colorFilter: ColorFilter?) {
+        paint.colorFilter = colorFilter
+    }
+
+    @Deprecated("Deprecated in Java")
+    override fun getOpacity(): Int = PixelFormat.TRANSLUCENT
 }

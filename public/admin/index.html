@@ -61,10 +61,29 @@
       <a href="#prefeitura/alertas" data-view="prefeitura" data-sub="alertas" data-area="revenda cliente" data-pref hidden class="side-sub">Alertas</a>
       <a href="#prefeitura/desaparecidos" data-view="prefeitura" data-sub="desaparecidos" data-area="revenda cliente" data-pref hidden class="side-sub">Desaparecidos</a>
       <a href="#prefeitura/ocorrencias" data-view="prefeitura" data-sub="ocorrencias" data-area="revenda cliente" data-pref hidden class="side-sub">Ocorrências</a>
-      <a href="#prefeitura/senhas" data-view="prefeitura" data-sub="senhas" data-area="revenda cliente" data-pref hidden class="side-sub">Senhas</a>
       <a href="#prefeitura/cartoes" data-view="prefeitura" data-sub="cartoes" data-area="revenda cliente" data-pref hidden class="side-sub">Cartões</a>
       <a href="#prefeitura/videos" data-view="prefeitura" data-sub="videos" data-area="revenda cliente" data-pref hidden class="side-sub">Sem internet</a>
       <a href="#prefeitura/aprovacoes" data-view="prefeitura" data-sub="aprovacoes" data-area="revenda cliente" data-pref hidden class="side-sub">Aprovações</a>
+      <!-- Senhas (views/senhas.js): a chamada de senha, os pedidos e o totem; com o modo prefeitura ou tvcorp.manage e a função "senhas" do plano -->
+      <div class="sep" data-area="revenda cliente" data-senhas hidden>Senhas</div>
+      <a href="#senhas/visao" data-view="senhas" data-sub="visao" data-area="revenda cliente" data-senhas hidden class="side-sub">Visão geral</a>
+      <a href="#senhas/rapido" data-view="senhas" data-sub="rapido" data-area="revenda cliente" data-senhas hidden class="side-sub">Começar rápido</a>
+      <a href="#senhas/filas" data-view="senhas" data-sub="filas" data-area="revenda cliente" data-senhas hidden class="side-sub">Filas e serviços</a>
+      <a href="#senhas/guiche" data-view="senhas" data-sub="guiche" data-area="revenda cliente" data-senhas hidden class="side-sub">Guichês e atendentes</a>
+      <a href="#senhas/totem" data-view="senhas" data-sub="totem" data-area="revenda cliente" data-senhas data-feature="totem" hidden class="side-sub">Totem</a>
+      <a href="#senhas/tv" data-view="senhas" data-sub="tv" data-area="revenda cliente" data-senhas hidden class="side-sub">Painel da TV</a>
+      <a href="#senhas/pedidos" data-view="senhas" data-sub="pedidos" data-area="revenda cliente" data-senhas hidden class="side-sub">Pedidos</a>
+      <a href="#senhas/salas" data-view="senhas" data-sub="salas" data-area="revenda cliente" data-senhas hidden class="side-sub">Salas e consultórios</a>
+      <a href="#senhas/voz" data-view="senhas" data-sub="voz" data-area="revenda cliente" data-senhas hidden class="side-sub">Mensagens e voz</a>
+      <a href="#senhas/relatorios" data-view="senhas" data-sub="relatorios" data-area="revenda cliente" data-senhas hidden class="side-sub">Relatórios</a>
+      <a href="#senhas/config" data-view="senhas" data-sub="config" data-area="revenda cliente" data-senhas hidden class="side-sub">Configurações</a>
+      <!-- Aviso geral (views/avisos.js): o alerta em tela cheia; com tvcorp.manage e a função "alertas" do plano -->
+      <div class="sep" data-area="revenda cliente" data-avisos hidden>Aviso geral</div>
+      <a href="#avisos/enviar" data-view="avisos" data-sub="enviar" data-area="revenda cliente" data-avisos hidden class="side-sub">Enviar aviso</a>
+      <a href="#avisos/ativos" data-view="avisos" data-sub="ativos" data-area="revenda cliente" data-avisos hidden class="side-sub">Em vigor</a>
+      <a href="#avisos/historico" data-view="avisos" data-sub="historico" data-area="revenda cliente" data-avisos hidden class="side-sub">Histórico</a>
+      <a href="#avisos/modelos" data-view="avisos" data-sub="modelos" data-area="revenda cliente" data-avisos hidden class="side-sub">Modelos prontos</a>
+      <a href="#prefeitura/alertas" data-view="prefeitura" data-sub="alertas" data-area="revenda cliente" data-avisos data-pref hidden class="side-sub">Alertas da prefeitura</a>
       <div class="sep" data-area="revenda cliente">Conteúdo</div>
       <a href="#tvcorp/midias" data-view="tvcorp" data-sub="midias" data-area="revenda cliente" class="side-sub">Mídias</a>
       <a href="#tvcorp/templates" data-view="tvcorp" data-sub="templates" data-area="revenda cliente" class="side-sub">Templates</a>
@@ -78,7 +97,6 @@
       <a href="#tvcorp/indicadores" data-view="tvcorp" data-sub="indicadores" data-area="revenda cliente" class="side-sub">Indicadores</a>
       <a href="#tvcorp/rh" data-view="tvcorp" data-sub="rh" data-area="revenda cliente" class="side-sub">RH</a>
       <a href="#tvcorp/barras" data-view="tvcorp" data-sub="barras" data-area="revenda cliente" class="side-sub">Barras e blocos</a>
-      <a href="#tvcorp/alertas" data-view="tvcorp" data-sub="alertas" data-area="revenda cliente" class="side-sub">Alertas</a>
       <a href="#tvcorp/aprovacoes" data-view="tvcorp" data-sub="aprovacoes" data-area="revenda cliente" class="side-sub">Aprovações</a>
       <a href="#tvcorp/celular" data-view="tvcorp" data-sub="celular" data-area="revenda cliente" class="side-sub">Celular</a>
       <div class="sep" data-area="revenda cliente">Relatórios e ajustes</div>
@@ -120,6 +138,14 @@
       <section class="view" id="view-prefeitura" hidden>
         <header class="head"><h2>Painel da Prefeitura</h2></header>
         <section class="pf" id="pfPanel" aria-label="Painel da Prefeitura"></section>
+      </section>
+      <section class="view" id="view-senhas" hidden>
+        <header class="head"><h2>Senhas</h2></header>
+        <section class="pf sn" id="snPanel" aria-label="Senhas"></section>
+      </section>
+      <section class="view" id="view-avisos" hidden>
+        <header class="head"><h2>Aviso geral</h2></header>
+        <section class="pf tc av" id="avPanel" aria-label="Aviso geral"></section>
       </section>
       <section class="view" id="view-revendas" hidden>
         <header class="head"><h2>Revendas</h2></header>

@@ -29,6 +29,11 @@ object QueueCache {
             o.put("waiting", wo)
         }
         s.serving?.let { list -> o.put("serving", JSONArray().also { a -> list.forEach { a.put(call(it, showName)) } }) }
+        // os pedidos da lanchonete (01/12): só número e hora
+        if (s.orders != QueueOrders()) {
+            fun list(l: List<QueueOrder>) = JSONArray().also { a -> l.forEach { a.put(JSONObject().put("id", it.id).put("code", it.code).put("at", it.at)) } }
+            o.put("orders", JSONObject().put("preparing", list(s.orders.preparing)).put("ready", list(s.orders.ready)))
+        }
         return o.toString()
     }
 
@@ -37,12 +42,12 @@ object QueueCache {
         if (json.isNullOrEmpty()) return null
         val snap = QueueParser.snapshot(json) ?: return null
         val clean = if (showName) snap else QueueSnapshot(
-            snap.current?.copy(name = null), snap.last.map { it.copy(name = null) }, snap.waiting, snap.serving?.map { it.copy(name = null) },
+            snap.current?.copy(name = null), snap.last.map { it.copy(name = null) }, snap.waiting, snap.serving?.map { it.copy(name = null) }, orders = snap.orders,
         )
         return QueueReducer.onSnapshot(QueueState(), clean)
     }
 
     /** Vale a pena guardar? (Painel vazio guarda também: a tela vazia é o último estado.) */
     fun same(a: QueueState, b: QueueState): Boolean =
-        a.current == b.current && a.last == b.last && a.waiting == b.waiting && a.serving == b.serving
+        a.current == b.current && a.last == b.last && a.waiting == b.waiting && a.serving == b.serving && a.orders == b.orders
 }

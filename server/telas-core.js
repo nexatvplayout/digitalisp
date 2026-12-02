@@ -242,6 +242,8 @@ export function contractConfig({ eff, device, office, region, stream, update = n
   // pair (§15): as duas filas do layout queue-duo, escolhidas na repartição (lista vazia = as duas primeiras filas ativas)
   const pair = Array.isArray(queue?.pair) ? queue.pair.map(Number).filter((n) => Number.isInteger(n) && n > 0).slice(0, 2) : [];
   const q = queue && queue.enabled ? { enabled: true, voice: Boolean(queue.voice), title: queue.title || 'Atendimento', showName: Boolean(queue.showName), pair } : { enabled: false, voice: false, title: null, showName: false, pair: [] };
+  // 01/12: os textos do painel de pedidos (queue-pedidos: o cartão "pronto" e a faixa), só com a senha ligada
+  if (q.enabled && queue.orders && typeof queue.orders === 'object') q.orders = { title: String(queue.orders.title || ''), hint: String(queue.orders.hint || ''), message: String(queue.orders.message || ''), seconds: Number(queue.orders.seconds) || 8 };
   return {
     device: { id: Number(device.id), name: device.name, office: office.name, officeType: office.type, region: region?.name ?? null },
     stream: { hls: stream?.hls ?? null, backup: eff.backup ?? null, volume: eff.volume, muted: Boolean(eff.muted), ...(stream?.youtube?.page ? { youtube: { page: stream.youtube.page } } : {}) },

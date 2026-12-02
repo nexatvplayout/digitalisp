@@ -258,6 +258,8 @@ function senhaDialog(o, reload) {
   const box = el('div', {}, note('Carregando…'));
   dialog(`Chamada de senha · ${o.name}`, el('div', {},
     note('Siga a ordem: 1) as filas; 2) os grupos de salas (opcional: as salas que atendem as mesmas filas); 3) as salas e consultórios (opcional: o nome vai à tela); 4) o que a tela mostra e a ordem de chamada; 5) o endereço do totem, onde o cliente tira a senha; 6) o endereço do guichê, onde o atendente chama. A senha chamada aparece na TV com um layout de senha.', 'small'),
+    // o mesmo, separado por assunto no menu Senhas (link de verdade: abre em outra aba com o botão do meio)
+    btns(el('a', { class: 'btn small', href: `#senhas/filas/${o.id}`, text: 'Abrir no módulo Senhas' })),
     box,
     // 7) a página completa do atendimento (a da Prefeitura, com as abas): emitir na recepção, triagem e classificação, filas,
     // chamar, salas e consultórios, etapas, códigos; cada atendente entra com o usuário dele

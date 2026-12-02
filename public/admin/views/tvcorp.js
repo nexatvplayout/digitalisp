@@ -84,6 +84,13 @@ async function load() {
   T.data = normalize(main, rede);
   T.skew = T.data.serverTime - Date.now();
 }
+/** Carrega os dados da rede e do conteúdo em T.data sem desenhar nada (o módulo Aviso geral, views/avisos.js, usa as
+ * unidades e os grupos para o alcance do alerta). Respeita o modo de exemplo. */
+export async function carregarDados() {
+  T.demo = demoWanted();
+  await load();
+  return T.data;
+}
 const reload = async () => { await load(); await paint(); };
 /** O que as abas recebem da casca. */
 const ctx = {
@@ -114,8 +121,9 @@ async function paint() {
   const tabs = tabsFor(can);
   if (!tabs.length) { put(root, note('Sua conta não tem a permissão da TV Corporativa.', 'pf-banner')); return; }
   if (!tabs.some((t) => t.id === P.tab)) P.tab = tabs[0].id;
-  const bar = el('div', { class: 'cg-tabs tc-tabs', role: 'tablist', 'aria-label': 'Abas da TV Corporativa' }, ...tabs.map((t) => el('button', {
-    class: `cg-tab${P.tab === t.id ? ' on' : ''}`, role: 'tab', type: 'button', 'aria-selected': String(P.tab === t.id), text: t.label, onclick: () => { location.hash = `#tvcorp/${t.id}`; },
+  // links de verdade (abrem em outra aba com o botão do meio ou Ctrl+clique)
+  const bar = el('div', { class: 'cg-tabs tc-tabs', role: 'tablist', 'aria-label': 'Abas da TV Corporativa' }, ...tabs.map((t) => el('a', {
+    class: `cg-tab${P.tab === t.id ? ' on' : ''}`, role: 'tab', href: `#tvcorp/${t.id}`, 'aria-selected': String(P.tab === t.id), text: t.label,
   })));
   const box = el('div', { class: 'pf-box tc-box', id: 'tcBox' });
   // as abas ficam no menu lateral do painel (main.js); aqui só o conteúdo da aba

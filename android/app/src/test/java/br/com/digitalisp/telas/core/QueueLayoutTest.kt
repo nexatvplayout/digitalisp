@@ -19,7 +19,11 @@ class QueueLayoutTest {
             assertEquals(k, Layout.QUEUE, ConfigParser.layoutOf(k))
             assertEquals(k, QueueLayout.of(k), QueueLayout.forScreen(cfg(k), portraitStage = false))
         }
-        assertEquals(10, QueueLayout.KEYS.size) // + queue-lateral (29/11)
+        assertEquals(13, QueueLayout.KEYS.size) // + queue-lateral (29/11) + queue-pedidos, queue-clinica, queue-classica (01/12)
+        assertFalse(QueueLayout.PEDIDOS.video); assertTrue(QueueLayout.PEDIDOS.ticker)
+        assertTrue(QueueLayout.CLINIC.video); assertFalse(QueueLayout.CLINIC.ticker)
+        assertTrue(QueueLayout.CLASSIC_RED.video); assertTrue(QueueLayout.CLASSIC_RED.ticker)
+        assertEquals(QueueLayout.CLASSIC_RED, QueueLayout.forScreen(cfg("queue-classica"), portraitStage = false))
         assertEquals(QueueLayout.CLASSIC, QueueLayout.of("queue"))
         assertEquals(Layout.FULL, ConfigParser.layoutOf("queue-inventado"))
         // em pé: o painel de sempre; sem a senha ligada: nada de painel (vira side, como o queue)
@@ -92,5 +96,30 @@ class QueueLayoutTest {
         assertEquals("P012 · Ana S.", QueueLayout.who(c, showName = true))
         assertEquals("", QueueLayout.hhmm(0L))
         assertEquals("14:32", QueueLayout.hhmm((14 * 60 + 32) * 60_000L, java.util.TimeZone.getTimeZone("UTC")))
+    }
+
+    @Test
+    fun `local em duas partes para as pilulas do queue-clinica`() {
+        assertEquals("CONSULTÓRIO" to "3", QueueLayout.deskSplit("Consultório 3"))
+        assertEquals("GUICHÊ" to "12", QueueLayout.deskSplit("Guichê 12"))
+        assertEquals("GUICHÊ" to "7", QueueLayout.deskSplit("7"))
+        assertEquals("SALA" to "2B", QueueLayout.deskSplit("Sala 2B"))
+        assertEquals("LOCAL" to "Recepção", QueueLayout.deskSplit("Recepção"))
+        assertEquals("LOCAL" to "—", QueueLayout.deskSplit("  "))
+    }
+
+    @Test
+    fun `cor dos pedidos e a grade PREPARANDO`() {
+        assertEquals(QueueLayout.ORDER_PURPLE, QueueLayout.orderColor(ThemeCfg()))
+        assertEquals(0xFFB91C1C.toInt(), QueueLayout.orderColor(ThemeCfg(0xFFB91C1C.toInt())))
+        assertEquals(4, QueueLayout.prepRows(0))
+        assertEquals(4, QueueLayout.prepRows(8))
+        assertEquals(5, QueueLayout.prepRows(9))
+        assertEquals(8, QueueLayout.prepRows(40))
+        val list = (1..20).map { QueueOrder(it.toLong(), "$it", 0) }
+        val (shown, more) = QueueLayout.prepShown(list)
+        // 8 linhas x 2 = 16 lugares: 15 pedidos (os mais antigos) e o "+5"
+        assertEquals(15, shown.size); assertEquals(5, more); assertEquals("1", shown[0].code)
+        assertEquals(list.take(8) to 0, QueueLayout.prepShown(list.take(8)))
     }
 }

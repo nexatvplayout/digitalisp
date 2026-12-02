@@ -56,7 +56,43 @@ data class WeatherCfg(
 data class CardCfg(val id: String, val title: String, val lines: List<String>, val seconds: Int)
 
 /** Chamada de senha. Ausente = desligada. */
-data class QueueCfg(val enabled: Boolean = false, val voice: Boolean = false, val title: String = "", val showName: Boolean = false, val pair: List<Long> = emptyList())
+data class QueueCfg(
+    val enabled: Boolean = false, val voice: Boolean = false, val title: String = "", val showName: Boolean = false, val pair: List<Long> = emptyList(),
+    /** Textos e tempo do cartão "pronto" do queue-pedidos (01/12). */
+    val orders: OrdersCfg = OrdersCfg(),
+)
+
+/**
+ * `queue.orders` (01/12, painel queue-pedidos): o título e o texto do cartão "pronto", a mensagem da faixa de baixo (vazia =
+ * o texto rolante de sempre) e quantos segundos o cartão fica (3 a 30; padrão 8).
+ */
+data class OrdersCfg(
+    val title: String = DEFAULT_TITLE,
+    val hint: String = DEFAULT_HINT,
+    val message: String = "",
+    val seconds: Int = DEFAULT_SECONDS,
+) {
+    companion object {
+        const val DEFAULT_TITLE = "Ficou pronto!"
+        const val DEFAULT_HINT = "Vá até o balcão e retire seu pedido. Bom apetite :)"
+        const val DEFAULT_SECONDS = 8
+        const val MIN_SECONDS = 3
+        const val MAX_SECONDS = 30
+
+        /** Segundos do cartão: ausente, zero ou negativo = 8; fora da faixa vai para 3 ou 30. */
+        fun seconds(raw: Int?): Int = if (raw == null || raw <= 0) DEFAULT_SECONDS else raw.coerceIn(MIN_SECONDS, MAX_SECONDS)
+
+        fun parse(o: JSONObject?): OrdersCfg {
+            if (o == null) return OrdersCfg()
+            return OrdersCfg(
+                title = (ConfigParser.str(o, "title") ?: DEFAULT_TITLE).take(60),
+                hint = (ConfigParser.str(o, "hint") ?: DEFAULT_HINT).take(160),
+                message = (ConfigParser.str(o, "message") ?: "").take(200),
+                seconds = seconds(if (o.has("seconds") && !o.isNull("seconds")) o.optInt("seconds", 0) else null),
+            )
+        }
+    }
+}
 
 /** Atualização do próprio app (campo opcional do /config, só https). Sem o campo, nada acontece. */
 data class UpdateCfg(val url: String, val sha256: String, val versionCode: Int)
@@ -252,7 +288,7 @@ object ConfigParser {
         }
 
         val queue = o.optJSONObject("queue")?.let {
-            QueueCfg(it.optBoolean("enabled", false), it.optBoolean("voice", false), (str(it, "title") ?: "").take(60), it.optBoolean("showName", false), QueueLayout.pair(it.optJSONArray("pair")))
+            QueueCfg(it.optBoolean("enabled", false), it.optBoolean("voice", false), (str(it, "title") ?: "").take(60), it.optBoolean("showName", false), QueueLayout.pair(it.optJSONArray("pair")), OrdersCfg.parse(it.optJSONObject("orders")))
         } ?: QueueCfg()
 
         // comunicação interna (§17): os avisos internos na frente do revezamento dos cartões

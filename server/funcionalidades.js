@@ -329,8 +329,8 @@ export function mountFeatureProfiles(r, { A, ah, aud }) {
 // Planos do DIGITAL ISP: o principal é o número de telas. Preços em branco (o dono ainda não definiu): nascem inativos.
 const GB = 1024;
 const on = (...keys) => Object.fromEntries(keys.map((k) => [k, true]));
-const INICIAL = on('mapa', 'alertas', 'aprovacao', 'templates', 'dados', 'paginas', 'marcaPropria');
-const PROFISSIONAL = { ...INICIAL, ...on('aoVivo', 'indicadores', 'rh', 'celular', 'senhas', 'relatorioAnunciante', 'avisosWhatsapp') };
+const INICIAL = { ...on('mapa', 'alertas', 'aprovacao', 'templates', 'dados', 'paginas', 'marcaPropria'), senhas: false, totem: false };
+const PROFISSIONAL = { ...INICIAL, ...on('aoVivo', 'indicadores', 'rh', 'celular', 'senhas', 'totem', 'relatorioAnunciante', 'avisosWhatsapp') };
 const COMPLETO = Object.fromEntries(CAT.FEATURE_KEYS.map((k) => [k, !CAT.BY_KEY[k].optIn])); // tudo, menos os modos especiais
 export const DRAFTS = [
   { code: 'revenda-inicial', name: 'Revenda Inicial', sort: 10, priceCents: 0, features: INICIAL,
