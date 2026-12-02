@@ -26,11 +26,14 @@ const FIXAS = [
     teste: { url: 'https://nominatim.openstreetmap.org/search?format=json&limit=1&q=Pra%C3%A7a+da+S%C3%A9,+S%C3%A3o+Paulo', ok: (j) => (Array.isArray(j) && j[0] ? `Praça da Sé: ${Number(j[0].lat).toFixed(4)}, ${Number(j[0].lon).toFixed(4)}` : null), headers: { 'user-agent': 'DIGITAL-ISP (+https://www.digitalisp.com.br)' } } },
   { id: 'radios', nome: 'Rádios do Brasil', fonte: 'Radio Browser (base aberta)', usa: 'Rádio de fundo dos layouts sem vídeo', chave: false },
   { id: 'agenda', nome: 'Agendas e planilhas', fonte: 'Endereço .ics (Google Agenda, Outlook) e planilha do Google, colados pelo cliente', usa: 'Gadget de agenda e cardápio/tabela de preços', chave: false },
+  // o volume de conversas é pequeno e quase sempre é o cliente que chama: o WhatsApp Web basta (public/shared/whatsapp.js)
+  { id: 'whatsapp', nome: 'WhatsApp', fonte: 'WhatsApp Web (link de conversa, sem API)', usa: 'Avisos de tela fora do ar e de cobrança, e o "Falar no WhatsApp" do cadastro do cliente', chave: false,
+    nota: 'Os avisos saem pelo WhatsApp Web: o botão "Avisar no WhatsApp" (ou "Cobrar no WhatsApp") abre a conversa com o número do cliente e a mensagem pronta, no Web do computador ou no app do celular; a pessoa só aperta enviar. Sem robô e sem contrato.',
+    obs: 'A API oficial do WhatsApp Business (Meta ou um provedor) só vale a pena com volume grande de mensagens automáticas.' },
 ];
 /** O que ainda depende de contrato ou de conta do dono (aparece como "a contratar"). */
 const PENDENTES = [
   { id: 'cobranca', nome: 'Boleto e Pix', usa: 'Cobrança automática das revendas e dos clientes finais', nota: 'Escolher o provedor (Asaas, Efí, Mercado Pago, banco) e criar a conta. Hoje a cobrança é marcada à mão ("por fora").' },
-  { id: 'whatsapp', nome: 'WhatsApp', usa: 'Avisos de tela fora do ar e de cobrança', nota: 'Precisa de uma conta do WhatsApp Business (API oficial da Meta ou um provedor).' },
   { id: 'email', nome: 'E-mail', usa: 'Recuperar senha e avisos por e-mail', nota: 'Precisa de um serviço de envio (SMTP) com o domínio digitalisp.com.br.' },
 ];
 

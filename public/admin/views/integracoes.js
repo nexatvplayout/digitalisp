@@ -1,5 +1,5 @@
-// Superadmin · Integrações: de onde vêm os dados das telas (clima, cotações, notícias, CEP, mapa, rádios, agendas) e o
-// que ainda falta contratar (boleto e Pix, WhatsApp, e-mail). O clima tem a fonte escolhida aqui; a chave do plano comercial
+// Superadmin · Integrações: de onde vêm os dados das telas (clima, cotações, notícias, CEP, mapa, rádios, agendas), o
+// WhatsApp (pelo WhatsApp Web, sem chave) e o que ainda falta contratar (boleto e Pix, e-mail). O clima tem a fonte escolhida aqui; a chave do plano comercial
 // é digitada aqui pelo dono e fica cifrada no servidor (nunca volta à tela). Rotas: /api/platform/integracoes (server/integracoes.js).
 import { el, api, toast, guard } from '../lib.js';
 
@@ -90,6 +90,8 @@ export async function paintIntegracoes(root) {
       el('div', { class: 'ig-head' }, el('h3', { text: f.nome }), chip(true, 'ativa · sem chave')),
       el('p', { class: 'small', text: `Fonte: ${f.fonte}` }),
       el('p', { class: 'small dim', text: `Usada em: ${f.usa}${f.info ? ` · ${f.info}` : ''}` }),
+      f.nota ? el('p', { class: 'small', text: f.nota }) : null,
+      f.obs ? el('p', { class: 'small dim', text: f.obs }) : null,
       f.testavel ? el('div', { class: 'pf-btns left' }, el('button', { type: 'button', class: 'btn small', onclick: testar(f.id, out), text: 'Testar agora' })) : null,
       out);
   });

@@ -25,6 +25,7 @@ import { storage, isUrl } from './storage.js';
 import { lerPermuta, salvarPermuta } from './tvcorp-permuta.js';
 import { urlPrincipal } from './dominios.js'; // a marca própria: o domínio principal ativo da conta (ou da revenda) nos links
 import { hostTenantId } from './domains.js';
+import { primeiroWhatsapp } from '../public/shared/whatsapp.js'; // o número dos avisos pelo WhatsApp Web (55 + DDD + número)
 
 const { fail } = T;
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -60,6 +61,31 @@ async function planoDaRevenda(revendaId, planoId) {
 
 /** A situação de uma tela pelo último sinal de vida. */
 const situacao = (lastSeen, now) => (!lastSeen ? 'nunca' : now - Number(lastSeen) <= ONLINE_MS ? 'no-ar' : 'fora');
+
+/**
+ * O contato de WhatsApp de cada conta, para os avisos pelo WhatsApp Web (tela fora do ar, cobrança): o WhatsApp do
+ * cadastro e, sem ele, o telefone (só se for um número válido); o nome é o do responsável (senão o fantasia ou o nome).
+ * Map id -> { nome, conta, numero } (numero: 55 + DDD + número, ou null).
+ */
+async function contatosDe(ids) {
+  if (!ids.length) return new Map();
+  const q = ids.map(() => '?').join(',');
+  const [ts, ex] = await Promise.all([
+    db.all(`SELECT id, name, contact_name, phone FROM tenants WHERE id IN (${q})`, ids),
+    db.all(`SELECT tenant_id, fantasia, whatsapp, responsavel FROM isp_revenda WHERE tenant_id IN (${q})`, ids),
+  ]);
+  const xm = new Map(ex.map((x) => [Number(x.tenant_id), x]));
+  return new Map(ts.map((t) => {
+    const x = xm.get(Number(t.id)) || {};
+    return [Number(t.id), { nome: x.responsavel || t.contact_name || x.fantasia || t.name, conta: x.fantasia || t.name, numero: primeiroWhatsapp(x.whatsapp, t.phone) }];
+  }));
+}
+/** Quem avisar de uma tela fora do ar: o responsável da unidade (se o contato dele é um telefone), senão o do cliente. */
+function contatoDaTela(office, cli) {
+  const n = primeiroWhatsapp(office?.resp_contact);
+  if (n) return { nome: office.resp_name || cli?.nome || '', numero: n, origem: 'unidade' };
+  return { nome: cli?.nome || '', numero: cli?.numero || null, origem: cli?.numero ? 'cliente' : null };
+}
 
 async function clienteDto(t, extrasRow = null, planos = null, uso = null) {
   const c = await contaOf(t.id);
@@ -285,8 +311,11 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
   }));
 
   /* ------------------------------------------------------------------ cobranças da revenda para os clientes */
-  const faturaDto = (f, names) => ({
+  // link: o de pagamento (boleto/Pix), quando a empresa de cobrança gerar; contato: o WhatsApp do cliente (Cobrar no WhatsApp)
+  const faturaDto = (f, names, contatos = null) => ({
     id: Number(f.id), clienteId: Number(f.cliente_id), cliente: names.get(Number(f.cliente_id)) || null, referencia: f.referencia, descricao: f.descricao,
+    link: /^https:\/\/\S+$/.test(f.link || '') ? f.link : null,
+    contato: contatos?.has(Number(f.cliente_id)) ? (({ nome, numero }) => ({ nome, numero }))(contatos.get(Number(f.cliente_id))) : null,
     valorCents: Number(f.valor_cents), vencimento: f.vencimento, status: f.status, modo: f.modo, vencida: f.status === 'aberta' && f.vencimento < new Date().toISOString().slice(0, 10),
     pagoEm: f.pago_em != null ? Number(f.pago_em) : null, pagoValorCents: f.pago_valor_cents != null ? Number(f.pago_valor_cents) : null, pagoForma: f.pago_forma || null, obs: f.obs,
   });
@@ -296,7 +325,8 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
     if (['aberta', 'paga', 'cancelada'].includes(req.query.status)) { where.push('status = ?'); args.push(req.query.status); }
     const rows = await db.all(`SELECT * FROM isp_faturas_cliente WHERE ${where.join(' AND ')} ORDER BY vencimento DESC, id DESC LIMIT 500`, args);
     const nm = await nomes(req.tenantId);
-    const list = rows.map((f) => faturaDto(f, nm));
+    const ct = await contatosDe([...new Set(rows.map((f) => Number(f.cliente_id)))]);
+    const list = rows.map((f) => faturaDto(f, nm, ct));
     const sum = (fn) => list.filter(fn).reduce((s, f) => s + f.valorCents, 0);
     res.set('Cache-Control', 'no-store').json({ faturas: list, totais: { abertoCents: sum((f) => f.status === 'aberta'), vencidoCents: sum((f) => f.vencida), pagoCents: list.filter((f) => f.status === 'paga').reduce((s, f) => s + (f.pagoValorCents ?? f.valorCents), 0) } });
   }));
@@ -386,14 +416,16 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
     const now = Date.now();
     const [devs, offs, keys] = await Promise.all([
       db.all('SELECT id, office_id, name, model, app_version, last_seen, created_at FROM telas_devices WHERE revoked_at IS NULL AND tenant_id = ? ORDER BY name', [t.id]),
-      db.all('SELECT id, name FROM telas_offices WHERE tenant_id = ? ORDER BY name', [t.id]),
+      db.all('SELECT id, name, resp_name, resp_contact FROM telas_offices WHERE tenant_id = ? ORDER BY name', [t.id]),
       db.all('SELECT id, office_id, device_name, expires_at FROM telas_keys WHERE tenant_id = ? AND used_at IS NULL AND expires_at > ? ORDER BY id DESC', [t.id, now]),
     ]);
     const om = new Map(offs.map((o) => [Number(o.id), o.name]));
+    const ofm = new Map(offs.map((o) => [Number(o.id), o]));
+    const cli = (await contatosDe([Number(t.id)])).get(Number(t.id));
     const num = (v) => (v == null ? null : Number(v));
     return {
       serverTime: now,
-      telas: devs.map((d) => ({ id: Number(d.id), name: d.name, unidade: om.get(Number(d.office_id)) || null, modelo: d.model || null, versao: d.app_version || null, lastSeen: num(d.last_seen), status: situacao(d.last_seen, now), desde: num(d.created_at) })),
+      telas: devs.map((d) => ({ id: Number(d.id), name: d.name, unidade: om.get(Number(d.office_id)) || null, modelo: d.model || null, versao: d.app_version || null, lastSeen: num(d.last_seen), status: situacao(d.last_seen, now), desde: num(d.created_at), contato: contatoDaTela(ofm.get(Number(d.office_id)), cli) })),
       unidades: offs.map((o) => ({ id: Number(o.id), name: o.name })),
       chaves: keys.map((k) => ({ id: Number(k.id), unidade: om.get(Number(k.office_id)) || null, nome: k.device_name || '', expiresAt: Number(k.expires_at) })),
     };
@@ -419,14 +451,18 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
     const now = Date.now();
     const [devs, offs, ts] = await Promise.all([
       db.all(`SELECT id, tenant_id, office_id, name, lat, lng, last_seen, created_at FROM telas_devices WHERE revoked_at IS NULL AND tenant_id IN (${q}) ORDER BY name`, ids),
-      db.all(`SELECT id, tenant_id, name, lat, lng FROM telas_offices WHERE tenant_id IN (${q})`, ids),
+      db.all(`SELECT id, tenant_id, name, lat, lng, resp_name, resp_contact FROM telas_offices WHERE tenant_id IN (${q})`, ids),
       db.all(`SELECT id, name FROM tenants WHERE id IN (${q})`, ids),
     ]);
     const om = new Map(offs.map((o) => [Number(o.id), o])); const tm = new Map(ts.map((t) => [Number(t.id), t.name]));
+    const cm = await contatosDe(ids);
     const num = (v) => (v == null ? null : Number(v));
+    // contato: quem avisar pelo WhatsApp quando a tela sai do ar (o responsável da unidade ou o cliente); a tela da própria
+    // revenda só tem o da unidade
+    const contato = (d, o) => contatoDaTela(o, Number(d.tenant_id) === rid ? null : cm.get(Number(d.tenant_id)));
     res.set('Cache-Control', 'no-store').json({
       serverTime: now,
-      telas: devs.map((d) => { const o = om.get(Number(d.office_id)); return { id: Number(d.id), clienteId: Number(d.tenant_id), cliente: Number(d.tenant_id) === rid ? '(da revenda)' : tm.get(Number(d.tenant_id)), unidade: o?.name || null, name: d.name, lat: d.lat != null ? Number(d.lat) : num(o?.lat), lng: d.lng != null ? Number(d.lng) : num(o?.lng), lastSeen: num(d.last_seen), status: situacao(d.last_seen, now) }; }),
+      telas: devs.map((d) => { const o = om.get(Number(d.office_id)); return { id: Number(d.id), clienteId: Number(d.tenant_id), cliente: Number(d.tenant_id) === rid ? '(da revenda)' : tm.get(Number(d.tenant_id)), unidade: o?.name || null, name: d.name, lat: d.lat != null ? Number(d.lat) : num(o?.lat), lng: d.lng != null ? Number(d.lng) : num(o?.lng), lastSeen: num(d.last_seen), status: situacao(d.last_seen, now), contato: contato(d, o) }; }),
       unidades: offs.map((o) => ({ id: Number(o.id), clienteId: Number(o.tenant_id), cliente: tm.get(Number(o.tenant_id)), name: o.name, lat: num(o.lat), lng: num(o.lng) })),
     });
   }));

@@ -7,6 +7,7 @@ import { el, api, guard, toast, state, store } from '../lib.js';
 import { deviceStatus, STATUS_LABEL } from '../../shared/telas-tipos.js';
 import { demoApi } from './tvcorp-exemplo.js';
 import { SCOPES } from './tvcorp-catalogo.js';
+import { botaoWhatsapp, mensagemTelaFora } from '../whatsapp.js';
 
 export const T = { demo: false, data: null, skew: 0 };
 const DEMO_KEY = 'nexa.tvcorp.exemplo';
@@ -114,6 +115,18 @@ export const STATUS = STATUS_LABEL;
 /** Os grupos de uma tela: os manuais em que está e os automáticos do tipo da unidade dela. */
 export const groupsOf = (d) => (T.data?.groups || []).filter((g) => (g.officeType ? g.officeType === officeOf(d.officeId)?.type : (d.groups || []).includes(g.id)));
 export const dot = (st) => el('span', { class: `pf-dot ${st}`, title: STATUS[st] || st, 'aria-label': STATUS[st] || st, role: 'img' });
+/**
+ * "Avisar no WhatsApp" de uma tela desligada, pelo WhatsApp Web: a conversa com o responsável da unidade (o "Contato do
+ * responsável" em Unidades e grupos, quando é um telefone) e a mensagem pronta. tela: o nome; desde: o último sinal (ms).
+ */
+export function avisoWhatsapp({ tela, officeId, unidade, desde }) {
+  const o = officeOf(officeId) || (unidade ? T.data?.offices.find((x) => x.name === unidade) : null) || null;
+  return botaoWhatsapp({
+    numero: o?.respContact,
+    semNumero: 'Cadastre o WhatsApp do responsável da unidade (Unidades e grupos → Contato do responsável)',
+    texto: mensagemTelaFora({ nome: o?.respName, tela, unidade: o?.name || unidade, desde, assinatura: state.me?.tenant?.name }),
+  });
+}
 export function counters(list) {
   const n = { on: 0, warn: 0, off: 0, never: 0 };
   for (const d of list) { const st = statusOf(d); if (n[st] != null) n[st]++; }

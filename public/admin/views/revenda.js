@@ -7,7 +7,8 @@ import { createMap } from '../telas-mapa.js';
 import { ligarCep } from '../cep.js';
 import { municipioCard } from './prefeitura-municipio.js';
 import { permutaCard } from './revenda-permuta.js';
-import { telasCard } from './revenda-telas.js';
+import { telasCard, avisoTelaFora, foraDoAr } from './revenda-telas.js';
+import { botaoWhatsapp, mensagemCobranca, primeiroWhatsapp } from '../whatsapp.js';
 
 const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const toCents = (v) => { const s = String(v ?? '').trim().replace(/\./g, '').replace(',', '.'); if (!s) return null; const n = Math.round(Number(s) * 100); return Number.isFinite(n) ? n : NaN; };
@@ -120,6 +121,8 @@ function clienteForm(c, planos, done, box) {
     el('div', { class: 'rv-form-head' }, el('h3', { text: editando ? `Cliente: ${c.fantasia || c.name}` : 'Novo cliente final' }),
       el('div', { class: 'rv-btns' },
         editando ? el('button', { type: 'button', class: 'small primary', text: 'Abrir o painel do cliente', onclick: guard(() => entrarNoCliente(c)) }) : null,
+        // normalmente é o cliente que chama: a conversa com ele, em branco, pelo WhatsApp Web
+        editando ? botaoWhatsapp({ numero: primeiroWhatsapp(c.whatsapp, c.phone), rotulo: 'Falar no WhatsApp' }) : null,
         editando ? el('button', { type: 'button', class: 'small', text: 'Nova senha', onclick: guard(async () => {
           if (!confirm('Gerar uma senha nova para o cliente? A senha atual deixa de valer.')) return;
           const r = await api(`/api/revenda/clientes/${c.id}/senha`, { method: 'POST' });
@@ -267,11 +270,14 @@ export async function paintCobrancas(root) {
     else { if (!confirm('Cancelar esta cobrança?')) return; await api(`/api/revenda/faturas/${f.id}/cancelar`, { method: 'POST', body: {} }); }
     await paintCobrancas(root);
   });
+  // "Cobrar no WhatsApp" (fatura aberta ou vencida): a conversa com o cliente e a mensagem pronta, pelo WhatsApp Web
+  const cobrarNoWhatsapp = (f) => botaoWhatsapp({ numero: f.contato?.numero, rotulo: 'Cobrar no WhatsApp',
+    texto: mensagemCobranca({ nome: f.contato?.nome || f.cliente, descricao: f.descricao, valorCents: f.valorCents, vencimento: f.vencimento, vencida: f.vencida, link: f.link, assinatura: state.me?.tenant?.name }) });
   const rows = d.faturas.map((f) => el('tr', {},
     el('td', { text: f.cliente || `#${f.clienteId}` }), el('td', { text: f.descricao }), el('td', { class: 'num', text: brl(f.valorCents) }), el('td', { text: f.vencimento.split('-').reverse().join('/') }),
     el('td', {}, el('span', { class: `rv-st ${f.vencida ? 'past_due' : f.status === 'paga' ? 'active' : f.status === 'cancelada' ? 'canceled' : 'trial'}`, text: f.vencida ? 'Vencida' : FST[f.status] })),
     el('td', { text: f.pagoEm ? `${new Date(f.pagoEm).toLocaleDateString('pt-BR')} · ${f.pagoForma || ''}` : '' }),
-    el('td', {}, f.status === 'aberta' ? el('span', { class: 'rv-btns' }, el('button', { type: 'button', class: 'small', text: 'Registrar pagamento', onclick: acao(f, 'pagar') }), el('button', { type: 'button', class: 'small', text: 'Cancelar', onclick: acao(f, 'cancelar') })) : null)));
+    el('td', {}, f.status === 'aberta' ? el('span', { class: 'rv-btns' }, cobrarNoWhatsapp(f), el('button', { type: 'button', class: 'small', text: 'Registrar pagamento', onclick: acao(f, 'pagar') }), el('button', { type: 'button', class: 'small', text: 'Cancelar', onclick: acao(f, 'cancelar') })) : null)));
   root.replaceChildren(
     el('div', { class: 'kpis' }, kpi(brl(d.totais.abertoCents), 'em aberto'), kpi(brl(d.totais.vencidoCents), 'vencido', d.totais.vencidoCents ? 'warn' : ''), kpi(brl(d.totais.pagoCents), 'recebido')),
     el('p', { class: 'hint', text: 'Boleto e Pix automáticos entram quando a empresa de cobrança for ligada. Até lá, gere as mensalidades e registre os pagamentos recebidos.' }),
@@ -288,10 +294,11 @@ export async function paintTelas(root, { soMapa = false } = {}) {
   loading(root);
   const d = await api('/api/revenda/telas');
   const cont = (s) => d.telas.filter((t) => t.status === s).length;
-  const tabela = el('table', { class: 'rv-table' }, el('thead', {}, el('tr', {}, ...['Tela', 'Cliente', 'Unidade', 'Situação', 'Último sinal'].map((h) => el('th', { text: h })))),
+  const tabela = el('table', { class: 'rv-table' }, el('thead', {}, el('tr', {}, ...['Tela', 'Cliente', 'Unidade', 'Situação', 'Último sinal', 'Aviso'].map((h) => el('th', { text: h })))),
     el('tbody', {}, ...(d.telas.length ? d.telas.map((t) => el('tr', {}, el('td', {}, el('b', { text: t.name })), el('td', { text: t.cliente || '—' }), el('td', { text: t.unidade || '—' }),
       el('td', {}, el('span', { class: `rv-st ${t.status === 'no-ar' ? 'active' : t.status === 'fora' ? 'suspended' : 'trial'}`, text: SIT[t.status] })),
-      el('td', { text: t.lastSeen ? new Date(t.lastSeen).toLocaleString('pt-BR') : '—' }))) : [el('tr', {}, el('td', { colspan: 5, class: 'dim', text: 'Nenhuma tela ainda.' }))])));
+      el('td', { text: t.lastSeen ? new Date(t.lastSeen).toLocaleString('pt-BR') : '—' }),
+      el('td', {}, foraDoAr(t) ? avisoTelaFora(t) : null))) : [el('tr', {}, el('td', { colspan: 6, class: 'dim', text: 'Nenhuma tela ainda.' }))])));
   const box = el('div', { class: 'pf-mapbox mp-map' });
   root.replaceChildren(
     el('div', { class: 'kpis' }, kpi(d.telas.length, 'telas'), kpi(cont('no-ar'), 'no ar', 'ok'), kpi(cont('fora'), 'fora do ar', cont('fora') ? 'warn' : ''), kpi(cont('nunca'), 'nunca conectaram')),

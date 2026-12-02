@@ -11,6 +11,11 @@ const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 const read = (p) => fs.readFileSync(path.join(root, p), 'utf8');
 const VIEWS = fs.readdirSync(path.join(root, 'public/admin/views')).filter((f) => /^tvcorp(-[a-z]+)?\.js$/.test(f)).map((f) => `public/admin/views/${f}`);
 const SHARED = ['public/shared/tvcorp-previa.js', 'public/shared/pagina.js'];
+// os avisos pelo WhatsApp Web (tela fora do ar, cobrança): o botão do painel e o link. O endereço do WhatsApp é a ÚNICA
+// exceção à regra "nenhum endereço de fora": vale só para a constante WA_BASE, só em public/shared/whatsapp.js (o link de
+// conversa precisa do endereço do WhatsApp; nada é baixado de lá, é só um link que a pessoa clica).
+const WHATSAPP = ['public/admin/whatsapp.js', 'public/shared/whatsapp.js'];
+const WA_EXCECAO = { file: 'public/shared/whatsapp.js', text: "export const WA_BASE = 'https://wa.me/';" };
 
 /* ------------------------------------------------------------------ DOM mínimo */
 class Text { constructor(t) { this.data = String(t); this.nodeType = 3; this.parentNode = null; } get textContent() { return this.data; } set textContent(v) { this.data = String(v); } remove() { this.parentNode?._drop(this); } }
@@ -79,8 +84,11 @@ const BAD = /\bnull\b|\bundefined\b|\bNaN\b|\[object |Infinity|Invalid Date/;
 
 test('código do painel: só textContent, sem estilo pelo script, sem script nem endereço de fora', () => {
   assert.ok(VIEWS.length >= 20, `os arquivos do painel (${VIEWS.length})`);
-  for (const f of [...VIEWS, ...SHARED]) {
-    const src = read(f);
+  const wa = read(WA_EXCECAO.file);
+  assert.equal(wa.split(WA_EXCECAO.text).length - 1, 1, 'o endereço do WhatsApp fica numa constante só (WA_BASE)');
+  assert.equal((wa.match(/https?:\/\//g) || []).length, 1, 'nenhum outro endereço no arquivo do WhatsApp');
+  for (const f of [...VIEWS, ...SHARED, ...WHATSAPP]) {
+    const src = f === WA_EXCECAO.file ? read(f).replace(WA_EXCECAO.text, '') : read(f);
     assert.ok(!/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\beval\(|new Function/.test(src), `${f}: texto só por textContent`);
     assert.ok(!/\.style\b|setAttribute\('style'|\bstyle: [`'"]/.test(src), `${f}: nenhum estilo pelo script`);
     assert.ok(!/<script|createElement\(['"]script|import\(['"]https?:|from ['"]https?:/.test(src), `${f}: nenhum script de fora`);

@@ -3,7 +3,7 @@
 // a chave de acesso (uso único, 24 h). A rede pelas rotas /api/tvcorp/rede/*; o "agora" por /api/tvcorp/devices/:id/now.
 import {
   el, guard, toast, tapi, tblob, put, f, opt, table, label, note, empty, btn, btns, chip, dialog, D, T,
-  active, officeOf, groupsOf, statusOf, sinceText, counters, dot, when, ago, now, pct, STATUS,
+  active, officeOf, groupsOf, statusOf, sinceText, counters, dot, when, ago, now, pct, STATUS, avisoWhatsapp,
 } from './tvcorp-base.js';
 import { copyText, api, state } from '../lib.js';
 import { botaoDemonstracao } from './tvcorp-demo-rodizio.js';
@@ -177,6 +177,7 @@ function deviceDialog(d, ctx = null) {
     img, shotNote,
     label('Comandos'),
     dead ? note('A tela está desligada: o comando só chega quando ela ligar.') : null,
+    dead ? btns(avisoWhatsapp({ tela: d.name, officeId: d.officeId, desde: st === 'off' ? d.lastSeen : null })) : null,
     btns(...COMMANDS.map((c) => btn(c.label, guard(() => sendCommand(d, c.key)), 'small')))), { wide: true });
 }
 function editDevice(d, reload) {
@@ -262,6 +263,7 @@ export default async function paintTelas(box, ctx) {
       el('td', { title: 'Tempo no ar sobre o tempo acompanhado, nos últimos 7 e 30 dias' }, x.revokedAt ? '—' : `${pct(av?.d7)} · ${pct(av?.d30)}`),
       el('td', { class: 'pf-actions' },
         x.revokedAt ? null : btn('Captura, comandos e programação', () => deviceDialog(x, ctx), 'small'),
+        !x.revokedAt && (st === 'off' || st === 'never') ? avisoWhatsapp({ tela: x.name, officeId: x.officeId, desde: st === 'off' ? x.lastSeen : null }) : null,
         x.revokedAt ? null : btn('Editar', () => editDevice(x, reload), 'small'),
         x.revokedAt
           ? btn('Excluir', guard(async () => { if (!confirm(`Excluir a tela revogada "${x.name}" da lista?`)) return; await tapi(`/api/tvcorp/rede/devices/${x.id}`, { method: 'DELETE' }); await reload(); }), 'small danger')

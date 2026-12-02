@@ -1,10 +1,21 @@
 // Painel da REVENDA · as TELAS de um cliente final (botão "Telas" na lista de Clientes): cada tela dele, com a situação,
 // a unidade e o último sinal; as chaves ainda não usadas; e a chave de uma tela nova (no limite do plano do cliente e no
 // da revenda). Rotas GET /api/revenda/clientes/:id/telas e POST /api/revenda/clientes/:id/telas/chave (server/revenda.js).
-import { el, api, toast, guard, copyText } from '../lib.js';
+import { el, api, toast, guard, copyText, state } from '../lib.js';
+import { botaoWhatsapp, mensagemTelaFora } from '../whatsapp.js';
 
 const SIT = { 'no-ar': 'No ar', instavel: 'Instável', fora: 'Fora do ar', nunca: 'Nunca conectou' };
 const quando = (ms) => (ms ? new Date(ms).toLocaleString('pt-BR', { dateStyle: 'short', timeStyle: 'short' }) : '—');
+
+/**
+ * "Avisar no WhatsApp" de uma tela fora do ar (ou que nunca conectou), pelo WhatsApp Web: a conversa com o responsável da
+ * unidade (ou o contato do cliente: t.contato, de server/revenda.js) e a mensagem pronta, assinada pela revenda.
+ */
+export const avisoTelaFora = (t, cliente = '') => botaoWhatsapp({
+  numero: t.contato?.numero,
+  texto: mensagemTelaFora({ nome: t.contato?.nome || cliente, tela: t.name, unidade: t.unidade, desde: t.status === 'fora' ? t.lastSeen : null, assinatura: state.me?.tenant?.name }),
+});
+export const foraDoAr = (t) => t.status === 'fora' || t.status === 'nunca';
 
 /** O cartão das telas do cliente. `entrar` abre o painel do cliente (para cadastrar a unidade ou mexer na tela). */
 export function telasCard(c, { fechar, entrar }) {
@@ -21,13 +32,14 @@ export function telasCard(c, { fechar, entrar }) {
   function pintar(d) {
     const lista = d.telas.length
       ? el('div', { class: 'rv-scroll' }, el('table', { class: 'rv-table' },
-        el('thead', {}, el('tr', {}, ...['Tela', 'Unidade', 'Situação', 'Último sinal', 'Aparelho'].map((h) => el('th', { text: h })))),
+        el('thead', {}, el('tr', {}, ...['Tela', 'Unidade', 'Situação', 'Último sinal', 'Aparelho', 'Aviso'].map((h) => el('th', { text: h })))),
         el('tbody', {}, ...d.telas.map((t) => el('tr', {},
           el('td', {}, el('b', { text: t.name })),
           el('td', { text: t.unidade || '—' }),
           el('td', {}, el('span', { class: `rv-tl-st ${t.status}`, text: SIT[t.status] || t.status })),
           el('td', { text: quando(t.lastSeen) }),
-          el('td', { class: 'dim small', text: [t.modelo, t.versao && `app ${t.versao}`].filter(Boolean).join(' · ') || '—' }))))))
+          el('td', { class: 'dim small', text: [t.modelo, t.versao && `app ${t.versao}`].filter(Boolean).join(' · ') || '—' }),
+          el('td', {}, foraDoAr(t) ? avisoTelaFora(t, c.contactName || c.fantasia || c.name) : null))))))
       : el('p', { class: 'dim', text: 'Este cliente ainda não tem telas. Gere a chave abaixo e digite na TV.' });
     const chaves = d.chaves.length ? el('div', {},
       el('div', { class: 'rv-pm-sub', text: `Chaves esperando a TV (${d.chaves.length})` }),
