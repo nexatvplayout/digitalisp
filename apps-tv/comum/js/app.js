@@ -52,6 +52,8 @@
     url: function (sha) { return A.url(sha); }, agora: function () { return agora(); },
     aoErro: function (m) { erro(m); },
     online: function () { return est.online; }, mudo: mudoForcado, volume: 100,
+    // o painel de pedidos (queue-pedidos): o cartão "pronto" apareceu na tela → o bipe e "Pedido 36 pronto"
+    aoPedidoPronto: function (p) { avisarChamada(N.falaPedido(p.code)); },
     aoExibir: function (ref, seg) {
       est.log = N.contarExibicao(est.log, ref, seg, N.horaLocal(agora(), est.atual ? est.atual.tz : 'America/Sao_Paulo').data);
       A.gravar('exibicao', est.log);
@@ -527,23 +529,34 @@
     if (ctxTela.radio && ctxTela.radio.abaixar) ctxTela.radio.abaixar(sim);
     if (telaObj && telaObj.abaixar) telaObj.abaixar(sim);
   }
-  function falarSenha(c) {
+  function temVoz() { return !!(window.speechSynthesis && window.SpeechSynthesisUtterance); }
+  /** Fala o texto em português (a voz da própria TV, se ela tiver). */
+  function falar(texto) {
     try {
-      var cfg = est.atual && est.atual.fila;
-      if (!window.speechSynthesis || !window.SpeechSynthesisUtterance || (cfg && cfg.voice === false)) return false;
-      var letras = String(c.ticket || '').split('').join(' ');
-      var u = new SpeechSynthesisUtterance('Senha ' + letras + (c.desk ? ', ' + c.desk : ''));
+      if (!temVoz()) return false;
+      var u = new SpeechSynthesisUtterance(texto);
       u.lang = 'pt-BR';
       window.speechSynthesis.speak(u);
       return true;
     } catch (e) { return false; }
   }
-  function chamarSenha(c) {
+  /**
+   * O aviso da chamada (senha nova ou pedido pronto): o som escolhido no painel (callSound: bipe, voz ou os dois, como o
+   * Android; sem voz na TV, fica o bipe) e o programa 90% mais baixo enquanto chama.
+   */
+  function avisarChamada(texto) {
+    var som = N.somChamada(est.atual);
+    var voz = som.voz && temVoz();
     abaixarPrograma(true);
-    bipe();
-    setTimeout(function () { falarSenha(c); }, 1200); // a voz depois do bipe (se a TV tiver)
+    if (som.bipe || !voz) bipe();
+    if (voz) setTimeout(function () { falar(texto); }, som.bipe ? 1200 : 0); // a voz depois do bipe
     senhaFila.abaixarAte = Date.now() + 8000;
     setTimeout(function () { if (Date.now() >= senhaFila.abaixarAte) abaixarPrograma(false); }, 8100);
+  }
+  /** "Senha pê zero um dois, guichê três" (com o nome no lugar da senha, se o painel pedir). */
+  function chamarSenha(c) {
+    var f = est.atual && est.atual.fila;
+    avisarChamada(N.falaSenha(c, !!(f && f.mostrarNome)));
   }
   function vigiarFila() {
     if (senhaFila.timer) return;
@@ -551,7 +564,8 @@
       if (!telaObj || !telaObj.temSenha || !telaObj.temSenha() || !est.token || document.hidden) { senhaFila.primeira = true; return; }
       api().fila().then(function (r) {
         var j = (r && r.json) || {};
-        telaObj.senha(j);
+        // a 1ª leitura (a tela acabou de ligar a fila): o que já estava pronto não vira cartão
+        telaObj.senha(j, senhaFila.primeira);
         var c = j.current;
         var chave = c ? c.id + ':' + c.at : null;
         if (chave && chave !== senhaFila.chave && !senhaFila.primeira) chamarSenha(c);
