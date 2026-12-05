@@ -12,7 +12,7 @@ import { PLATFORM_PERMISSIONS, checkPasswordPolicy, USERNAME_RE } from './authco
 import { clientIp } from './clientip.js';
 import { mountFeatureProfiles, storedFeatures } from './funcionalidades.js';
 import { hiddenCodes, setSiteVisible } from './site-planos.js'; // "Mostrar no site" de cada plano
-import { mountRevendas, saveExtras, loadExtras, extrasDto } from './revendas.js';
+import { mountRevendas, saveExtras, loadExtras, extrasDto, monthlyOf } from './revendas.js';
 import { clientesDe, setTipoTopo } from './contas.js';
 /** O tipo das contas do topo: 'final' (usuário final direto) ou 'revenda' (sem linha = revenda). */
 const tiposTopo = async () => new Map((await db.all("SELECT tenant_id, tipo FROM isp_conta WHERE tipo = 'final'")).map((x) => [Number(x.tenant_id), x.tipo]));
@@ -90,6 +90,60 @@ export function mountPlataforma(app) {
       finais: await n("SELECT COUNT(*) AS n FROM isp_conta WHERE tipo = 'final'"),
       unidades: await n("SELECT COUNT(*) AS n FROM isp_conta WHERE tipo = 'cliente'"),
       telas: await n('SELECT COUNT(*) AS n FROM telas_devices WHERE revoked_at IS NULL'),
+    });
+  }));
+
+  /* ------------------------------------------------------------------ dashboard (o primeiro do menu do superadmin)
+     Tudo num pedido: revendas (por situação, clientes finais e telas), clientes diretos, telas no ar, parceiros comerciais
+     (indicações em aberto, comissão estimada e a repassar) e cobranças (em aberto, vencidas, recebidas no mês). */
+  r.get('/dashboard', A('platform.view'), ah(async (_req, res) => {
+    const agora = Date.now();
+    const ONLINE_MS = 2 * 60_000; // o mesmo critério do mapa (server/revendas.js): 2 min sem sinal = fora do ar
+    const n = async (sql, a = []) => Number((await db.get(sql, a))?.n) || 0;
+    const FINAL = "SELECT tenant_id FROM isp_conta WHERE tipo = 'final'";
+    const revendas = await db.all(`SELECT status, COUNT(*) AS n FROM tenants WHERE ${NAO_CLIENTE} AND id NOT IN (${FINAL}) GROUP BY status`);
+    const porStatus = Object.fromEntries(revendas.map((x) => [x.status, Number(x.n)]));
+    const telasPor = await db.all(`SELECT ${REVENDA_DE} AS r, COUNT(*) AS n, SUM(CASE WHEN x.last_seen >= ? THEN 1 ELSE 0 END) AS ar FROM telas_devices x WHERE x.revoked_at IS NULL GROUP BY 1`, [agora - ONLINE_MS]);
+    const finais = new Set((await db.all(FINAL)).map((x) => Number(x.tenant_id)));
+    const soma = (f, k) => telasPor.filter((x) => f(Number(x.r))).reduce((s, x) => s + (Number(x[k]) || 0), 0);
+    const hoje = new Date(agora).toISOString().slice(0, 10);
+    const mes = hoje.slice(0, 7);
+    const fat = await db.all('SELECT status, vencimento, valor_cents, pago_valor_cents, pago_em FROM isp_faturas').catch(() => []);
+    const inicioMes = new Date(`${mes}-01T00:00:00`).getTime();
+    const par = await db.all('SELECT status, COUNT(*) AS n FROM isp_parceiro_negocio GROUP BY status').catch(() => []);
+    const parStatus = Object.fromEntries(par.map((x) => [x.status, Number(x.n)]));
+    const C = await import('./parceiros-core.js');
+    const negs = (await db.all('SELECT id, status, mensalidade_cents, comissao_pct, comissao_modo FROM isp_parceiro_negocio').catch(() => []))
+      .map((x) => ({ id: Number(x.id), status: x.status, mensalidadeCents: x.mensalidade_cents == null ? null : Number(x.mensalidade_cents), comissaoPct: x.comissao_pct == null ? null : Number(x.comissao_pct), comissaoModo: x.comissao_modo }));
+    const lans = (await db.all('SELECT negocio_id, comissao_cents, pago_em, repassado_em FROM isp_parceiro_lancamento').catch(() => []))
+      .map((x) => ({ negocioId: Number(x.negocio_id), comissaoCents: Number(x.comissao_cents), pagoEm: x.pago_em, repassadoEm: x.repassado_em }));
+    const resumoPar = C.resumoParceiro(negs, lans);
+    // a receita mensal prevista: a mensalidade combinada (ou a do plano) das contas do topo ativas ou em atraso
+    let mrr = 0; let pagantes = 0;
+    for (const t of await db.all(`SELECT * FROM tenants WHERE ${NAO_CLIENTE} AND status IN ('active', 'past_due')`)) { const v = await monthlyOf(t); if (v > 0) { mrr += v; pagantes++; } }
+    const comissaoMes = (await db.all('SELECT comissao_cents, pago_em FROM isp_parceiro_lancamento WHERE pago_em >= ?', [inicioMes]).catch(() => [])).reduce((s, x) => s + Number(x.comissao_cents), 0);
+    const indicacoes = (await db.all(`SELECT n.id, n.cliente_nome, n.municipio, n.uf, n.telas_previstas, n.created_at, p.id AS pid, p.nome, p.fantasia
+      FROM isp_parceiro_negocio n JOIN isp_parceiro p ON p.id = n.parceiro_id WHERE n.status IN ('lead', 'negociacao') ORDER BY n.created_at DESC LIMIT 6`).catch(() => []))
+      .map((x) => ({ id: Number(x.id), cliente: x.cliente_nome, cidade: x.municipio ? `${x.municipio}${x.uf ? `/${x.uf}` : ''}` : '', telas: Number(x.telas_previstas) || 0, em: Number(x.created_at), parceiroId: Number(x.pid), parceiro: x.fantasia || x.nome }));
+    const names = new Map((await db.all('SELECT id, name FROM tenants')).map((x) => [Number(x.id), x.name]));
+    const vencidas = (await db.all("SELECT id, tenant_id, referencia, valor_cents, vencimento FROM isp_faturas WHERE status = 'aberta' AND vencimento < ? ORDER BY vencimento LIMIT 6", [hoje]).catch(() => []))
+      .map((x) => ({ id: Number(x.id), tenantId: Number(x.tenant_id), conta: names.get(Number(x.tenant_id)) || `#${x.tenant_id}`, referencia: x.referencia, valorCents: Number(x.valor_cents), vencimento: x.vencimento }));
+    const novas = (await db.all(`SELECT id, name, status, created_at FROM tenants WHERE ${NAO_CLIENTE} ORDER BY created_at DESC LIMIT 5`))
+      .map((x) => ({ id: Number(x.id), nome: x.name, status: x.status, tipo: finais.has(Number(x.id)) ? 'final' : 'revenda', em: Number(x.created_at) || null }));
+    res.set('Cache-Control', 'no-store').json({
+      revendas: { total: revendas.reduce((s, x) => s + Number(x.n), 0), porStatus, clientesFinais: await n("SELECT COUNT(*) AS n FROM isp_conta WHERE tipo = 'cliente'"), telas: soma((r) => !finais.has(r), 'n'), telasNoAr: soma((r) => !finais.has(r), 'ar') },
+      diretos: { total: finais.size, telas: soma((r) => finais.has(r), 'n'), telasNoAr: soma((r) => finais.has(r), 'ar') },
+      telas: { total: soma(() => true, 'n'), noAr: soma(() => true, 'ar') },
+      parceiros: { total: await n('SELECT COUNT(*) AS n FROM isp_parceiro').catch(() => 0), ativos: await n('SELECT COUNT(*) AS n FROM isp_parceiro WHERE ativo = 1').catch(() => 0), negocios: parStatus, resumo: resumoPar },
+      cobrancas: {
+        abertoCents: fat.filter((f) => f.status === 'aberta').reduce((s, f) => s + Number(f.valor_cents), 0),
+        vencidoCents: fat.filter((f) => f.status === 'aberta' && f.vencimento < hoje).reduce((s, f) => s + Number(f.valor_cents), 0),
+        vencidas: fat.filter((f) => f.status === 'aberta' && f.vencimento < hoje).length,
+        recebidoMesCents: fat.filter((f) => f.status === 'paga' && Number(f.pago_em) >= inicioMes).reduce((s, f) => s + Number(f.pago_valor_cents ?? f.valor_cents), 0),
+        receitaMensalCents: mrr, contasPagantes: pagantes,
+        comissaoConfirmadaMesCents: comissaoMes, comissaoAReceberCents: resumoPar.aReceber, comissaoEstimadaMensalCents: resumoPar.estimadoMensal,
+      },
+      listas: { indicacoes, vencidas, novas },
     });
   }));
 

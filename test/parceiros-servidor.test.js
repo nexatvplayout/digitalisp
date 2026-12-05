@@ -163,6 +163,17 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   assert.ok(mat.grupos.length >= 1);
   assert.ok(mat.modelos.length >= 100, 'os modelos de slide');
 
+  // 9b) o Dashboard do superadmin (o primeiro do menu): revendas, parceiros e o financeiro num pedido; só a equipe
+  const dash = await ok(P('GET', '/api/platform/dashboard'));
+  assert.ok(dash.revendas.total >= 1);
+  assert.equal(dash.parceiros.total, 2);
+  assert.equal(dash.cobrancas.comissaoAReceberCents, 3000, 'o que falta repassar (o do Beto)');
+  assert.equal(dash.parceiros.negocios.fechado, 1);
+  assert.ok(Number.isInteger(dash.cobrancas.receitaMensalCents));
+  assert.ok(Array.isArray(dash.listas.indicacoes) && Array.isArray(dash.listas.vencidas));
+  assert.equal((await R.api('GET', '/api/platform/dashboard')).status, 403, 'a revenda não abre o Dashboard da plataforma');
+  assert.equal((await A('GET', '/api/platform/dashboard')).status, 401, 'nem o parceiro');
+
   // 10) desativar: o parceiro não entra mais e os links param
   await ok(P('PATCH', `/api/platform/parceiros/${c1.parceiro.id}`, { ativo: false }));
   assert.equal((await A('GET', '/api/parceiro/painel')).status, 401);

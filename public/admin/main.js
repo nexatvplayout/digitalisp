@@ -98,6 +98,8 @@ const VIEWS = {
   prefeitura: { area: ['revenda', 'cliente'], when: temPrefeitura, load: async (sub) => (await prefeitura()).load(sub), leave: () => prefMod?.leave?.() },
   senhas: { area: ['revenda', 'cliente'], when: temSenhas, load: async (sub, extra) => (await senhas()).load(sub, { prefix: temPrefeitura() ? '/api/prefeitura' : '/api/tvcorp/rede', unidade: extra, totem: liberado('totem') }), leave: () => senhasMod?.leave?.() },
   avisos: { area: ['revenda', 'cliente'], when: temAvisos, load: async (sub, extra) => (await avisos()).load(sub, extra), leave: () => avisosMod?.leave?.() },
+  // o resumo da plataforma inteira: revendas, parceiros, clientes diretos, telas e cobranças (views/dashboard.js)
+  dashboard: { area: 'plataforma', load: async () => (await import('./views/dashboard.js')).paintDashboard($('#dbPanel')) },
   revendas: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#rvPanel'), 'revenda') },
   // o usuário final direto da plataforma (sem clientes nem planos): o mesmo cadastro, em outro menu
   diretos: { area: 'plataforma', load: async () => (await plat()).paintRevendas($('#dtPanel'), 'final') },
@@ -110,7 +112,7 @@ const VIEWS = {
   dominios: { area: ['revenda', 'cliente'], load: async () => (await import('./views/dominios.js')).paintDominios($('#dmPanel')) },
   conta: { area: null, load: () => paintConta() },
 };
-const firstView = () => (S.area !== 'plataforma' && celular() && temInicio() ? 'inicio' : { plataforma: 'revendas', revenda: 'rv-resumo', cliente: 'tvcorp' }[S.area]);
+const firstView = () => (S.area !== 'plataforma' && celular() && temInicio() ? 'inicio' : { plataforma: 'dashboard', revenda: 'rv-resumo', cliente: 'tvcorp' }[S.area]);
 const pode = (v) => v && (v.area === null || [].concat(v.area).includes(S.area)) && (!v.when || v.when());
 
 /** A sub-tela padrão de cada tela com submenu: o realce do menu, o título e a aba do topo (#senhas = #senhas/visao). */

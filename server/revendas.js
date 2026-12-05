@@ -79,7 +79,7 @@ const faturaDto = (f, names = new Map()) => ({
 });
 const tenantNames = async () => new Map((await db.all('SELECT id, name FROM tenants')).map((t) => [Number(t.id), t.name]));
 /** O valor mensal da revenda: o combinado com ela ou, sem ele, o preço do plano. */
-async function monthlyOf(t) {
+export async function monthlyOf(t) {
   const x = await loadExtras(t.id);
   if (x.cobranca.valorCents != null) return x.cobranca.valorCents;
   const plan = t.plan_id ? await T.getPlan(Number(t.plan_id)) : null;
