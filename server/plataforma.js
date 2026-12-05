@@ -19,7 +19,8 @@ const tiposTopo = async () => new Map((await db.all("SELECT tenant_id, tipo FROM
 const TIPO_OK = (v) => (v === 'final' ? 'final' : 'revenda');
 import { contasComPrefeitura, ligarPrefeitura } from './prefeitura-contas.js';
 import { contasComMarca, ligarMarca } from './marca-contas.js'; // a marca própria (logo e domínio da conta), conta por conta
-import { enviar, emailDeAcesso } from './email.js'; // o acesso da revenda por e-mail (SMTP em Integrações)
+import { enviar, emailDeAcesso } from './email.js';
+import { aguardandoPagamento, bloquearAtePagar, liberacaoDe, mountLiberacao } from './liberacao.js'; // a conta nova "pelo sistema" aguarda a 1ª mensalidade // o acesso da revenda por e-mail (SMTP em Integrações)
 import { demoLigada, ligarDemo } from './demo-contas.js'; // os layouts de demonstração, só nas contas ligadas // o módulo Prefeitura, conta por conta
 
 const { fail } = T;
@@ -160,8 +161,9 @@ export function mountPlataforma(app) {
     const ex = new Map((await db.all('SELECT * FROM isp_revenda')).map((x) => [Number(x.tenant_id), x]));
     const tipos = await tiposTopo();
     const marcas = await contasComMarca();
+    const aguardando = await aguardandoPagamento();
     res.json(rows.map((t) => ({
-      ...T.tenantDto(t, plans.get(Number(t.plan_id))), tipo: tipos.get(Number(t.id)) || 'revenda', marcaPropria: marcas.has(Number(t.id)),
+      ...T.tenantDto(t, plans.get(Number(t.plan_id))), tipo: tipos.get(Number(t.id)) || 'revenda', marcaPropria: marcas.has(Number(t.id)), aguardandoPagamento: aguardando.has(Number(t.id)),
       ...extrasDto(ex.get(Number(t.id))),
       uso: { telas: c.telas.get(Number(t.id)) || 0, unidades: c.unidades.get(Number(t.id)) || 0, usuarios: c.usuarios.get(Number(t.id)) || 0 },
     })));
@@ -220,14 +222,24 @@ export function mountPlataforma(app) {
       T.invalidateTenants();
       throw err;
     }
-    // o acesso por e-mail (o login é o e-mail de contato): link, login e a senha provisória
+    // cobrança "pelo sistema": a primeira mensalidade sai na hora no Asaas, com o e-mail ao cliente (server/revendas.js); com
+    // a cobrança no Asaas, a conta fica suspensa até o pagamento e o acesso só vai por e-mail na liberação (server/liberacao.js)
+    const cobranca = await primeiraCobranca(id, req.user.username);
     const link = config.platform.canonicalHost ? `https://${config.platform.canonicalHost}/admin/` : `${req.protocol}://${req.get('host')}/admin/`;
+    if (cobranca?.gerada) {
+      await bloquearAtePagar(id, cobranca.faturaId);
+      aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}); aguardando o pagamento da 1ª mensalidade (${cobranca.referencia})${cobranca.enviada ? ', cobrança enviada por e-mail' : ''}`);
+      return res.status(201).json({ cobranca, aguardandoPagamento: true,
+        email: { enviado: false, aguardando: true, motivo: 'o acesso vai por e-mail quando o pagamento for confirmado', link },
+        tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo, marcaPropria: (await contasComMarca()).has(Number(id)), aguardandoPagamento: true },
+        admin: { username: adminUsername, password: null, mustChange: true, note: 'A senha provisória vai por e-mail com a liberação da conta (pagamento confirmado ou "Liberar agora").' },
+      });
+    }
+    // o acesso por e-mail (o login é o e-mail de contato): link, login e a senha provisória
     const m = emailDeAcesso({ nome: text(b.contactName, 80) || name, titulo: 'Seu acesso ao DIGITAL ISP', link, login: adminUsername, senha: adminPassword,
       intro: `O cadastro ${tipo === 'final' ? 'da sua empresa' : 'da sua revenda'} no DIGITAL ISP está pronto. Entre no painel para cadastrar as telas${tipo === 'final' ? '' : ' e os seus clientes'}.`,
       linhas: [['Empresa', name], ['Documento', doc.document], ['Plano', plan.name]] });
     const email = { ...(await enviar({ para: contactEmail || (EMAIL.test(adminUsername) ? adminUsername : ''), assunto: m.assunto, texto: m.texto, html: m.html })), link };
-    // cobrança "pelo sistema": a primeira mensalidade sai na hora no Asaas, com o e-mail ao cliente (server/revendas.js)
-    const cobranca = await primeiraCobranca(id, req.user.username);
     aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''}${email.enviado ? '; acesso enviado por e-mail' : ''}${cobranca?.enviada ? `; 1ª mensalidade (${cobranca.referencia}) enviada por e-mail com boleto e Pix` : ''})`);
     res.status(201).json({ email, cobranca,
       tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo, marcaPropria: (await contasComMarca()).has(Number(id)) },
@@ -239,7 +251,9 @@ export function mountPlataforma(app) {
     const t = await tenantOr404(idParam(req));
     const plan = await T.effectivePlan(t);
     const c = await countsByTenant();
-    res.json({ ...T.tenantDto(t, plan), ...(await loadExtras(t.id)), tipo: (await tiposTopo()).get(Number(t.id)) || 'revenda', marcaPropria: (await contasComMarca()).has(Number(t.id)), plan, admins: await access.tenantAdmins(t.id),
+    const lib = await liberacaoDe(t.id);
+    res.json({ ...T.tenantDto(t, plan), ...(await loadExtras(t.id)), tipo: (await tiposTopo()).get(Number(t.id)) || 'revenda', marcaPropria: (await contasComMarca()).has(Number(t.id)), plan,
+      aguardandoPagamento: Boolean(lib?.aguardando && t.status === 'suspended'), liberacao: lib, admins: await access.tenantAdmins(t.id),
       uso: { telas: c.telas.get(Number(t.id)) || 0, unidades: c.unidades.get(Number(t.id)) || 0, usuarios: c.usuarios.get(Number(t.id)) || 0 } });
   }));
 
@@ -347,6 +361,7 @@ export function mountPlataforma(app) {
   /* ------------------------------------------------------------------ perfis de funcionalidades e planos das revendas */
   // Herdados do NEXA (c51d2469). O plano por número de telas, os planos dos clientes finais e a cobrança vêm no passo 3.
   mountFeatureProfiles(r, { A, ah, aud });
+  mountLiberacao(r, { A, ah, aud }); // "Liberar agora" da conta que aguarda a 1ª mensalidade (server/liberacao.js)
   mountRevendas(r, { A, ah, aud }); // mapa do Brasil e cobranças das revendas (server/revendas.js)
   /** Perfil pedido no plano: profileId (número; null = funcionalidades próprias) ou profileCode. undefined = não mexe. */
   const profileOf = async (b) => {

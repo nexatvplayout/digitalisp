@@ -297,6 +297,17 @@ ${c.pix_payload ? `<p style="color:#555;margin-bottom:2px">Pix copia e cola</p><
   return enviar({ para: t.contact_email, assunto: `Fatura DIGITAL ISP · ${f.descricao} · vence ${venc}`, texto, html });
 }
 
+/* ------------------------------------------------------------------ fatura paga: quem quer saber */
+const aoPagarFns = [];
+/** Registra quem age quando uma fatura é paga (o webhook do Asaas ou o pagamento registrado à mão). fn(faturaId, info). */
+export const aoPagar = (fn) => { aoPagarFns.push(fn); };
+/** Avisa que a fatura foi paga. Nunca lança (quem escuta e falha só vai para o log). */
+export async function faturaPaga(faturaId, info = {}) {
+  for (const fn of aoPagarFns) {
+    try { await fn(Number(faturaId), info); } catch (e) { console.error(`[asaas] depois do pagamento da fatura #${faturaId}: ${e?.message || e}`); }
+  }
+}
+
 /* ------------------------------------------------------------------ webhook */
 const PAGO = new Set(['PAYMENT_CONFIRMED', 'PAYMENT_RECEIVED']);
 const ESTORNO = new Set(['PAYMENT_REFUNDED', 'PAYMENT_CHARGEBACK_REQUESTED', 'PAYMENT_CHARGEBACK_DISPUTE']);
@@ -326,6 +337,7 @@ export async function tratarEvento(ev) {
           await db.run("UPDATE isp_faturas SET status = 'paga', pago_em = ?, pago_valor_cents = ?, pago_forma = ?, obs = ? WHERE id = ? AND status = 'aberta'",
             [quando, valor, `Asaas · ${FORMA[p.billingType] || 'Asaas'}`, obsMais(f.obs, `baixa automática pelo Asaas (${evento === 'PAYMENT_RECEIVED' ? 'recebido' : 'confirmado'})`), f.id]);
           resultado = 'paga';
+          await faturaPaga(f.id, { origem: 'asaas', forma: FORMA[p.billingType] || 'Asaas', valorCents: valor, quando });
         } else resultado = `já ${f.status}`;
       } else if (evento === 'PAYMENT_OVERDUE') {
         resultado = f.status === 'aberta' ? 'vencida' : `já ${f.status}`;

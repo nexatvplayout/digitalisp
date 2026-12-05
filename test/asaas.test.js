@@ -16,6 +16,8 @@ delete process.env.PLATFORM_PUBLIC_URL;
 const { db } = await import('../server/db.js');
 const ASAAS = await import('../server/asaas.js');
 const { mountRevendas, primeiraCobranca, primeiroVencimento } = await import('../server/revendas.js');
+const access = await import('../server/auth.js');
+const LIB = await import('../server/liberacao.js'); // a conta nova "pelo sistema" aguarda a 1ª mensalidade
 
 // nada de rede: o fetch global falha alto se alguém tentar
 const fetchDeVerdade = globalThis.fetch;
@@ -63,6 +65,7 @@ app.use(express.json());
 const needsPlatform = () => (req, _res, next) => { req.user = { id: 1, username: 'superadmin', platform: true }; next(); };
 ASAAS.mountAsaas(app, { needsPlatform });
 const r = express.Router();
+LIB.mountLiberacao(r, { A: needsPlatform, ah: (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next), aud: () => {} });
 mountRevendas(r, { A: needsPlatform, ah: (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next), aud: () => {} });
 app.use('/api/platform', r);
 app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message }));
@@ -360,6 +363,71 @@ test('primeira cobrança no cadastro: boleto e Pix no Asaas na hora; sem CPF/CNP
   const g = await api('POST', '/api/platform/faturas/gerar-mes', { referencia });
   assert.ok(g.data.puladas.some((x) => x.id === tid && x.motivo === 'já tem'));
   assert.equal((await db.get('SELECT COUNT(*) AS n FROM isp_faturas WHERE tenant_id = ? AND referencia = ?', [tid, referencia])).n, 1);
+});
+
+/** Cadastro como o do superadmin: a conta, o administrador, a 1ª mensalidade e, com ela no Asaas, o bloqueio. */
+async function cadastrar(slug, opts = {}) {
+  const tid = await conta(slug, opts);
+  const g = await access.createTenantGroups(tid);
+  await access.createUser({ username: `${slug}@exemplo.com.br`, name: 'Ana', password: 'senha-inicial-bem-longa-123', mustChange: true, groupIds: [g] }, tid);
+  const c = await primeiraCobranca(tid, 'superadmin');
+  if (c?.gerada) await LIB.bloquearAtePagar(tid, c.faturaId);
+  return { tid, c };
+}
+const statusDe = async (tid) => (await db.get('SELECT status FROM tenants WHERE id = ?', [tid])).status;
+const senhaDe = async (tid) => (await db.get('SELECT password_hash AS h, must_change AS m FROM users WHERE tenant_id = ?', [tid]));
+
+test('conta nova "pelo sistema": aguarda o pagamento e o webhook do Asaas libera sozinho', async () => {
+  const { tid, c } = await cadastrar('lib-pix', { doc: '03778130000148' });
+  assert.equal(c.gerada, true);
+  assert.equal(await statusDe(tid), 'suspended', 'painel e telas bloqueados até pagar');
+  assert.ok((await LIB.aguardandoPagamento()).has(tid));
+  assert.equal((await LIB.liberacaoDe(tid)).aguardando, true);
+  const antes = await senhaDe(tid);
+
+  // outra fatura da conta paga não libera; só a da 1ª mensalidade
+  const pay = (await db.get('SELECT payment_id FROM isp_asaas_cobranca WHERE fatura_id = ?', [c.faturaId])).payment_id;
+  const ok = await webhook({ id: 'evt_lib_1', event: 'PAYMENT_RECEIVED', payment: { id: pay, value: 150, billingType: 'PIX', status: 'RECEIVED', externalReference: `fatura:${c.faturaId}`, paymentDate: '2026-12-06' } });
+  assert.equal(ok.data.resultado, 'paga');
+  assert.equal(await statusDe(tid), 'active', 'liberada');
+  assert.ok(!(await LIB.aguardandoPagamento()).has(tid));
+  const lib = await LIB.liberacaoDe(tid);
+  assert.equal(lib.aguardando, false);
+  assert.match(lib.liberadoPor, /Asaas/);
+  const depois = await senhaDe(tid);
+  assert.notEqual(depois.h, antes.h, 'senha provisória nova (vai no e-mail do acesso)');
+  assert.equal(Number(depois.m), 1, 'troca no primeiro acesso');
+  // o webhook repetido não troca a senha de novo
+  await webhook({ id: 'evt_lib_1b', event: 'PAYMENT_CONFIRMED', payment: { id: pay, value: 150, billingType: 'PIX', status: 'CONFIRMED', externalReference: `fatura:${c.faturaId}` } });
+  assert.equal((await senhaDe(tid)).h, depois.h);
+});
+
+test('liberação à mão ("Liberar agora") e pelo pagamento registrado em Cobranças; contas antigas e sem cobrança não são bloqueadas', async () => {
+  const { tid } = await cadastrar('lib-mao', { doc: '61695227000193' });
+  assert.equal(await statusDe(tid), 'suspended');
+  const r1 = await api('POST', `/api/platform/tenants/${tid}/liberar`, {});
+  assert.equal(r1.status, 200, JSON.stringify(r1.data));
+  assert.equal(r1.data.liberada, true);
+  assert.equal(r1.data.login, 'lib-mao@exemplo.com.br');
+  assert.match(r1.data.senha, /^[A-Za-z0-9]{16}$/);
+  assert.equal(r1.data.email.enviado, false, 'sem SMTP no teste');
+  assert.equal(await statusDe(tid), 'active');
+  assert.equal((await api('POST', `/api/platform/tenants/${tid}/liberar`, {})).status, 409, 'já liberada');
+
+  const { tid: t2, c: c2 } = await cadastrar('lib-fora', { doc: '33592510000154' });
+  const pg = await api('POST', `/api/platform/faturas/${c2.faturaId}/pagar`, { forma: 'Dinheiro' });
+  assert.equal(pg.status, 200);
+  assert.equal(await statusDe(t2), 'active', 'o pagamento registrado à mão também libera');
+
+  // sem CPF/CNPJ (cobrança não sai): o cadastro segue normal, sem bloqueio
+  const { tid: t3, c: c3 } = await cadastrar('lib-semdoc', { doc: null });
+  assert.equal(c3.gerada, undefined);
+  assert.equal(await statusDe(t3), 'active');
+  // conta antiga, por fora: nunca entra na fila
+  const antiga = await conta('lib-antiga', { modo: 'fora', doc: '00000000000191' });
+  assert.equal(await statusDe(antiga), 'active');
+  assert.ok(!(await LIB.aguardandoPagamento()).has(antiga));
+  assert.equal((await api('POST', `/api/platform/tenants/${antiga}/liberar`, {})).status, 409);
 });
 
 test('chave recusada pelo Asaas e chave apagada', async () => {

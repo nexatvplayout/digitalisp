@@ -133,6 +133,7 @@ export async function primeiraCobranca(tenantId, by = '') {
     const base = { faturaId: Number(f.id), referencia, vencimento: f.vencimento, valorCents: Number(f.valor_cents) };
     try {
       const r = await ASAAS.gerarCobranca(Number(f.id), { avisar: true });
+      base.gerada = true; // a cobrança existe no Asaas: a conta pode aguardar o pagamento
       return r.email?.enviado ? { enviada: true, ...base, email: r.email } : { enviada: false, ...base, motivo: `a cobrança foi gerada no Asaas, mas o e-mail não saiu (${r.email?.motivo || 'sem motivo'})`, email: r.email };
     } catch (e) { return { enviada: false, ...base, motivo: `a mensalidade ficou lançada, mas o Asaas recusou: ${e.message}` }; }
   } catch (e) { return { enviada: false, motivo: e.message }; }
@@ -241,6 +242,7 @@ export function mountRevendas(r, { A, ah, aud }) {
       [quando, valor, text(b.forma, 40) || 'Pix', text(b.obs ?? f.obs, 300), f.id]);
     // tinha boleto e Pix no Asaas: avisa que foi recebido por fora (senão o Asaas segue cobrando)
     const noAsaas = await ASAAS.recebidoPorFora(f, { valorCents: valor, quando });
+    await ASAAS.faturaPaga(f.id, { origem: 'manual', forma: text(b.forma, 40) || 'Pix', valorCents: valor, quando }); // ex.: libera a conta que aguardava a 1ª mensalidade
     aud(res, Number(f.tenant_id), `registrou o pagamento da fatura #${f.id}`);
     res.json(await umaFatura(f.id, noAsaas && !noAsaas.ok ? { asaasErro: `Pagamento registrado aqui, mas o Asaas não recebeu a baixa: ${noAsaas.motivo}` } : {}));
   }));

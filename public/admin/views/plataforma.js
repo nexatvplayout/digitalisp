@@ -35,7 +35,7 @@ export async function paintRevendas(root, tipo = 'revenda') {
       el('td', {}, el('b', { text: t.fantasia || t.name }), t.fantasia ? el('div', { class: 'dim small', text: t.name }) : null),
       el('td', { text: t.municipio ? `${t.municipio}/${t.uf}` : '—' }),
       el('td', { text: t.planName || '—' }),
-      el('td', {}, el('span', { class: `rv-st ${t.status}`, text: STATUS[t.status] || t.status })),
+      el('td', {}, el('span', { class: `rv-st ${t.aguardandoPagamento ? 'past_due' : t.status}`, text: t.aguardandoPagamento ? 'Aguardando pagamento' : STATUS[t.status] || t.status })),
       el('td', { class: 'num', text: String(t.uso?.unidades ?? 0) }),
       el('td', { class: 'num', text: String(t.uso?.telas ?? 0) }),
       el('td', { text: t.cobranca?.modo === 'sistema' ? 'Pelo sistema' : 'Por fora' }))));
@@ -72,6 +72,18 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
   f.append(
     el('div', { class: 'rv-form-head' }, el('h3', { text: editing ? `${fin ? 'Cliente direto' : 'Revenda'}: ${t.fantasia || t.name}` : fin ? 'Novo cliente direto' : 'Nova revenda' }),
       el('button', { type: 'button', class: 'small', text: 'Fechar', onclick: () => f.remove() })),
+    // a conta nova "pelo sistema" fica suspensa até pagar a 1ª mensalidade (server/liberacao.js); aqui, a liberação à mão
+    editing && t.aguardandoPagamento ? el('div', { class: 'card', style: 'border-left:4px solid #f59e0b' },
+      el('h3', { text: 'Aguardando pagamento' }),
+      el('p', { class: 'hint', text: 'A conta foi criada, mas o painel e as telas só são liberados quando a 1ª mensalidade for paga (o Asaas avisa e a liberação é automática). O acesso (login e senha provisória) vai por e-mail na liberação. Recebeu por fora? Libere aqui.' }),
+      el('div', { class: 'rv-actions' }, el('button', { type: 'button', class: 'primary', text: 'Liberar agora', onclick: guard(async (e) => {
+        if (!confirm(`Liberar ${t.fantasia || t.name} agora, sem esperar o pagamento? O cliente recebe por e-mail o acesso com uma senha provisória.`)) return;
+        const r = await api(`/api/platform/tenants/${t.id}/liberar`, { method: 'POST', body: {} });
+        toast('Conta liberada.');
+        e.target.closest('.card').replaceChildren(el('h3', { text: 'Conta liberada' }),
+          r.login ? el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.login }), '.') : null,
+          r.senha ? el('p', { class: 'hint', text: 'Senha provisória (mostrada só agora; o cliente troca no primeiro acesso):' }) : null, r.senha ? el('p', { class: 'rv-secret', text: r.senha }) : null, avisoEmail(r.email));
+      }) }))) : null,
     sec('Tipo da conta',
       field('Esta conta é', el('select', { name: 'tipo', onchange: (e) => { if (!editing) f.parentElement?.replaceChildren(revendaForm(null, plans, done, e.target.value)); } },
         ...Object.entries(TIPOS).map(([k, v]) => el('option', { value: k, text: v, selected: k === tipo }))),
@@ -153,7 +165,11 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
       toast(v.tipo === 'final' ? `Cliente ${r.tenant.name} cadastrado (em Clientes diretos).` : `Revenda ${r.tenant.name} cadastrada (em Revendas).`);
       if (r.cobranca) toast(r.cobranca.enviada ? 'Primeira cobrança enviada por e-mail (boleto e Pix).' : `Cobrança não enviada: ${r.cobranca.motivo}.`, !r.cobranca.enviada);
       const alvo = await done();
-      if (r.admin.password) {
+      if (r.aguardandoPagamento) {
+        alvo?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: 'Aguardando pagamento' }),
+          el('p', {}, 'Login: ', el('b', { text: r.admin.username }), '. A conta fica bloqueada até a 1ª mensalidade ser paga; aí ela é liberada sozinha e o cliente recebe por e-mail o acesso com a senha provisória.'),
+          avisoCobranca(r.cobranca)));
+      } else if (r.admin.password) {
         alvo?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: v.tipo === 'final' ? 'Acesso do cliente' : 'Acesso da revenda' }),
           el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.admin.username }), '.'),
           el('p', { class: 'hint', text: 'Senha inicial (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.admin.password }), avisoEmail(r.email), avisoCobranca(r.cobranca)));
