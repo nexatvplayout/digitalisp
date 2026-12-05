@@ -140,9 +140,17 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   assert.equal(demo2.nome, 'Padaria Pão Quente');
   assert.match(demo2.ticker[0], /Padaria Pão Quente/);
   // as páginas
-  assert.match(String((await anon('GET', `/parceiro/demo/${tokDemo}`)).data), /demo\.js/);
-  assert.match(String((await anon('GET', `/parceiro/controle/${tokCtl}`)).data), /controle\.js/);
-  assert.match(String((await anon('GET', '/parceiro/')).data), /parceiro\.js/);
+  // as páginas: em /revenda/ (o endereço do dono) e em /parceiro/ (o primeiro endereço, segue valendo)
+  assert.match(dl.links.demo, /\/revenda\/demo\//); assert.match(dl.links.controle, /\/revenda\/controle\//);
+  for (const raiz of ['/revenda', '/parceiro']) {
+    assert.match(String((await anon('GET', `${raiz}/demo/${tokDemo}`)).data), /demo\.js/);
+    assert.match(String((await anon('GET', `${raiz}/controle/${tokCtl}`)).data), /controle\.js/);
+    assert.match(String((await anon('GET', `${raiz}/`)).data), /parceiro\.js/);
+  }
+  assert.match(String((await anon('GET', '/revenda/controle.js')).data), /parceiro-controle/);
+  assert.match(String((await anon('GET', '/revenda/parceiro.css')).data), /pc-card/);
+  const semBarra = await fetch(`${s.base}/revenda`, { redirect: 'manual' });
+  assert.ok([301, 302, 308].includes(semBarra.status) && /\/revenda\/$/.test(semBarra.headers.get('location')), '/revenda leva a /revenda/');
   // link novo: o antigo para; o outro parceiro tem links próprios
   const novo = await ok(A('POST', '/api/parceiro/demo/novo', { qual: 'demo' }));
   assert.equal((await anon('GET', `/api/parceiro-demo/${tokDemo}`)).status, 404);

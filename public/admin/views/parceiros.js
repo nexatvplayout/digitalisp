@@ -16,6 +16,8 @@ const inp = (name, value = '', attrs = {}) => el('input', { name, value: value ?
 const opt = (value, text, sel) => el('option', { value, text, selected: sel ? true : null });
 const STATUS = { lead: 'Indicado', negociacao: 'Em negociação', fechado: 'Fechado (cliente ativo)', perdido: 'Não fechou', cancelado: 'Cancelado' };
 const PIX = { '': '—', cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', telefone: 'Telefone', aleatoria: 'Aleatória' };
+// o painel do parceiro: www.digitalisp.com.br/revenda/ (pedido do dono); fora da produção, no endereço atual
+const PAINEL = /(^|\.)digitalisp\.com\.br$/.test(location.hostname) ? 'https://www.digitalisp.com.br/revenda/' : `${location.origin}/revenda/`;
 const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
 let contasCache = null;
@@ -46,7 +48,7 @@ export async function paintParceiros(root, aberto = null) {
   root.replaceChildren(
     el('div', { class: 'kpis' }, kpi(String(d.parceiros.length), 'parceiros'), kpi(brl(t.estimadoMensal), 'comissão estimada por mês'), kpi(brl(t.confirmado), 'comissão confirmada (clientes pagaram)'), kpi(brl(t.aReceber), 'a repassar aos parceiros'), kpi(brl(t.repassado), 'já repassado')),
     el('div', { class: 'card', style: 'margin-top:16px' },
-      el('div', { class: 'rv-bar' }, el('span', { class: 'dim', text: 'Parceiros comerciais indicam clientes e ganham a % que você define em cada negócio. O painel deles fica em /parceiro/.' }),
+      el('div', { class: 'rv-bar' }, el('span', { class: 'dim', text: 'Parceiros comerciais indicam clientes e ganham a % que você define em cada negócio. O painel deles fica em www.digitalisp.com.br/revenda/.' }),
         el('button', { class: 'primary', type: 'button', text: '+ Novo parceiro', onclick: () => { box.replaceChildren(formParceiro(null, (id) => paintParceiros(root, id))); box.scrollIntoView({ behavior: 'smooth' }); } })),
       el('div', { class: 'rv-scroll' }, el('table', { class: 'rv-table' },
         el('thead', {}, el('tr', {}, ...['Parceiro', 'Cidade', 'Negócios', 'Fechados', 'Estimado/mês', 'A repassar', 'Situação'].map((h) => el('th', { text: h })))), tbody))),
@@ -84,7 +86,7 @@ function formParceiro(p, done) {
     if (!p && !b.senha) delete b.senha;
     try {
       const r = await api(p ? `/api/platform/parceiros/${p.id}` : '/api/platform/parceiros', { method: p ? 'PATCH' : 'POST', body: b });
-      if (!p && r.acesso?.senha) alert(`Parceiro cadastrado.\n\nEndereço: ${location.origin}/parceiro/\nLogin: ${r.acesso.login}\nSenha provisória: ${r.acesso.senha}\n\n(A senha aparece só agora; no primeiro acesso ele cria a dele.)`);
+      if (!p && r.acesso?.senha) alert(`Parceiro cadastrado.\n\nEndereço: ${PAINEL}\nLogin: ${r.acesso.login}\nSenha provisória: ${r.acesso.senha}\n\n(A senha aparece só agora; no primeiro acesso ele cria a dele.)`);
       toast(p ? 'Parceiro salvo.' : 'Parceiro cadastrado.');
       await done(r.parceiro.id);
     } catch (ex) { toast(ex.message, true); }
@@ -101,7 +103,7 @@ async function detalhe(id, refresh) {
       if (!confirm(`Gerar uma senha nova para ${p.nome}? A atual deixa de valer.`)) return;
       try { const x = await api(`/api/platform/parceiros/${p.id}/senha`, { method: 'POST' }); alert(`Login: ${x.login}\nSenha provisória: ${x.senha}\n\n(Aparece só agora.)`); } catch (e) { toast(e.message, true); }
     } }),
-    el('button', { type: 'button', text: 'Copiar endereço do painel', onclick: () => copyText(`${location.origin}/parceiro/`) }));
+    el('button', { type: 'button', text: 'Copiar endereço do painel', onclick: () => copyText(PAINEL) }));
   const linkLinha = (t, u) => el('p', {}, el('b', { text: `${t}: ` }), u ? el('a', { href: u, target: '_blank', rel: 'noopener', text: u }) : '—', ' ', u ? el('button', { type: 'button', class: 'small', text: 'Copiar', onclick: () => copyText(u) }) : null);
 
   // negócios
@@ -126,7 +128,7 @@ async function detalhe(id, refresh) {
     el('div', { class: 'kpis' }, kpi(brl(r.estimadoMensal), 'estimado por mês'), kpi(brl(r.potencial), 'potencial em aberto'), kpi(brl(r.confirmado), 'confirmado'), kpi(brl(r.aReceber), 'a repassar'), kpi(brl(r.repassado), 'repassado')),
     formParceiro(p, refresh),
     el('div', { class: 'card' }, el('h3', { text: 'Acesso e links de demonstração' }),
-      el('p', {}, el('b', { text: 'Painel: ' }), `${location.origin}/parceiro/ · login `, el('code', { text: p.login }), p.lastLogin ? ` · último acesso ${dataBr(p.lastLogin)}` : ' · ainda não entrou'),
+      el('p', {}, el('b', { text: 'Painel: ' }), `${PAINEL} · login `, el('code', { text: p.login }), p.lastLogin ? ` · último acesso ${dataBr(p.lastLogin)}` : ' · ainda não entrou'),
       linkLinha('Demonstração (para o cliente)', d.links.demo), linkLinha('Controle (celular do parceiro)', d.links.controle),
       acoes,
       el('button', { type: 'button', text: 'Gerar novos links de demonstração', onclick: async () => { if (!confirm('Trocar os dois links? Os atuais param de abrir.')) return; try { await api(`/api/platform/parceiros/${p.id}/links`, { method: 'POST', body: { qual: 'ambos' } }); await refresh(); } catch (e) { toast(e.message, true); } } })),

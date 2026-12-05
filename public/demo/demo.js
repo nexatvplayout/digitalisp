@@ -3,10 +3,10 @@
 // tempo. Recarrega os dados a cada minuto. O desenho e os vídeos vêm do núcleo da prévia ao vivo (public/shared/tvcorp-palco.js).
 import { montarPalco } from '/shared/tvcorp-palco.js';
 
-// /demo/<token> (o link público da conta) ou /parceiro/demo/<token> (o link do PARCEIRO COMERCIAL, que o celular dele controla
+// /demo/<token> (o link público da conta) ou /revenda/demo/<token> (antes /parceiro/demo/; o link do PARCEIRO COMERCIAL, que o celular dele controla
 // pelo link de controle: rodízio automático ou um layout fixo, e o nome do cliente na faixa; server/parceiros.js)
 const partes = location.pathname.split('/').filter(Boolean);
-const PARCEIRO = partes[0] === 'parceiro';
+const PARCEIRO = partes[0] === 'revenda' || partes[0] === 'parceiro';
 const token = decodeURIComponent(partes[PARCEIRO ? 2 : 1] || '');
 const API = PARCEIRO ? `/api/parceiro-demo/${encodeURIComponent(token)}` : `/api/demo-publica/${encodeURIComponent(token)}`;
 const palco = document.getElementById('palco');

@@ -154,7 +154,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
   const contaDemo = async () => { const n = Number(await getSetting(CONTA_KEY, String(T.DEFAULT_TENANT_ID))); return Number.isInteger(n) && n > 0 ? n : T.DEFAULT_TENANT_ID; };
   const links = (p, req) => {
     const base = `${req.protocol}://${req.get('host')}`;
-    return { demo: p.demo_token ? `${base}/parceiro/demo/${p.demo_token}` : null, controle: p.controle_token ? `${base}/parceiro/controle/${p.controle_token}` : null };
+    return { demo: p.demo_token ? `${base}/revenda/demo/${p.demo_token}` : null, controle: p.controle_token ? `${base}/revenda/controle/${p.controle_token}` : null };
   };
   const garantirTokens = async (p, qual = null) => {
     const f = {};

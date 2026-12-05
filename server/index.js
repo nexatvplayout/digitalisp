@@ -17,7 +17,7 @@ import { storage, readInput, isUrl } from './storage.js';
 import { clientIp } from './clientip.js';
 import { clock } from './ntp.js';
 import { mountPlataforma } from './plataforma.js';
-import { mountParceiros } from './parceiros.js'; // parceiros comerciais: indicam clientes e ganham comissão (painel em /parceiro/)
+import { mountParceiros } from './parceiros.js'; // parceiros comerciais: indicam clientes e ganham comissão (painel em /revenda/)
 import { mountGuia } from './guia.js';
 import { mountEnderecos } from './enderecos.js';
 import { bindContas, assertNovaTela, contaOf, clientesDe } from './contas.js';
@@ -457,11 +457,14 @@ app.use('/tvcorp', express.static(pub('tvcorp'), { maxAge: cacheAge }));
 const demoHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
 app.get(['/demo/:token', '/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
 app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
-// PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em /parceiro/, a demonstração dele (a mesma página do link
-// público, lendo /api/parceiro-demo/<token>) e o controle no celular (/parceiro/controle/<token>)
-app.get(['/parceiro/demo/:token', '/parceiro/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
-app.get(['/parceiro/controle/:token', '/parceiro/controle/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('parceiro/controle.html')));
-app.use('/parceiro', express.static(pub('parceiro'), { setHeaders: noCache, index: 'index.html' }));
+// PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em www.digitalisp.com.br/revenda/ (pedido do dono; /parceiro/
+// segue valendo), a demonstração dele (a mesma página do link público, lendo /api/parceiro-demo/<token>) e o controle no celular.
+// /revenda (sem /api) não era usado: o site só tem a âncora #revenda e a API da revenda fica em /api/revenda
+for (const raiz of ['/revenda', '/parceiro']) {
+  app.get([`${raiz}/demo/:token`, `${raiz}/demo/:token/`], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
+  app.get([`${raiz}/controle/:token`, `${raiz}/controle/:token/`], (_req, res) => res.set(demoHeaders).sendFile(pub('parceiro/controle.html')));
+  app.use(raiz, express.static(pub('parceiro'), { setHeaders: noCache, index: 'index.html' }));
+}
 // o site de vendas ao cliente final (site-final/): na raiz dos endereços de SITE_FINAL_HOSTS e, como prévia fora das buscas, em
 // /cliente-final/ (server/site-final.js). Antes do site/ e da entrada do domínio próprio; /admin, /api etc. já ficaram acima
 montarSiteFinal(app, { maxAge: cacheAge });

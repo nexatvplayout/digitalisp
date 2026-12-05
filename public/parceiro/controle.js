@@ -1,4 +1,4 @@
-// DIGITAL ISP · o CONTROLE da demonstração (/parceiro/controle/<token>): o parceiro comercial, no celular, escolhe o que a
+// DIGITAL ISP · o CONTROLE da demonstração (/revenda/controle/<token>; /parceiro/controle/ também abre): o parceiro comercial, no celular, escolhe o que a
 // tela de demonstração do cliente mostra (server/parceiros.js, PUT /api/parceiro-controle/<token>). A tela confere a cada 2 s.
 import { el, aviso, qrSvg, copiar, whatsapp } from './comum.js';
 
