@@ -92,7 +92,8 @@ const VIEWS = {
   'rv-planos': { area: 'revenda', load: async () => (await rev()).paintPlanos($('#rpPanel')) },
   'rv-cobrancas': { area: 'revenda', load: async () => (await rev()).paintCobrancas($('#rbPanel')) },
   'rv-telas': { area: 'revenda', load: async () => (await rev()).paintTelas($('#rtPanel')), leave: async () => (await rev()).leaveMapa() },
-  guia: { area: null, load: async () => (await guiaMod()).paintGuia($('#gdPanel'), S.kind, { onChange: faixaGuia }) },
+  // o passo a passo é só para a revenda e o cliente final aprenderem; o superadmin não tem
+  guia: { area: ['revenda', 'cliente'], load: async () => (await guiaMod()).paintGuia($('#gdPanel'), S.kind, { onChange: faixaGuia }) },
   inicio: { area: ['revenda', 'cliente'], when: temInicio, load: async () => (await import('./views/inicio.js')).paintInicio($('#inPanel')) },
   tvcorp: { area: ['revenda', 'cliente'], load: async (sub) => (await tvcorp()).load(sub), leave: () => tvcorpMod?.leave?.() },
   prefeitura: { area: ['revenda', 'cliente'], when: temPrefeitura, load: async (sub) => (await prefeitura()).load(sub), leave: () => prefMod?.leave?.() },
@@ -195,6 +196,7 @@ function desenharAbas(ativa) {
 let guiaUlt = null;
 async function faixaGuia() {
   const bar = $('#guiaBar');
+  if (S.kind === 'plataforma') { bar.hidden = true; $('#guiaBadge').hidden = true; return; }
   try { guiaUlt = await api(S.kind === 'plataforma' ? '/api/platform/guia' : '/api/guia'); } catch { bar.hidden = true; return; }
   const prox = guiaUlt.steps.find((s) => s.obrigatorio && !s.feito);
   $('#guiaBadge').textContent = guiaUlt.completo ? '' : `${guiaUlt.feitos}/${guiaUlt.total}`;
@@ -264,7 +266,7 @@ async function start() {
   $('#login').hidden = true;
   $('#app').hidden = false;
   if (state.me.mustChange) { location.hash = '#conta'; toast('Troque a senha inicial antes de continuar.'); }
-  else if (!location.hash) {
+  else if (!location.hash && S.kind !== 'plataforma') {
     const g = await api(S.kind === 'plataforma' ? '/api/platform/guia' : '/api/guia').catch(() => null);
     if (g && !g.completo) location.hash = '#guia';
   }
