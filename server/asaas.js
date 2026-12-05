@@ -324,7 +324,17 @@ export async function tratarEvento(ev) {
   if (p?.id) {
     const c = await db.get('SELECT * FROM isp_asaas_cobranca WHERE payment_id = ?', [String(p.id)]);
     faturaId = c ? Number(c.fatura_id) : null;
-    if (!faturaId) { const m = /^fatura:(\d+)$/.exec(String(p.externalReference || '')); if (m) { const f0 = await db.get('SELECT id, gateway_id FROM isp_faturas WHERE id = ?', [Number(m[1])]); if (f0 && (!f0.gateway_id || f0.gateway_id === p.id)) faturaId = Number(f0.id); } }
+    // pela referência (fatura:N) só quando o id ainda não foi gravado E o cliente do Asaas é o desta conta: a conta do Asaas é
+    // dividida com outros sistemas do dono (outros webhooks), e um "fatura:5" de lá não pode dar baixa na fatura 5 daqui
+    if (!faturaId) {
+      const m = /^fatura:(\d+)$/.exec(String(p.externalReference || ''));
+      const f0 = m ? await db.get('SELECT id, gateway_id, tenant_id FROM isp_faturas WHERE id = ?', [Number(m[1])]) : null;
+      if (f0 && f0.gateway_id === p.id) faturaId = Number(f0.id);
+      else if (f0 && !f0.gateway_id && p.customer) {
+        const cli = await db.get('SELECT customer_id FROM isp_asaas_cliente WHERE tenant_id = ? AND customer_id = ?', [f0.tenant_id, String(p.customer)]);
+        if (cli) faturaId = Number(f0.id);
+      }
+    }
     const f = faturaId ? await db.get('SELECT * FROM isp_faturas WHERE id = ?', [faturaId]) : null;
     if (!f) resultado = 'cobrança desconhecida';
     else {

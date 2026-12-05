@@ -308,7 +308,12 @@ test('webhook: token obrigatório; paga, vencida, cancelada, restaurada e estorn
   const h = await mk('2099-11-10');
   await db.run('DELETE FROM isp_asaas_cobranca WHERE fatura_id = ?', [h.id]);
   await db.run('UPDATE isp_faturas SET gateway_id = NULL WHERE id = ?', [h.id]);
-  assert.equal((await webhook({ id: 'evt_9', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_x', value: 150, billingType: 'BOLETO', externalReference: `fatura:${h.id}` } })).data.resultado, 'paga');
+  // a conta do Asaas é dividida com outros sistemas: o mesmo "fatura:N" vindo de um cliente que não é o desta conta não dá baixa
+  assert.equal((await webhook({ id: 'evt_9a', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_outro', value: 150, billingType: 'PIX', customer: 'cus_de_outro_sistema', externalReference: `fatura:${h.id}` } })).data.resultado, 'cobrança desconhecida');
+  assert.equal((await webhook({ id: 'evt_9b', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_sem_cliente', value: 150, billingType: 'PIX', externalReference: `fatura:${h.id}` } })).data.resultado, 'cobrança desconhecida');
+  const hf = await db.get('SELECT tenant_id FROM isp_faturas WHERE id = ?', [h.id]);
+  const hc = await db.get('SELECT customer_id FROM isp_asaas_cliente WHERE tenant_id = ?', [hf.tenant_id]);
+  assert.equal((await webhook({ id: 'evt_9', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_x', value: 150, billingType: 'BOLETO', customer: hc.customer_id, externalReference: `fatura:${h.id}` } })).data.resultado, 'paga');
 
   const evs = await db.all('SELECT evento_id FROM isp_asaas_evento');
   assert.equal(evs.length, new Set(evs.map((e) => e.evento_id)).size);
