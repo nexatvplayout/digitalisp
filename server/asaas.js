@@ -155,7 +155,7 @@ async function dadosDoCliente(tenantId) {
   return {
     name: text(t.name, 100), cpfCnpj: doc, email: text(t.contact_email, 120) || undefined,
     mobilePhone: celular && celular.length === 11 ? celular : undefined, phone: foneBr(t.phone) || undefined,
-    company: x.fantasia ? text(x.fantasia, 100) : undefined, externalReference: `tenant:${t.id}`, notificationDisabled: !avisos,
+    company: x.fantasia ? text(x.fantasia, 100) : undefined, externalReference: `digitalisp:conta:${t.id}`, notificationDisabled: !avisos,
   };
 }
 
@@ -230,7 +230,7 @@ export async function gerarCobranca(faturaId, { avisar = true } = {}) {
     const venc = f.vencimento < hoje() ? hoje() : f.vencimento; // o Asaas não aceita vencimento no passado
     const p = await chamar('POST', '/payments', {
       customer, billingType: 'UNDEFINED', value: Number(f.valor_cents) / 100, dueDate: venc,
-      description: text(`${f.descricao || 'Fatura'} · DIGITAL ISP`, 500), externalReference: `fatura:${f.id}`,
+      description: text(`${f.descricao || 'Fatura'} · DIGITAL ISP`, 500), externalReference: `digitalisp:fatura:${f.id}`, // com o prefixo: a conta do Asaas é dividida com outros sistemas do dono
     });
     if (!p?.id) throw fail(502, 'O Asaas não devolveu a cobrança criada.');
     const d = await detalhes(p.id);
@@ -327,7 +327,7 @@ export async function tratarEvento(ev) {
     // pela referência (fatura:N) só quando o id ainda não foi gravado E o cliente do Asaas é o desta conta: a conta do Asaas é
     // dividida com outros sistemas do dono (outros webhooks), e um "fatura:5" de lá não pode dar baixa na fatura 5 daqui
     if (!faturaId) {
-      const m = /^fatura:(\d+)$/.exec(String(p.externalReference || ''));
+      const m = /^(?:digitalisp:)?fatura:(\d+)$/.exec(String(p.externalReference || '')); // as cobranças antigas não têm o prefixo
       const f0 = m ? await db.get('SELECT id, gateway_id, tenant_id FROM isp_faturas WHERE id = ?', [Number(m[1])]) : null;
       if (f0 && f0.gateway_id === p.id) faturaId = Number(f0.id);
       else if (f0 && !f0.gateway_id && p.customer) {

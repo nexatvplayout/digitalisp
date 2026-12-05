@@ -154,7 +154,7 @@ test('cobrança avulsa "pelo sistema": cliente no Asaas, boleto, Pix copia-e-col
   assert.equal(pay.value, 499.9);
   assert.equal(pay.dueDate, '2099-01-15');
   assert.equal(pay.billingType, 'UNDEFINED', 'o pagador escolhe boleto, Pix ou cartão');
-  assert.equal(pay.externalReference, `fatura:${f.data.id}`);
+  assert.equal(pay.externalReference, `digitalisp:fatura:${f.data.id}`);
   assert.equal(pay.customer, cli.id ?? [...fake.customers.keys()].at(-1));
 
   const det = await api('GET', `/api/platform/faturas/${f.data.id}/asaas`);
