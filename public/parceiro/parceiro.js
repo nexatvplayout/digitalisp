@@ -4,7 +4,15 @@ import { el, aviso, reais, pctTxt, dataBr, mesBr, qrSvg, copiar, whatsapp } from
 
 const KEY = 'disp.token.parceiro';
 const $ = (s) => document.querySelector(s);
-const S = { token: localStorage.getItem(KEY) || '', aba: (location.hash || '#inicio').slice(1), painel: null, material: null, demo: null };
+// o superadmin entrando como o parceiro (sem senha): a sessão chega uma vez e fica só nesta aba (sessionStorage)
+if (location.hash === '#entrar') {
+  const t = localStorage.getItem('disp.token.parceiro.entrar');
+  localStorage.removeItem('disp.token.parceiro.entrar');
+  if (t) sessionStorage.setItem(KEY, t);
+  history.replaceState(null, '', location.pathname);
+}
+const daAba = () => Boolean(sessionStorage.getItem(KEY));
+const S = { token: sessionStorage.getItem(KEY) || localStorage.getItem(KEY) || '', aba: (location.hash || '#inicio').slice(1), painel: null, material: null, demo: null };
 
 async function api(url, { method = 'GET', body } = {}) {
   const r = await fetch(url, { method, headers: { ...(S.token ? { Authorization: `Bearer ${S.token}` } : {}), ...(body ? { 'Content-Type': 'application/json' } : {}) }, body: body ? JSON.stringify(body) : undefined, cache: 'no-store' });
@@ -15,8 +23,8 @@ async function api(url, { method = 'GET', body } = {}) {
   return j;
 }
 function mostrar(qual) { for (const id of ['entrar', 'trocar', 'app']) $(`#${id}`).hidden = id !== qual; }
-function sair(avisar = true) { S.token = ''; localStorage.removeItem(KEY); S.painel = null; mostrar('entrar'); if (avisar) aviso('Você saiu.'); }
-const guardar = (j) => { S.token = j.token; localStorage.setItem(KEY, j.token); };
+function sair(avisar = true) { S.token = ''; if (daAba()) sessionStorage.removeItem(KEY); else localStorage.removeItem(KEY); S.painel = null; mostrar('entrar'); if (avisar) aviso('Você saiu.'); }
+const guardar = (j) => { S.token = j.token; if (daAba()) sessionStorage.setItem(KEY, j.token); else localStorage.setItem(KEY, j.token); };
 
 $('#fLogin').addEventListener('submit', async (e) => {
   e.preventDefault();
@@ -50,7 +58,8 @@ function irPara(aba, hash = true) {
 async function abrir() {
   const me = await api('/api/parceiro/me');
   if (me.parceiro.mustChange) { mostrar('trocar'); return; }
-  $('#quem').textContent = me.parceiro.fantasia || me.parceiro.nome;
+  $('#quem').textContent = `${me.superadmin ? 'Superadmin como ' : ''}${me.parceiro.fantasia || me.parceiro.nome}`;
+  if (me.superadmin) $('#quem').style.color = '#fbbf24';
   mostrar('app');
   irPara(S.aba, false);
 }

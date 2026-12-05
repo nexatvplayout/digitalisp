@@ -84,7 +84,8 @@ button.primary:hover { background: var(--c-accent-hover); }
 .rv-sec { border: 1px solid var(--c-line-soft); border-radius: 10px; padding: 10px 12px 12px; margin: 0; }
 .rv-sec legend { padding: 0 6px; color: var(--c-fg-2); font-weight: 600; }
 .rv-grid2 { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 10px 14px; }
-.rv-f { display: grid; gap: 4px; font-size: .84rem; color: var(--c-fg-2); min-width: 0; }
+.rv-f { display: grid; gap: 4px; font: 500 .84rem var(--font-sans); letter-spacing: normal; text-transform: none; color: var(--c-fg-2); min-width: 0; }
+.rv-f small { font: 400 .76rem var(--font-sans); letter-spacing: normal; text-transform: none; }
 .rv-f.full { grid-column: 1 / -1; }
 .rv-f input, .rv-f select, .rv-f textarea, .rv-grid2 .fx-field input, .rv-grid2 .fx-field select { width: 100%; box-sizing: border-box; }
 .rv-actions { display: flex; gap: 10px; justify-content: flex-end; }

@@ -54,6 +54,9 @@ export async function paintRevendas(root, tipo = 'revenda') {
   draw();
 }
 
+/** Se o acesso foi por e-mail (server/email.js) ou o motivo de não ter ido. */
+const avisoEmail = (e) => (e ? el('p', { class: e.enviado ? 'ok' : 'hint', text: e.enviado ? 'Enviado por e-mail com o link e o login.' : `E-mail não enviado: ${e.motivo}. Copie e mande a senha.` }) : null);
+
 function revendaForm(t, plans, done, tipo = 'revenda') {
   const editing = Boolean(t);
   const fin = tipo === 'final';
@@ -113,7 +116,13 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
         const r = await api(`/api/platform/tenants/${t.id}/senha`, { method: 'POST', body: {} });
         f.querySelector('.rv-out').replaceChildren(el('div', { class: 'card' }, el('h3', { text: 'Nova senha da revenda' }),
           el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.login }), '.'),
-          el('p', { class: 'hint', text: 'Senha nova (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.senha })));
+          el('p', { class: 'hint', text: 'Senha nova (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.senha }), avisoEmail(r.email)));
+      }) }) : null,
+      // entrar no painel da conta sem a senha dela (sessão de 1 hora, auditada; abre noutra aba)
+      editing ? el('button', { type: 'button', text: 'Entrar no painel (sem senha)', onclick: guard(async () => {
+        const r = await api(`/api/platform/tenants/${t.id}/impersonate`, { method: 'POST', body: {} });
+        localStorage.setItem('disp.token.entrar', r.token);
+        window.open('/admin/#entrar', '_blank', 'noopener');
       }) }) : null),
     el('div', { class: 'rv-out' }));
   ligarCep({ cep: f.elements.zip, rua: f.elements.street, bairro: f.elements.district, numero: f.elements.number, place });
@@ -142,7 +151,7 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
       if (r.admin.password) {
         alvo?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: v.tipo === 'final' ? 'Acesso do cliente' : 'Acesso da revenda' }),
           el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.admin.username }), '.'),
-          el('p', { class: 'hint', text: 'Senha inicial (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.admin.password })));
+          el('p', { class: 'hint', text: 'Senha inicial (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.admin.password }), avisoEmail(r.email)));
       }
     }
   }));

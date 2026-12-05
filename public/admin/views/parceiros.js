@@ -20,6 +20,31 @@ const PIX = { '': '—', cpf: 'CPF', cnpj: 'CNPJ', email: 'E-mail', telefone: 'T
 const PAINEL = /(^|\.)digitalisp\.com\.br$/.test(location.hostname) ? 'https://www.digitalisp.com.br/revenda/' : `${location.origin}/revenda/`;
 const mesAtual = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`; };
 
+/** O resultado do acesso (cadastro ou senha nova): link, login, senha provisória, se o e-mail saiu, e copiar/WhatsApp. */
+function cartaoAcesso(titulo, nome, telefone, x) {
+  const msg = `Olá, ${nome}! Seu acesso de parceiro DIGITAL ISP:\nEndereço: ${x.link}\nLogin: ${x.login}\nSenha provisória: ${x.senha}\nNo primeiro acesso o sistema pede para você criar uma senha só sua.`;
+  const fone = String(telefone || '').replace(/\D/g, '');
+  const wa = `https://wa.me/${fone ? (fone.length <= 11 ? `55${fone}` : fone) : ''}?text=${encodeURIComponent(msg)}`;
+  const e = x.email || {};
+  return el('div', { class: 'card', style: 'border-color:#3b82f6' },
+    el('h3', { text: titulo }),
+    el('p', {}, 'Endereço: ', el('b', { text: x.link })), el('p', {}, 'Login: ', el('b', { text: x.login })),
+    el('p', {}, 'Senha provisória (aparece só agora): ', el('b', { class: 'rv-secret', text: x.senha })),
+    el('p', { class: e.enviado ? 'ok' : 'dim', text: e.enviado ? `✓ Enviado por e-mail para ${e.para}.` : `E-mail não enviado: ${e.motivo || 'sem e-mail'}. Mande pelo WhatsApp ou copie.` }),
+    el('div', { class: 'rv-actions' },
+      el('button', { type: 'button', text: 'Copiar os dados', onclick: () => copyText(msg) }),
+      el('a', { class: 'btn', href: wa, target: '_blank', rel: 'noopener', text: 'Mandar pelo WhatsApp' })));
+}
+
+/** Entrar no painel do parceiro sem a senha dele: a sessão vai para a aba nova (main: o mesmo jeito do painel da revenda). */
+async function entrarComo(p) {
+  try {
+    const r = await api(`/api/platform/parceiros/${p.id}/entrar`, { method: 'POST' });
+    localStorage.setItem('disp.token.parceiro.entrar', r.token);
+    window.open(r.url, '_blank', 'noopener');
+  } catch (e) { toast(e.message, true); }
+}
+
 let contasCache = null;
 const contas = async () => (contasCache ||= (await api('/api/platform/tenants')).map((t) => ({ id: t.id, nome: t.fantasia || t.name, tipo: t.tipo })));
 
@@ -75,7 +100,7 @@ function formParceiro(p, done) {
     field('Banco / agência / conta (opcional)', inp('banco', p?.banco), { full: true }),
     field('Comissão padrão (%)', inp('comissaoPadrao', pctIn(p?.comissaoPadrao), { inputmode: 'decimal' }), { hint: 'Sugestão para os negócios novos; você ajusta negócio por negócio.' }),
     field('Login do parceiro', inp('login', p?.login, { required: true, autocapitalize: 'none' }), { hint: 'Pode ser o e-mail.' }),
-    p ? field('Situação', el('select', { name: 'ativo' }, opt('1', 'Ativo', p.ativo), opt('0', 'Inativo (não entra, links param)', !p.ativo))) : field('Senha inicial (vazio = gerar)', inp('senha', '', { type: 'text', autocomplete: 'off' })),
+    p ? field('Situação', el('select', { name: 'ativo' }, opt('1', 'Ativo', p.ativo), opt('0', 'Inativo (não entra, links param)', !p.ativo))) : el('p', { class: 'rv-f full dim small', text: 'A senha inicial é gerada sozinha e vai por e-mail com o link e o login (se o e-mail estiver configurado em Integrações). No primeiro acesso o parceiro cria a dele.' }),
     field('Observações internas (contrato, combinado)', el('textarea', { name: 'obs', rows: 2, text: p?.obs || '' }), { full: true }),
     el('div', { class: 'rv-f full rv-actions' }, el('button', { class: 'primary', type: 'submit', text: p ? 'Salvar' : 'Cadastrar parceiro' })));
   f.addEventListener('submit', async (e) => {
@@ -83,12 +108,12 @@ function formParceiro(p, done) {
     const b = Object.fromEntries(new FormData(f));
     b.comissaoPadrao = b.comissaoPadrao === '' ? null : b.comissaoPadrao;
     if (p) b.ativo = b.ativo === '1';
-    if (!p && !b.senha) delete b.senha;
+    delete b.senha;
     try {
       const r = await api(p ? `/api/platform/parceiros/${p.id}` : '/api/platform/parceiros', { method: p ? 'PATCH' : 'POST', body: b });
-      if (!p && r.acesso?.senha) alert(`Parceiro cadastrado.\n\nEndereço: ${PAINEL}\nLogin: ${r.acesso.login}\nSenha provisória: ${r.acesso.senha}\n\n(A senha aparece só agora; no primeiro acesso ele cria a dele.)`);
       toast(p ? 'Parceiro salvo.' : 'Parceiro cadastrado.');
       await done(r.parceiro.id);
+      if (!p && r.acesso?.senha) document.getElementById('pcAcesso')?.replaceChildren(cartaoAcesso('Parceiro cadastrado: o acesso', r.parceiro.fantasia || r.parceiro.nome, r.parceiro.telefone, { ...r.acesso, link: r.acesso.link || PAINEL, email: r.email }));
     } catch (ex) { toast(ex.message, true); }
   });
   return f;
@@ -101,8 +126,9 @@ async function detalhe(id, refresh) {
   const acoes = el('div', { class: 'rv-actions' },
     el('button', { type: 'button', text: 'Gerar nova senha', onclick: async () => {
       if (!confirm(`Gerar uma senha nova para ${p.nome}? A atual deixa de valer.`)) return;
-      try { const x = await api(`/api/platform/parceiros/${p.id}/senha`, { method: 'POST' }); alert(`Login: ${x.login}\nSenha provisória: ${x.senha}\n\n(Aparece só agora.)`); } catch (e) { toast(e.message, true); }
+      try { const x = await api(`/api/platform/parceiros/${p.id}/senha`, { method: 'POST' }); document.getElementById('pcAcesso')?.replaceChildren(cartaoAcesso('Senha nova do parceiro', p.fantasia || p.nome, p.telefone, { ...x, link: x.link || PAINEL })); } catch (e) { toast(e.message, true); }
     } }),
+    el('button', { type: 'button', class: 'primary', text: 'Entrar como o parceiro (sem senha)', onclick: () => entrarComo(p) }),
     el('button', { type: 'button', text: 'Copiar endereço do painel', onclick: () => copyText(PAINEL) }));
   const linkLinha = (t, u) => el('p', {}, el('b', { text: `${t}: ` }), u ? el('a', { href: u, target: '_blank', rel: 'noopener', text: u }) : '—', ' ', u ? el('button', { type: 'button', class: 'small', text: 'Copiar', onclick: () => copyText(u) }) : null);
 
@@ -125,6 +151,7 @@ async function detalhe(id, refresh) {
 
   const novoNeg = el('div');
   return el('div', { style: 'display:grid;gap:16px;margin-top:16px' },
+    el('div', { id: 'pcAcesso' }),
     el('div', { class: 'kpis' }, kpi(brl(r.estimadoMensal), 'estimado por mês'), kpi(brl(r.potencial), 'potencial em aberto'), kpi(brl(r.confirmado), 'confirmado'), kpi(brl(r.aReceber), 'a repassar'), kpi(brl(r.repassado), 'repassado')),
     formParceiro(p, refresh),
     el('div', { class: 'card' }, el('h3', { text: 'Acesso e links de demonstração' }),

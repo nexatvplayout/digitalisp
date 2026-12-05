@@ -473,7 +473,7 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
   app.get('/api/conta', signedIn, ah(async (req, res) => {
     if (req.user.tenantId == null) return res.json({ tipo: 'plataforma' });
     const c = await contaOf(req.user.tenantId);
-    const out = { tipo: c.tipo, pessoa: c.pessoa, impersonador: req.user.impersonator?.username || null };
+    const out = { tipo: c.tipo, pessoa: c.pessoa, impersonador: req.user.impersonator?.username || null, peloSuperadmin: Boolean(req.user.impersonator?.platform) };
     if (c.tipo === 'cliente' && c.revendaId) { const rev = await T.getTenant(c.revendaId); out.revenda = rev ? { id: Number(rev.id), name: rev.name, slug: rev.slug, marca: await marcaDe(rev) } : null;
       // a PERMUTA (só leitura para o cliente): as telas com a propaganda obrigatória do parceiro
       const p = await lerPermuta(req.user.tenantId);

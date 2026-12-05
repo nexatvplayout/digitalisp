@@ -32,6 +32,9 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   assert.equal((await P('POST', '/api/platform/parceiros', { tipo: 'pf', nome: 'Errado', documento: '11.222.333/0001-81', login: 'errado' })).status, 400);
   const c1 = await ok(P('POST', '/api/platform/parceiros', { tipo: 'pf', nome: 'Ana Vendas', documento: '529.982.247-25', login: 'ana.vendas', email: 'ana@exemplo.com', pixTipo: 'email', pixChave: 'ana@exemplo.com', comissaoPadrao: '10' }), 201);
   assert.ok(c1.acesso.senha, 'a senha gerada aparece uma vez');
+  assert.equal(c1.email.enviado, false, 'sem SMTP configurado o e-mail não sai');
+  assert.match(c1.email.motivo, /configurado/);
+  assert.match(c1.acesso.link, /\/revenda\/$/);
   const c2 = await ok(P('POST', '/api/platform/parceiros', { tipo: 'pj', nome: 'Beto Representações Ltda', documento: '11.222.333/0001-81', login: 'beto.rep', senha: 'senha-do-beto-123', mustChange: false }), 201);
   assert.equal(c2.acesso.senha, null);
   assert.equal((await P('POST', '/api/platform/parceiros', { nome: 'Dup', login: 'ana.vendas' })).status, 409, 'login repetido');
@@ -173,6 +176,31 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   assert.ok(Array.isArray(dash.listas.indicacoes) && Array.isArray(dash.listas.vencidas));
   assert.equal((await R.api('GET', '/api/platform/dashboard')).status, 403, 'a revenda não abre o Dashboard da plataforma');
   assert.equal((await A('GET', '/api/platform/dashboard')).status, 401, 'nem o parceiro');
+
+  // 9c) ENTRAR COMO o parceiro sem a senha (superadmin): vale mesmo com a senha provisória pendente; não troca a senha dele
+  const nsBeto = await ok(P('POST', `/api/platform/parceiros/${c2.parceiro.id}/senha`, {}));
+  assert.equal(nsBeto.email.enviado, false);
+  const ent = await ok(P('POST', `/api/platform/parceiros/${c2.parceiro.id}/entrar`, {}));
+  assert.equal(ent.url, '/revenda/#entrar');
+  const E = (m, u, b) => anon(m, u, b, auth(ent.token));
+  const meE = await ok(E('GET', '/api/parceiro/me'));
+  assert.equal(meE.superadmin, true);
+  assert.equal(meE.parceiro.mustChange, false);
+  assert.equal((await ok(E('GET', '/api/parceiro/painel'))).negocios[0].clienteNome, 'Clínica Sorriso', 'vê o painel do Beto');
+  assert.equal((await E('POST', '/api/parceiro/me/senha', { atual: 'x', nova: 'outra-senha-qualquer-1' })).status, 403);
+  assert.equal((await R.api('POST', `/api/platform/parceiros/${c2.parceiro.id}/entrar`, {})).status, 403, 'a revenda não entra como parceiro');
+  assert.equal((await A('POST', `/api/platform/parceiros/${c2.parceiro.id}/entrar`, {})).status, 401);
+  // entrar no painel da revenda sem senha (a rota que o botão usa)
+  const imp = await ok(P('POST', `/api/platform/tenants/${R.id}/impersonate`, {}));
+  assert.equal((await api(s.base, imp.token)('GET', '/api/me')).status, 200);
+
+  // 9d) o e-mail (SMTP em Integrações): a senha não volta; servidor fora do ar = não enviado, com o motivo
+  const cfg = await ok(P('PUT', '/api/platform/email', { host: '127.0.0.1', port: 1, user: 'u', pass: 'segredo-do-smtp', from: 'nao-responda@exemplo.com' }));
+  assert.equal(cfg.senhaGuardada, true); assert.equal(cfg.pronto, true);
+  assert.ok(!JSON.stringify(await ok(P('GET', '/api/platform/email'))).includes('segredo-do-smtp'), 'a senha do SMTP nunca volta');
+  const tst = await ok(P('POST', '/api/platform/email/testar', { para: 'eu@exemplo.com' }));
+  assert.equal(tst.enviado, false); assert.match(tst.motivo, /recusou/);
+  assert.equal((await R.api('PUT', '/api/platform/email', { host: 'x' })).status, 403);
 
   // 10) desativar: o parceiro não entra mais e os links param
   await ok(P('PATCH', `/api/platform/parceiros/${c1.parceiro.id}`, { ativo: false }));

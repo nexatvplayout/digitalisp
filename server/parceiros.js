@@ -21,6 +21,7 @@ import * as T from './tenancy.js';
 import { clientIp } from './clientip.js';
 import { createLimiter } from './ratelimit.js';
 import * as C from './parceiros-core.js';
+import { enviar, emailDeAcesso } from './email.js';
 
 const { fail } = T;
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -40,6 +41,7 @@ const randomPassword = () => {
 const LOCK_AFTER = 5;
 const LOCK_MS = 5 * 60 * 1000;
 const SESSION_MS = 7 * 24 * 3600 * 1000; // o parceiro usa no celular: uma semana
+const ENTRAR_MS = 3600 * 1000; // o superadmin entrando como o parceiro (sem senha): 1 hora
 
 // sessões próprias do parceiro: outra chave (um token da revenda ou da equipe nunca vale aqui, e vice-versa)
 const sessions = createSessions(createHmac('sha256', config.sessionSecret || randomBytes(32).toString('hex')).update('parceiros-comerciais').digest('hex'));
@@ -141,6 +143,7 @@ async function parceiroDoToken(req) {
   if (!s) return null;
   const p = await db.get('SELECT * FROM isp_parceiro WHERE id = ?', [s.uid]);
   if (!p || !Number(p.ativo) || Number(p.token_ver) !== Number(s.ver)) return null;
+  if (s.imp != null) p.imp = s.imp; // o superadmin entrou como o parceiro (sem a senha dele)
   return p;
 }
 const emitir = (p) => ({ token: sessions.issue({ id: Number(p.id), ver: Number(p.token_ver) }, { ttlMs: SESSION_MS }), expiresAt: Date.now() + SESSION_MS });
@@ -165,6 +168,20 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
       Object.assign(p, f);
     }
     return p;
+  };
+  // o endereço do painel do parceiro que vai no e-mail: o do site (CANONICAL_HOST) ou o deste pedido
+  const painelUrl = (req) => (config.platform?.canonicalHost ? `https://${config.platform.canonicalHost}/revenda/` : `${req.protocol}://${req.get('host')}/revenda/`);
+  /** Manda o acesso (link, login e senha provisória) por e-mail. Nunca falha o cadastro: devolve { enviado, para, motivo }. */
+  const mandarAcesso = async (req, p, senha, novo) => {
+    const tipoDoc = p.tipo === 'pj' ? 'CNPJ' : 'CPF';
+    const m = emailDeAcesso({
+      nome: p.fantasia || p.nome, link: painelUrl(req), login: p.login, senha,
+      titulo: novo ? 'Seu acesso de parceiro DIGITAL ISP' : 'Sua nova senha de parceiro DIGITAL ISP',
+      intro: novo ? 'Seu cadastro de parceiro comercial DIGITAL ISP está pronto. No painel você indica clientes, acompanha as comissões e abre a demonstração para os seus clientes.' : 'Uma nova senha provisória foi gerada para o seu acesso de parceiro.',
+      linhas: novo ? [['Nome', p.nome], [tipoDoc, p.documento], ['Telefone', p.telefone], ['Chave PIX', p.pix_chave], ['Comissão padrão', p.comissao_padrao != null ? `${String(p.comissao_padrao).replace('.', ',')}%` : '']] : [],
+    });
+    const r = await enviar({ para: p.email, assunto: m.assunto, texto: m.texto, html: m.html });
+    return { ...r, para: p.email || null, link: painelUrl(req) };
   };
   const estadoDe = (p) => { let e = {}; try { e = JSON.parse(p.demo_estado || '{}') || {}; } catch { /* estragado */ } return { ...C.limparEstadoDemo(e, {}), v: Number(e.v) || 0, em: Number(e.em) || 0 }; };
 
@@ -225,8 +242,10 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const t = now();
     const cols = { ...f, login, senha_hash: await hashPassword(senha), must_change: b.mustChange === false ? 0 : 1, created_at: t, updated_at: t, demo_token: novoToken(), controle_token: novoToken(), demo_estado: '{}' };
     const id = await db.insert(`INSERT INTO isp_parceiro(${Object.keys(cols).join(',')}) VALUES(${Object.keys(cols).map(() => '?').join(',')})`, Object.values(cols));
-    aud(res, `cadastrou o parceiro comercial #${id} ${f.nome} (login ${login})`);
-    res.status(201).json({ parceiro: parceiroDto(await db.get('SELECT * FROM isp_parceiro WHERE id = ?', [id])), acesso: { login, senha: gerada ? senha : null, nota: gerada ? 'Senha gerada: mostrada só desta vez.' : 'Senha definida por você.' } });
+    const novo = await db.get('SELECT * FROM isp_parceiro WHERE id = ?', [id]);
+    const email = await mandarAcesso(req, novo, senha, true);
+    aud(res, `cadastrou o parceiro comercial #${id} ${f.nome} (login ${login}${email.enviado ? `; acesso enviado por e-mail` : ''})`);
+    res.status(201).json({ parceiro: parceiroDto(novo), acesso: { login, senha: gerada ? senha : null, link: email.link, nota: gerada ? 'Senha gerada: mostrada só desta vez.' : 'Senha definida por você.' }, email });
   }));
 
   r.get('/config', VER, ah(async (_req, res) => noStore(res).json({ contaDemo: await contaDemo() })));
@@ -268,8 +287,17 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const p = await parceiroOr404(req.params.id);
     const senha = randomPassword();
     await db.run('UPDATE isp_parceiro SET senha_hash = ?, must_change = 1, token_ver = token_ver + 1, falhas = 0, bloqueado_ate = NULL, updated_at = ? WHERE id = ?', [await hashPassword(senha), now(), p.id]);
-    aud(res, `gerou nova senha para o parceiro comercial #${p.id}`);
-    res.json({ login: p.login, senha });
+    const email = await mandarAcesso(req, p, senha, false);
+    aud(res, `gerou nova senha para o parceiro comercial #${p.id}${email.enviado ? ' (enviada por e-mail)' : ''}`);
+    res.json({ login: p.login, senha, link: email.link, email });
+  }));
+
+  // ENTRAR COMO o parceiro, sem a senha dele (o dono pediu): uma sessão de 1 hora, auditada; a senha provisória não trava
+  r.post('/:id/entrar', needsPlatform('platform.impersonate'), ah(async (req, res) => {
+    const p = await parceiroOr404(req.params.id);
+    if (!Number(p.ativo)) throw fail(409, 'O parceiro está inativo: ative antes de entrar.');
+    aud(res, `entrou no painel do parceiro comercial #${p.id} ${p.nome} (sem senha)`);
+    res.json({ token: sessions.issue({ id: Number(p.id), ver: Number(p.token_ver) }, { ttlMs: ENTRAR_MS, imp: req.user.id }), expiresAt: now() + ENTRAR_MS, url: '/revenda/#entrar' });
   }));
 
   r.post('/:id/links', EDIT, ah(async (req, res) => {
@@ -409,14 +437,15 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
   const LOGADO = ah(async (req, res, next) => {
     const p = await parceiroDoToken(req);
     if (!p) return res.status(401).json({ error: 'Sessão inválida. Entre novamente.' });
-    if (Number(p.must_change) && !req.path.startsWith('/me')) return res.status(403).json({ error: 'Troque a senha para continuar.', code: 'must_change' });
+    if (Number(p.must_change) && p.imp == null && !req.path.startsWith('/me')) return res.status(403).json({ error: 'Troque a senha para continuar.', code: 'must_change' });
     req.parceiro = p;
     next();
   });
 
-  P.get('/me', LOGADO, (req, res) => noStore(res).json({ parceiro: parceiroDto(req.parceiro) }));
+  P.get('/me', LOGADO, (req, res) => noStore(res).json({ parceiro: { ...parceiroDto(req.parceiro), ...(req.parceiro.imp != null ? { mustChange: false } : {}) }, superadmin: req.parceiro.imp != null }));
   P.post('/me/senha', LOGADO, ah(async (req, res) => {
     const p = req.parceiro;
+    if (p.imp != null) throw fail(403, 'Você entrou como superadmin: a senha é do parceiro e só ele troca.');
     if (!(await verifyPassword(String(req.body?.atual ?? ''), p.senha_hash))) throw fail(400, 'A senha atual não confere.');
     const nova = String(req.body?.nova ?? '');
     try { checkPasswordPolicy(nova, { username: p.login, production: config.production }); } catch (e) { throw fail(400, e.message); }

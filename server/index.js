@@ -24,6 +24,7 @@ import { bindContas, assertNovaTela, contaOf, clientesDe } from './contas.js';
 import { lerPermuta, telaNaPermuta } from './tvcorp-permuta.js'; // a PERMUTA: a propaganda obrigatória da revenda nas telas do cliente final
 import { mountRevenda } from './revenda.js';
 import { mountIntegracoes } from './integracoes.js';
+import { mountEmail } from './email.js'; // o envio de e-mail (SMTP configurado em Integrações): acesso de parceiros e revendas
 import { mountDominios, entradaDoDominio, urlPrincipal, abrirCaddyAsk } from './dominios.js';
 import { montarSiteFinal } from './site-final.js'; // o site de vendas ao cliente final (SITE_FINAL_HOSTS e /cliente-final/)
 import { mountQrcodes } from './qrcodes.js';
@@ -168,6 +169,7 @@ app.post('/api/me/logout', ah(async (req, res) => {
 
 mountPlataforma(app);
 mountIntegracoes(app, { needsPlatform });
+mountEmail(app, { needsPlatform });
 mountDominios(app, { needs, needsPlatform });
 // gerenciador de QR code (server/qrcodes.js): o QR dinâmico /q/<código>, a página do celular e as leituras
 mountQrcodes(app, {

@@ -168,7 +168,7 @@ export async function authenticate(req) {
     const tenant = await getTenant(t.tid);
     if (!tenant) return null;
     return {
-      ...u, tenantId: tenant.id, platform: false, impersonator: { id: u.id, username: u.username }, mustChange: false,
+      ...u, tenantId: tenant.id, platform: false, impersonator: { id: u.id, username: u.username, platform: Boolean(u.platform) }, mustChange: false,
       perms: new Set(PERM_IDS), channels: null, groups: [{ id: 0, name: 'Personificação (administrador do cliente)' }],
     };
   }

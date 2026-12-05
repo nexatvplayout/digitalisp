@@ -81,10 +81,47 @@ function cloudflareCard(c, again) {
     out);
 }
 
+/** E-mail (SMTP): o acesso dos parceiros e das revendas sai por aqui (server/email.js). A senha fica cifrada no servidor. */
+function emailCard(c, again) {
+  const i = (name, value, attrs = {}) => el('input', { name, value: value ?? '', ...attrs });
+  const host = i('host', c.host, { placeholder: 'smtp.seuprovedor.com.br' });
+  const port = i('port', String(c.port || 587), { type: 'number', min: 1, max: 65535, style: 'max-width:110px' });
+  const secure = el('select', { name: 'secure' }, el('option', { value: '0', text: 'STARTTLS (porta 587)', selected: !c.secure }), el('option', { value: '1', text: 'SSL direto (porta 465)', selected: c.secure }));
+  const user = i('user', c.user, { placeholder: 'usuário do SMTP', autocomplete: 'off' });
+  const pass = i('pass', '', { type: 'password', autocomplete: 'new-password', placeholder: c.senhaGuardada ? (c.senhaLegivel ? '•••••••• (salva; digite para trocar)' : 'A senha salva ficou ilegível: digite de novo') : 'senha do SMTP (fica cifrada no servidor)' });
+  const from = i('from', c.from, { placeholder: 'nao-responda@digitalisp.com.br' });
+  const fromName = i('fromName', c.fromName, { placeholder: 'DIGITAL ISP' });
+  const para = i('para', '', { type: 'email', placeholder: 'e-mail para receber o teste' });
+  const out = el('p', { class: 'small ig-res' });
+  const lab = (t, x) => el('label', { class: 'rv-f' }, el('span', { text: t }), x);
+  const salvar = guard(async () => {
+    const body = { host: host.value.trim(), port: Number(port.value), secure: secure.value === '1', user: user.value.trim(), from: from.value.trim(), fromName: fromName.value.trim() };
+    if (pass.value) body.pass = pass.value;
+    await api('/api/platform/email', { method: 'PUT', body });
+    pass.value = '';
+    toast('E-mail salvo.');
+    await again();
+  });
+  const testar = guard(async () => {
+    out.className = 'small ig-res'; out.textContent = 'Enviando…';
+    const r = await api('/api/platform/email/testar', { method: 'POST', body: { para: para.value.trim() } });
+    out.className = `small ig-res ${r.enviado ? 'ok' : 'bad'}`;
+    out.textContent = r.enviado ? `✓ Enviado para ${para.value.trim()}. Confira a caixa de entrada (e o spam).` : `✗ Não enviou: ${r.motivo}`;
+  });
+  return card(
+    el('div', { class: 'ig-head' }, el('h3', { text: 'E-mail (SMTP)' }), chip(c.pronto ? true : null, c.pronto ? 'configurado' : 'a configurar')),
+    el('p', { class: 'small dim', text: 'Usado para mandar o acesso (link, login e senha provisória) aos parceiros comerciais e às revendas no cadastro e na senha nova. Use os dados de SMTP do seu serviço de e-mail.' }),
+    el('div', { class: 'rv-grid2' }, lab('Servidor SMTP', host), lab('Porta', port), lab('Segurança', secure), lab('Usuário', user), lab('Senha', pass), lab('Remetente (e-mail)', from), lab('Nome do remetente', fromName)),
+    el('div', { class: 'pf-btns left' }, el('button', { type: 'button', class: 'btn small primary', text: 'Salvar', onclick: salvar })),
+    el('div', { class: 'pf-btns left' }, para, el('button', { type: 'button', class: 'btn small', text: 'Enviar e-mail de teste', onclick: testar })),
+    out);
+}
+
 export async function paintIntegracoes(root) {
   root.replaceChildren(el('p', { class: 'dim', text: 'Carregando…' }));
   const d = await api('/api/platform/integracoes');
   const cfc = await api('/api/platform/integracoes/cloudflare').catch(() => null);
+  const em = await api('/api/platform/email').catch(() => null);
   const again = () => paintIntegracoes(root);
   const fixas = d.fixas.map((f) => {
     const out = el('p', { class: 'small ig-res' });
@@ -103,7 +140,7 @@ export async function paintIntegracoes(root) {
     el('p', { class: 'small', text: p.nota })));
   root.replaceChildren(
     el('p', { class: 'dim', text: 'De onde vêm os dados que as telas mostram. As fontes abertas não precisam de chave; as que dependem de contrato aparecem como "a contratar".' }),
-    el('div', { class: 'ig-grid' }, climaCard(d.clima, again), cfc ? cloudflareCard(cfc, again) : null, ...fixas),
+    el('div', { class: 'ig-grid' }, em ? emailCard(em, again) : null, climaCard(d.clima, again), cfc ? cloudflareCard(cfc, again) : null, ...fixas),
     el('h3', { class: 'ig-sec', text: 'Armazenamento' }),
     el('div', { class: 'ig-grid' }, card(el('div', { class: 'ig-head' }, el('h3', { text: 'Arquivos das telas (imagens e vídeos)' }), chip(d.armazenamento.driver === 'r2', d.armazenamento.driver === 'r2' ? 'Cloudflare R2' : 'no servidor')), el('p', { class: 'small', text: d.armazenamento.nota }))),
     el('h3', { class: 'ig-sec', text: 'A contratar' }),

@@ -5,6 +5,7 @@
 import { el, guard, toast, tapi, put, f, opt, note, btn, btns, dialog, D } from './tvcorp-base.js';
 import { DEMO_LAYOUTS, ehLayoutDemo } from '../../shared/tvcorp-demos.js';
 import { usarDemo } from './tvcorp-demos.js';
+import { qrDesenho } from './tvcorp-qrcodes.js';
 
 const TEMPOS = [[10, '10 segundos'], [15, '15 segundos'], [20, '20 segundos'], [30, '30 segundos'], [45, '45 segundos'], [60, '1 minuto'], [120, '2 minutos'], [300, '5 minutos'], [600, '10 minutos'], [1800, '30 minutos'], [3600, '1 hora']];
 const tempoTexto = (s) => TEMPOS.find(([v]) => v === s)?.[1] || (s % 60 ? `${s} segundos` : `${s / 60} minutos`);
@@ -29,9 +30,18 @@ function secaoLink() {
     const abrir = btn('Abrir', () => window.open(url, '_blank', 'noopener'), 'small');
     const novo = btn(v.on ? 'Gerar novo link' : 'Ligar com um link novo', trocar('novo', v.on ? 'Gerar um link novo? O link atual para de funcionar na hora (quem já recebeu precisa do novo).' : null, 'Link novo pronto.'), 'small');
     const desligar = v.on ? btn('Desligar o link', trocar('desligar', 'Desligar o link? Quem tiver o endereço vê a mensagem de link desligado.', 'Link desligado.'), 'small danger') : null;
+    // o QR Code do link: a pessoa aponta a câmera do celular e abre a demonstração (pedido do dono)
+    const qr = v.on ? qrDesenho(url) : null;
+    if (qr) qr.setAttribute('style', 'width:180px;height:180px;display:block;border-radius:8px');
+    const baixarQr = qr ? btn('Baixar o QR Code', () => {
+      const img = new Image();
+      img.onload = () => { const c = document.createElement('canvas'); c.width = 1024; c.height = 1024; const g = c.getContext('2d'); g.imageSmoothingEnabled = false; g.drawImage(img, 0, 0, 1024, 1024); c.toBlob((b) => { if (!b) return; const a = el('a', { href: URL.createObjectURL(b), download: 'qr-demonstracao.png' }); document.body.append(a); a.click(); a.remove(); }, 'image/png'); };
+      img.src = URL.createObjectURL(new Blob([new XMLSerializer().serializeToString(qr)], { type: 'image/svg+xml' }));
+    }, 'small') : null;
     put(box,
       el('div', { class: 'pf-f' }, el('span', { text: 'Link para mostrar a qualquer pessoa' }), campo),
       btns(v.on ? copiar : null, v.on ? abrir : null, novo, desligar),
+      qr ? el('div', { class: 'pf-f', style: 'margin-top:10px' }, el('span', { text: 'QR Code: aponte a câmera do celular para abrir a demonstração' }), qr, btns(baixarQr)) : null,
       note(v.on
         ? 'Quem abrir o link vê a mesma demonstração das TVs, em tela cheia, no computador ou no celular, sem login: os mesmos layouts, trocando no mesmo tempo. O som começa desligado (botão na tela). Gerar novo link faz o atual parar de funcionar.'
         : 'O link está desligado: o endereço antigo não abre mais. Ligue com um link novo para mandar de novo.', 'small dim'));

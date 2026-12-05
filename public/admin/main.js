@@ -255,7 +255,9 @@ async function start() {
   state.urlPrincipal = S.conta?.urlPrincipal || null; // o domínio ativo dos links (marca própria); senão, o endereço de agora
   const aviso = $('#entrouComo');
   aviso.hidden = !S.conta?.impersonador;
-  if (S.conta?.impersonador) aviso.textContent = `Você está no painel do cliente ${state.me.tenant?.name || ''}, aberto pela revenda. Feche esta aba para voltar.`;
+  if (S.conta?.impersonador) aviso.textContent = S.conta.peloSuperadmin
+    ? `Você entrou como superadmin no painel de ${state.me.tenant?.name || ''} (sem senha, por 1 hora). Feche esta aba para voltar.`
+    : `Você está no painel do cliente ${state.me.tenant?.name || ''}, aberto pela revenda. Feche esta aba para voltar.`;
   $('#who').textContent = S.kind === 'plataforma'
     ? `${state.me.name || state.me.username} · equipe DIGITAL ISP`
     : `${state.me.name || state.me.username} · ${state.me.tenant?.name || ''}`;

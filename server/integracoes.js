@@ -34,7 +34,6 @@ const FIXAS = [
 /** O que ainda depende de contrato ou de conta do dono (aparece como "a contratar"). */
 const PENDENTES = [
   { id: 'cobranca', nome: 'Boleto e Pix', usa: 'Cobrança automática das revendas e dos clientes finais', nota: 'Escolher o provedor (Asaas, Efí, Mercado Pago, banco) e criar a conta. Hoje a cobrança é marcada à mão ("por fora").' },
-  { id: 'email', nome: 'E-mail', usa: 'Recuperar senha e avisos por e-mail', nota: 'Precisa de um serviço de envio (SMTP) com o domínio digitalisp.com.br.' },
 ];
 
 function radiosInfo() {

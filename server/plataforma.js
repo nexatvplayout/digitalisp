@@ -19,6 +19,7 @@ const tiposTopo = async () => new Map((await db.all("SELECT tenant_id, tipo FROM
 const TIPO_OK = (v) => (v === 'final' ? 'final' : 'revenda');
 import { contasComPrefeitura, ligarPrefeitura } from './prefeitura-contas.js';
 import { contasComMarca, ligarMarca } from './marca-contas.js'; // a marca própria (logo e domínio da conta), conta por conta
+import { enviar, emailDeAcesso } from './email.js'; // o acesso da revenda por e-mail (SMTP em Integrações)
 import { demoLigada, ligarDemo } from './demo-contas.js'; // os layouts de demonstração, só nas contas ligadas // o módulo Prefeitura, conta por conta
 
 const { fail } = T;
@@ -219,8 +220,14 @@ export function mountPlataforma(app) {
       T.invalidateTenants();
       throw err;
     }
-    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''})`);
-    res.status(201).json({
+    // o acesso por e-mail (o login é o e-mail de contato): link, login e a senha provisória
+    const link = config.platform.canonicalHost ? `https://${config.platform.canonicalHost}/admin/` : `${req.protocol}://${req.get('host')}/admin/`;
+    const m = emailDeAcesso({ nome: text(b.contactName, 80) || name, titulo: 'Seu acesso ao DIGITAL ISP', link, login: adminUsername, senha: adminPassword,
+      intro: `O cadastro ${tipo === 'final' ? 'da sua empresa' : 'da sua revenda'} no DIGITAL ISP está pronto. Entre no painel para cadastrar as telas${tipo === 'final' ? '' : ' e os seus clientes'}.`,
+      linhas: [['Empresa', name], ['Documento', doc.document], ['Plano', plan.name]] });
+    const email = { ...(await enviar({ para: contactEmail || (EMAIL.test(adminUsername) ? adminUsername : ''), assunto: m.assunto, texto: m.texto, html: m.html })), link };
+    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''}${email.enviado ? '; acesso enviado por e-mail' : ''})`);
+    res.status(201).json({ email,
       tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo, marcaPropria: (await contasComMarca()).has(Number(id)) },
       admin: { username: adminUsername, password: generated ? adminPassword : null, mustChange: b.mustChange !== false, note: generated ? 'Senha gerada: mostrada só desta vez.' : 'Senha definida por você.' },
     });
@@ -328,8 +335,11 @@ export function mountPlataforma(app) {
     const password = randomPassword();
     await access.resetPassword(u.id, password, { mustChange: true }, t.id);
     if (!u.active) await db.run('UPDATE users SET active = 1 WHERE id = ?', [u.id]);
-    aud(res, t.id, `gerou nova senha para a revenda ${t.slug}`);
-    res.json({ login: u.username, senha: password });
+    const link = config.platform.canonicalHost ? `https://${config.platform.canonicalHost}/admin/` : `${req.protocol}://${req.get('host')}/admin/`;
+    const m = emailDeAcesso({ nome: t.contact_name || t.name, titulo: 'Sua nova senha do DIGITAL ISP', link, login: u.username, senha: password, intro: 'Uma nova senha provisória foi gerada para o seu acesso ao painel.' });
+    const email = { ...(await enviar({ para: t.contact_email || (EMAIL.test(u.username) ? u.username : ''), assunto: m.assunto, texto: m.texto, html: m.html })), link };
+    aud(res, t.id, `gerou nova senha para a revenda ${t.slug}${email.enviado ? ' (enviada por e-mail)' : ''}`);
+    res.json({ login: u.username, senha: password, email });
   }));
 
   /* ------------------------------------------------------------------ perfis de funcionalidades e planos das revendas */
