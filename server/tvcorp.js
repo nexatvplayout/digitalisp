@@ -1404,6 +1404,8 @@ export function createTvcorp({
 
   return {
     mount, mountPanel, mountOffice, mountApi,
+    /** A demonstração de uma conta (os layouts com o conteúdo, sem dados da conta): o par de links dos parceiros comerciais. */
+    demoPublica,
     signageFor, recordPlays, summary, decide, prune, dropOffice, forgetData,
     /** O arquivo do contrato ({ url, sha256, bytes }) de uma imagem da biblioteca, ou null (pendente, apagada, outro cliente). */
     mediaFileFor: async (tenantId, mediaId, req = null) => imageFile((await load(tenantId)).media, mediaId, req),

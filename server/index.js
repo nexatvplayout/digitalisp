@@ -17,6 +17,7 @@ import { storage, readInput, isUrl } from './storage.js';
 import { clientIp } from './clientip.js';
 import { clock } from './ntp.js';
 import { mountPlataforma } from './plataforma.js';
+import { mountParceiros } from './parceiros.js'; // parceiros comerciais: indicam clientes e ganham comissão (painel em /parceiro/)
 import { mountGuia } from './guia.js';
 import { mountEnderecos } from './enderecos.js';
 import { bindContas, assertNovaTela, contaOf, clientesDe } from './contas.js';
@@ -328,6 +329,7 @@ app.post(['/api/tvcorp/rede/keys', '/api/prefeitura/keys'], needs('tvcorp.manage
 telas.mount(app, { needs });
 mountEnderecos(app, { needs, signedIn, ah, geocodeAddress: telasGeocoder.find }); // CEP, ponto no mapa e endereço da unidade (server/enderecos.js)
 tvcorp.mount(app, { needs });
+mountParceiros(app, { demoPublica: tvcorp.demoPublica }); // o superadmin, o painel do parceiro e o par de links demonstração + controle
 mountMunicipio(app, { telas, needs, needsPlatform, ah }); // o município da prefeitura: só a plataforma e a revenda dela trocam ou tiram (server/prefeitura.js)
 const tvcorpApiKey = ah(async (req, res, next) => {
   const tok = /^Bearer ([A-Za-z0-9_-]{32,64})$/.exec(req.get('authorization') || '')?.[1];
@@ -455,6 +457,11 @@ app.use('/tvcorp', express.static(pub('tvcorp'), { maxAge: cacheAge }));
 const demoHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
 app.get(['/demo/:token', '/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
 app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
+// PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em /parceiro/, a demonstração dele (a mesma página do link
+// público, lendo /api/parceiro-demo/<token>) e o controle no celular (/parceiro/controle/<token>)
+app.get(['/parceiro/demo/:token', '/parceiro/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
+app.get(['/parceiro/controle/:token', '/parceiro/controle/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('parceiro/controle.html')));
+app.use('/parceiro', express.static(pub('parceiro'), { setHeaders: noCache, index: 'index.html' }));
 // o site de vendas ao cliente final (site-final/): na raiz dos endereços de SITE_FINAL_HOSTS e, como prévia fora das buscas, em
 // /cliente-final/ (server/site-final.js). Antes do site/ e da entrada do domínio próprio; /admin, /api etc. já ficaram acima
 montarSiteFinal(app, { maxAge: cacheAge });

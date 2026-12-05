@@ -104,6 +104,8 @@ const VIEWS = {
   planos: { area: 'plataforma', load: async () => (await plat()).paintPlanos($('#plPanel')) },
   integracoes: { area: 'plataforma', load: async () => (await import('./views/integracoes.js')).paintIntegracoes($('#igPanel')) },
   cobrancas: { area: 'plataforma', load: async () => (await plat()).paintCobrancas($('#cbPanel')) },
+  // agentes comerciais (PF ou PJ) que indicam clientes e ganham a % de cada negócio (views/parceiros.js, server/parceiros.js)
+  parceiros: { area: 'plataforma', load: async () => (await import('./views/parceiros.js')).paintParceiros($('#pcPanel')) },
   mapa: { area: 'plataforma', load: async () => (await plat()).paintMapa($('#mpPanel')), leave: async () => (await plat()).leaveMapa() },
   dominios: { area: ['revenda', 'cliente'], load: async () => (await import('./views/dominios.js')).paintDominios($('#dmPanel')) },
   conta: { area: null, load: () => paintConta() },

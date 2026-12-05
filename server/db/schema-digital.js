@@ -179,5 +179,79 @@ CREATE TABLE IF NOT EXISTS isp_noticia_oculta (
   criado_em  ${big} NOT NULL,
   PRIMARY KEY (feed_id, chave)
 );
+-- PARCEIROS COMERCIAIS (server/parceiros.js): agentes comerciais (PF ou PJ) que indicam clientes e ganham comissão.
+-- Não é a revenda (tenant): o parceiro tem login próprio (fora de users) e só vê os negócios que indicou.
+CREATE TABLE IF NOT EXISTS isp_parceiro (
+  id              ${id},
+  tipo            TEXT NOT NULL DEFAULT 'pf',
+  nome            TEXT NOT NULL,
+  fantasia        TEXT NOT NULL DEFAULT '',
+  documento       TEXT,
+  documento_tipo  TEXT,
+  email           TEXT NOT NULL DEFAULT '',
+  telefone        TEXT NOT NULL DEFAULT '',
+  uf              TEXT NOT NULL DEFAULT '',
+  municipio       TEXT NOT NULL DEFAULT '',
+  pix_tipo        TEXT NOT NULL DEFAULT '',
+  pix_chave       TEXT NOT NULL DEFAULT '',
+  banco           TEXT NOT NULL DEFAULT '',
+  comissao_padrao ${real},
+  ativo           INTEGER NOT NULL DEFAULT 1,
+  login           TEXT NOT NULL UNIQUE,
+  senha_hash      TEXT NOT NULL,
+  token_ver       INTEGER NOT NULL DEFAULT 1,
+  must_change     INTEGER NOT NULL DEFAULT 1,
+  falhas          INTEGER NOT NULL DEFAULT 0,
+  bloqueado_ate   ${big},
+  last_login      ${big},
+  demo_token      TEXT,
+  controle_token  TEXT,
+  demo_estado     TEXT NOT NULL DEFAULT '{}',
+  obs             TEXT NOT NULL DEFAULT '',
+  created_at      ${big} NOT NULL,
+  updated_at      ${big} NOT NULL DEFAULT 0
+);
+-- cada cliente indicado (o negócio): a % é do dono, negócio por negócio; tenant_id = a conta criada para o cliente
+CREATE TABLE IF NOT EXISTS isp_parceiro_negocio (
+  id               ${id},
+  parceiro_id      ${big} NOT NULL REFERENCES isp_parceiro(id) ON DELETE CASCADE,
+  tenant_id        ${big},
+  cliente_nome     TEXT NOT NULL,
+  cliente_tipo     TEXT NOT NULL DEFAULT 'pj',
+  documento        TEXT,
+  contato          TEXT NOT NULL DEFAULT '',
+  telefone         TEXT NOT NULL DEFAULT '',
+  email            TEXT NOT NULL DEFAULT '',
+  uf               TEXT NOT NULL DEFAULT '',
+  municipio        TEXT NOT NULL DEFAULT '',
+  segmento         TEXT NOT NULL DEFAULT '',
+  telas_previstas  INTEGER NOT NULL DEFAULT 1,
+  mensalidade_cents ${big},
+  comissao_pct     ${real},
+  comissao_modo    TEXT NOT NULL DEFAULT 'recorrente',
+  status           TEXT NOT NULL DEFAULT 'lead',
+  obs_parceiro     TEXT NOT NULL DEFAULT '',
+  obs_interna      TEXT NOT NULL DEFAULT '',
+  origem           TEXT NOT NULL DEFAULT 'parceiro',
+  created_at       ${big} NOT NULL,
+  updated_at       ${big} NOT NULL DEFAULT 0
+);
+CREATE INDEX IF NOT EXISTS isp_parceiro_negocio_p ON isp_parceiro_negocio(parceiro_id);
+-- os pagamentos do cliente (confirmado) e o repasse ao parceiro; a % fica congelada no lançamento
+CREATE TABLE IF NOT EXISTS isp_parceiro_lancamento (
+  id               ${id},
+  negocio_id       ${big} NOT NULL REFERENCES isp_parceiro_negocio(id) ON DELETE CASCADE,
+  parceiro_id      ${big} NOT NULL REFERENCES isp_parceiro(id) ON DELETE CASCADE,
+  referencia       TEXT NOT NULL,
+  valor_pago_cents ${big} NOT NULL,
+  comissao_pct     ${real} NOT NULL,
+  comissao_cents   ${big} NOT NULL,
+  pago_em          ${big},
+  repassado_em     ${big},
+  obs              TEXT NOT NULL DEFAULT '',
+  created_at       ${big} NOT NULL,
+  created_by       TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS isp_parceiro_lanc_p ON isp_parceiro_lancamento(parceiro_id);
 `;
 }

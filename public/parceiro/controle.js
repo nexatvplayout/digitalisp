@@ -1,0 +1,59 @@
+// DIGITAL ISP · o CONTROLE da demonstração (/parceiro/controle/<token>): o parceiro comercial, no celular, escolhe o que a
+// tela de demonstração do cliente mostra (server/parceiros.js, PUT /api/parceiro-controle/<token>). A tela confere a cada 2 s.
+import { el, aviso, qrSvg, copiar, whatsapp } from './comum.js';
+
+const token = decodeURIComponent(location.pathname.split('/').filter(Boolean)[2] || '');
+const API = `/api/parceiro-controle/${encodeURIComponent(token)}`;
+const box = document.getElementById('ct');
+let D = null;
+
+async function carregar() {
+  const r = await fetch(API, { cache: 'no-store', credentials: 'omit' });
+  const j = await r.json().catch(() => ({}));
+  if (!r.ok) { box.replaceChildren(el('h1', { text: 'Controle da demonstração' }), el('p', { class: 'pc-erro', text: j.error || 'Link indisponível.' })); return; }
+  D = j; pintar();
+}
+async function mandar(mud) {
+  try {
+    const r = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...D.estado, ...mud }), credentials: 'omit' });
+    const j = await r.json().catch(() => ({}));
+    if (!r.ok) throw new Error(j.error || 'Não deu para mandar.');
+    D.estado = j.estado; pintar(); aviso('Enviado para a tela.');
+  } catch (ex) { aviso(ex.message); }
+}
+
+function pintar() {
+  const e = D.estado; const ls = D.layouts || [];
+  const atual = ls.findIndex((l) => Number(l.id) === Number(e.layoutId));
+  const passo = (d) => { const i = atual < 0 ? 0 : (atual + d + ls.length) % ls.length; if (ls[i]) mandar({ modo: 'fixo', layoutId: ls[i].id }); };
+  const cliente = el('input', { value: e.cliente || '', placeholder: 'Ex.: Padaria Pão Quente', maxlength: '80' });
+  const seg = el('select', {}, ...[10, 15, 20, 30, 45, 60].map((s) => el('option', { value: String(s), text: `${s} s`, selected: Number(e.seconds) === s })));
+  seg.addEventListener('change', () => mandar({ seconds: Number(seg.value) }));
+  box.replaceChildren(...[
+    el('h1', { text: 'Controle da demonstração' }),
+    el('p', { class: 'pc-dim', text: `${D.parceiro}: o que você tocar aqui aparece na tela da demonstração em até 2 segundos.` }),
+    el('div', { class: 'ct-grande' },
+      el('button', { type: 'button', text: '◀ Anterior', onclick: () => passo(-1) }),
+      el('button', { type: 'button', text: 'Automático', 'aria-pressed': String(e.modo === 'auto'), onclick: () => mandar({ modo: 'auto' }) }),
+      el('button', { type: 'button', text: 'Próximo ▶', onclick: () => passo(1) })),
+    el('label', {}, 'Troca automática a cada', seg),
+    el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
+      el('label', {}, 'Nome do cliente na faixa da tela', cliente),
+      el('button', { class: 'pc-primario', type: 'button', text: 'Mostrar o nome', onclick: () => mandar({ cliente: cliente.value }) })),
+    el('h3', { text: `Layouts (${ls.length})` }),
+    el('div', { class: 'ct-layouts' }, ...ls.map((l) => el('button', {
+      type: 'button', 'aria-pressed': String(e.modo === 'fixo' && Number(e.layoutId) === Number(l.id)), onclick: () => mandar({ modo: 'fixo', layoutId: l.id }),
+    }, el('span', { text: l.name }), el('span', { class: 'pc-dim', text: l.orientation === 'port' ? 'em pé' : 'deitado' })))),
+    ls.length ? null : el('p', { class: 'pc-dim', text: 'Nenhum layout na demonstração ainda. Avise a DIGITAL ISP.' }),
+    D.demo ? el('div', { class: 'pc-card', style: 'display:grid;gap:10px' },
+      el('h2', { text: 'Link da demonstração (para a TV do cliente)' }),
+      el('div', { class: 'pc-url', text: D.demo }), qrSvg(D.demo),
+      el('div', { class: 'pc-acoes' },
+        el('a', { class: 'pc-sec', href: D.demo, target: '_blank', rel: 'noopener', text: 'Abrir' }),
+        el('button', { class: 'pc-sec', type: 'button', text: 'Copiar', onclick: () => copiar(D.demo) }),
+        el('a', { class: 'pc-sec', href: whatsapp(`Veja como ficam as telas da sua empresa com a DIGITAL ISP: ${D.demo}`), target: '_blank', rel: 'noopener', text: 'WhatsApp' }))) : null,
+  ].filter(Boolean));
+}
+
+if (!token) box.replaceChildren(el('p', { class: 'pc-erro', text: 'Link de controle incompleto.' }));
+else carregar();

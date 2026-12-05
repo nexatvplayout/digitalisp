@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="theme-color" content="#0b0d12">
+  <title>DIGITAL ISP · Parceiro comercial</title>
+  <!-- DIGITAL ISP · o painel do PARCEIRO COMERCIAL (server/parceiros.js): quem indica clientes e ganha comissão. Login próprio,
+       bom no celular: clientes indicados, telas, estimado × confirmado, extrato, material de divulgação e o par de links da
+       demonstração (a tela simulada para o cliente e o controle no celular). -->
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="parceiro.css">
+</head>
+<body>
+  <main id="entrar" class="pc-entrar" hidden>
+    <form id="fLogin" class="pc-card pc-login" autocomplete="on">
+      <img src="/marca/svg/logo-horizontal-branco.svg" alt="DIGITAL ISP" class="pc-logo">
+      <h1>Parceiro comercial</h1>
+      <label>Login<input name="login" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+      <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
+      <button class="pc-primario" type="submit">Entrar</button>
+      <p class="pc-erro" id="loginErro" hidden></p>
+      <p class="pc-dim">Ainda não é parceiro? Fale com a DIGITAL ISP.</p>
+    </form>
+  </main>
+
+  <main id="trocar" class="pc-entrar" hidden>
+    <form id="fTrocar" class="pc-card pc-login">
+      <h1>Crie sua senha</h1>
+      <p class="pc-dim">É o seu primeiro acesso (ou a senha foi trocada pela DIGITAL ISP). Escolha uma senha só sua.</p>
+      <label>Senha atual (a que você recebeu)<input name="atual" type="password" autocomplete="current-password" required></label>
+      <label>Nova senha<input name="nova" type="password" autocomplete="new-password" required minlength="8"></label>
+      <button class="pc-primario" type="submit">Salvar e entrar</button>
+      <p class="pc-erro" id="trocarErro" hidden></p>
+    </form>
+  </main>
+
+  <div id="app" hidden>
+    <header class="pc-topo">
+      <img src="/marca/svg/logo-horizontal-branco.svg" alt="DIGITAL ISP" class="pc-logo-p">
+      <span id="quem" class="pc-quem"></span>
+      <button type="button" id="sair" class="pc-link">Sair</button>
+    </header>
+    <nav class="pc-abas" id="abas" aria-label="Seções">
+      <button type="button" data-aba="inicio" aria-current="page">Início</button>
+      <button type="button" data-aba="clientes">Clientes</button>
+      <button type="button" data-aba="extrato">Extrato</button>
+      <button type="button" data-aba="demo">Demonstração</button>
+      <button type="button" data-aba="material">Material</button>
+      <button type="button" data-aba="conta">Conta</button>
+    </nav>
+    <section id="conteudo" class="pc-conteudo"></section>
+  </div>
+  <div id="aviso" class="pc-aviso" role="status" hidden></div>
+  <script type="module" src="parceiro.js"></script>
+</body>
+</html>

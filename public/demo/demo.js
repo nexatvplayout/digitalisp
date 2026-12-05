@@ -3,14 +3,19 @@
 // tempo. Recarrega os dados a cada minuto. O desenho e os vídeos vêm do núcleo da prévia ao vivo (public/shared/tvcorp-palco.js).
 import { montarPalco } from '/shared/tvcorp-palco.js';
 
-const token = decodeURIComponent(location.pathname.split('/').filter(Boolean)[1] || '');
+// /demo/<token> (o link público da conta) ou /parceiro/demo/<token> (o link do PARCEIRO COMERCIAL, que o celular dele controla
+// pelo link de controle: rodízio automático ou um layout fixo, e o nome do cliente na faixa; server/parceiros.js)
+const partes = location.pathname.split('/').filter(Boolean);
+const PARCEIRO = partes[0] === 'parceiro';
+const token = decodeURIComponent(partes[PARCEIRO ? 2 : 1] || '');
+const API = PARCEIRO ? `/api/parceiro-demo/${encodeURIComponent(token)}` : `/api/demo-publica/${encodeURIComponent(token)}`;
 const palco = document.getElementById('palco');
 const msg = document.getElementById('msg');
 const barra = document.getElementById('barra');
 const bCheia = document.getElementById('cheia');
 const bSom = document.getElementById('som');
 const RECARREGAR_MS = 60_000;
-const TICKER = ['Demonstração DIGITAL ISP · aqui passa o texto rolante da sua empresa'];
+let TICKER = ['Demonstração DIGITAL ISP · aqui passa o texto rolante da sua empresa'];
 
 let dados = null; let skew = 0; let chaveAtual = ''; let atual = null; let som = false; let montando = false;
 
@@ -21,7 +26,7 @@ function parar() { try { atual?.parar(); } catch { /* já parou */ } atual = nul
 
 async function carregar() {
   try {
-    const r = await fetch(`/api/demo-publica/${encodeURIComponent(token)}`, { cache: 'no-store', credentials: 'omit' });
+    const r = await fetch(API, { cache: 'no-store', credentials: 'omit' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) {
       if (r.status === 429) return; // muitos pedidos: tenta de novo na próxima volta, com o que já tem
@@ -29,6 +34,7 @@ async function carregar() {
       return;
     }
     dados = j;
+    if (Array.isArray(j.ticker) && j.ticker.length) TICKER = j.ticker;
     if (Number.isFinite(Number(j.agora))) skew = Number(j.agora) - Date.now();
     document.title = j.nome ? `${j.nome} — Demonstração` : 'DIGITAL ISP — Demonstração';
     await passo();
@@ -39,6 +45,8 @@ async function carregar() {
 function daVez() {
   const ls = dados?.layouts || [];
   if (!ls.length) return null;
+  const c = dados.controle;
+  if (c?.modo === 'fixo' && c.layoutId) { const pos = ls.findIndex((l) => Number(l.id) === Number(c.layoutId)); if (pos >= 0) return { pos, l: ls[pos] }; }
   const s = Math.max(1, Number(dados.seconds) || 30) * 1000;
   const pos = Math.floor(Math.max(0, agora() - Number(dados.startedAt || 0)) / s) % ls.length;
   return { pos, l: ls[pos] };
@@ -48,7 +56,7 @@ async function passo() {
   if (!dados || montando) return;
   const v = daVez();
   if (!v) { parar(); mostrarMsg('Nenhum layout na demonstração ainda.'); return; }
-  const chave = `${v.pos}|${JSON.stringify(v.l)}`; // só remonta quando muda o layout (ou o conteúdo dele)
+  const chave = `${v.pos}|${TICKER[0]}|${JSON.stringify(v.l)}`; // só remonta quando muda o layout (ou o conteúdo dele)
   if (chave === chaveAtual) return;
   montando = true;
   try {
@@ -96,5 +104,15 @@ if (!token) mostrarMsg('Link de demonstração incompleto.');
 else {
   carregar();
   setInterval(carregar, RECARREGAR_MS);
+  // parceiro: o celular dele manda trocar; a tela confere o estado a cada 2 s e, se mudou, recarrega na hora
+  if (PARCEIRO) setInterval(async () => {
+    if (!dados) return;
+    try {
+      const r = await fetch(`${API}/estado`, { cache: 'no-store', credentials: 'omit' });
+      if (!r.ok) return;
+      const j = await r.json();
+      if (Number(j.controle?.v) !== Number(dados.controle?.v)) await carregar();
+    } catch { /* sem conexão: tenta de novo */ }
+  }, 2000);
   setInterval(() => { passo().catch(() => {}); }, 1000);
 }
