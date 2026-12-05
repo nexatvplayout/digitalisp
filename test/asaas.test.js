@@ -1,0 +1,332 @@
+// Asaas (server/asaas.js) com o Asaas SIMULADO: nenhum pedido sai para a internet (o fetch de verdade é trocado por um que
+// falha). Cobre a configuração cifrada (a chave nunca volta), o cliente criado ou achado pelo CPF/CNPJ, a cobrança com
+// boleto, Pix copia-e-cola e QR Code nas faturas da plataforma (avulsa e mensalidade), o cancelamento e o pagamento por fora
+// avisados ao Asaas, e o webhook com token: paga, vencida, cancelada, restaurada e estornada, cada evento uma vez só.
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import http from 'node:http';
+import express from 'express';
+import { tmpDir } from './helpers/tmp.js';
+
+process.env.DATA_DIR = tmpDir('nexa-asaas');
+process.env.SESSION_SECRET = 'segredo-do-teste-asaas-com-mais-de-32-letras';
+delete process.env.DATABASE_URL;
+delete process.env.PLATFORM_PUBLIC_URL;
+
+const { db } = await import('../server/db.js');
+const ASAAS = await import('../server/asaas.js');
+const { mountRevendas } = await import('../server/revendas.js');
+
+// nada de rede: o fetch global falha alto se alguém tentar
+const fetchDeVerdade = globalThis.fetch;
+globalThis.fetch = async (url) => { throw new Error(`rede proibida no teste: ${url}`); };
+
+/* ------------------------------------------------------------------ o Asaas simulado */
+const CHAVE = '$aact_hmlg_000MzkwODA2MWY2OGM3MWRlMDU2NWM3MzJlNzZmNGZhZGY6OmNoYXZlLWRlLXRlc3Rl';
+const fake = { calls: [], customers: new Map(), payments: new Map(), n: 0, semPix: false };
+ASAAS._trocarFetch(async (url, opts = {}) => {
+  const u = new URL(url);
+  const method = opts.method || 'GET';
+  const body = opts.body ? JSON.parse(opts.body) : null;
+  fake.calls.push({ method, base: u.origin, path: u.pathname.replace(/^\/v3/, ''), query: u.search, body, token: opts.headers?.access_token });
+  const json = (status, j) => new Response(JSON.stringify(j), { status, headers: { 'content-type': 'application/json' } });
+  if (opts.headers?.access_token !== CHAVE) return json(401, { errors: [{ code: 'invalid_access_token', description: 'A chave de API fornecida é inválida' }] });
+  if (u.origin !== 'https://api-sandbox.asaas.com') return json(404, { errors: [{ description: 'ambiente errado' }] });
+  const p = u.pathname.replace(/^\/v3/, '');
+  let m;
+  if (p === '/finance/balance') return json(200, { balance: 1234.5 });
+  if (p === '/customers' && method === 'GET') return json(200, { data: [...fake.customers.values()].filter((c) => c.cpfCnpj === u.searchParams.get('cpfCnpj')) });
+  if (p === '/customers' && method === 'POST') {
+    if (!body.cpfCnpj) return json(400, { errors: [{ description: 'O CPF/CNPJ é obrigatório' }] });
+    const c = { id: `cus_${++fake.n}`, deleted: false, ...body }; fake.customers.set(c.id, c); return json(200, c);
+  }
+  if ((m = /^\/customers\/([^/]+)$/.exec(p)) && method === 'POST') { const c = fake.customers.get(m[1]); if (!c) return json(404, { errors: [{ description: 'não encontrado' }] }); Object.assign(c, body); return json(200, c); }
+  if (p === '/payments' && method === 'POST') {
+    const id = `pay_${++fake.n}`;
+    const pay = { id, status: 'PENDING', ...body, invoiceUrl: `https://sandbox.asaas.com/i/${id}`, bankSlipUrl: `https://sandbox.asaas.com/b/pdf/${id}` };
+    fake.payments.set(id, pay); return json(200, pay);
+  }
+  if ((m = /^\/payments\/([^/]+)\/identificationField$/.exec(p))) return json(200, { identificationField: '23793381286000000012345678901234567890000010000', barCode: '2379' });
+  if ((m = /^\/payments\/([^/]+)\/pixQrCode$/.exec(p))) {
+    if (fake.semPix) return json(400, { errors: [{ description: 'Não há chave Pix cadastrada.' }] });
+    return json(200, { encodedImage: 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR4nGNgYGD4DwABBAEAwS2OUAAAAABJRU5ErkJggg==', payload: `00020101021226820014br.gov.bcb.pix2560${m[1]}5204000053039865802BR6304ABCD`, expirationDate: '2027-01-10 23:59:59' });
+  }
+  if ((m = /^\/payments\/([^/]+)$/.exec(p)) && method === 'DELETE') { if (!fake.payments.has(m[1])) return json(404, { errors: [{ description: 'não encontrada' }] }); fake.payments.get(m[1]).deleted = true; return json(200, { deleted: true, id: m[1] }); }
+  if ((m = /^\/payments\/([^/]+)\/receiveInCash$/.exec(p)) && method === 'POST') { fake.payments.get(m[1]).status = 'RECEIVED_IN_CASH'; return json(200, fake.payments.get(m[1])); }
+  return json(404, { errors: [{ description: `rota simulada inexistente: ${method} ${p}` }] });
+});
+const chamadas = (method, re) => fake.calls.filter((c) => c.method === method && re.test(c.path));
+
+/* ------------------------------------------------------------------ o servidor (só as rotas da cobrança) */
+const app = express();
+app.use(express.json());
+const needsPlatform = () => (req, _res, next) => { req.user = { id: 1, username: 'superadmin', platform: true }; next(); };
+ASAAS.mountAsaas(app, { needsPlatform });
+const r = express.Router();
+mountRevendas(r, { A: needsPlatform, ah: (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next), aud: () => {} });
+app.use('/api/platform', r);
+app.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message }));
+const server = http.createServer(app);
+await new Promise((ok) => server.listen(0, '127.0.0.1', ok));
+const base = `http://127.0.0.1:${server.address().port}`;
+test.after(() => { server.close(); globalThis.fetch = fetchDeVerdade; });
+
+const api = async (method, path, body, headers = {}) => {
+  const resp = await fetchDeVerdade(`${base}${path}`, { method, headers: { 'content-type': 'application/json', ...headers }, body: body ? JSON.stringify(body) : undefined });
+  const t = await resp.text();
+  let data = null; try { data = JSON.parse(t); } catch { data = t; }
+  return { status: resp.status, data };
+};
+
+/** Uma conta (revenda ou cliente direto) com a forma de cobrança. */
+async function conta(slug, { doc = '11222333000181', modo = 'sistema', email = `${slug}@exemplo.com.br`, whatsapp = '5521999089151' } = {}) {
+  const now = Date.now();
+  const id = await db.insert('INSERT INTO tenants(slug, name, status, contact_name, contact_email, created_at, updated_at, document, document_type, phone) VALUES(?,?,?,?,?,?,?,?,?,?)',
+    [slug, `Empresa ${slug}`, 'active', 'Ana Souza', email, now, now, doc, doc ? (doc.length === 11 ? 'cpf' : 'cnpj') : null, '2133334444']);
+  await db.run('INSERT INTO isp_revenda(tenant_id, fantasia, whatsapp, cobranca_modo, dia_vencimento, valor_cents) VALUES(?,?,?,?,?,?)', [id, `Fantasia ${slug}`, whatsapp, modo, 10, 15000]);
+  return id;
+}
+
+let tokenWebhook = '';
+const webhook = (ev, token = tokenWebhook) => api('POST', '/api/asaas/webhook', ev, token ? { 'asaas-access-token': token } : {});
+
+test('configuração: a chave fica cifrada, nunca volta, e o ambiente sai da própria chave', async () => {
+  const antes = await api('GET', '/api/platform/asaas');
+  assert.equal(antes.status, 200);
+  assert.equal(antes.data.pronto, false);
+  assert.equal(antes.data.chaveGuardada, false);
+  assert.match(antes.data.webhookUrl, /\/api\/asaas\/webhook$/);
+
+  // sem chave, gerar dá o recado de configurar (e não chama nada)
+  assert.equal((await api('POST', '/api/platform/asaas/testar')).data.ok, false);
+
+  assert.equal((await api('PUT', '/api/platform/asaas', { key: 'curta' })).status, 400);
+  const put = await api('PUT', '/api/platform/asaas', { key: CHAVE });
+  assert.equal(put.status, 200, JSON.stringify(put.data));
+  assert.equal(put.data.pronto, true);
+  assert.equal(put.data.ambiente, 'sandbox', 'chave _hmlg_ = sandbox');
+  assert.equal(put.data.chaveFim, CHAVE.slice(-4));
+  assert.equal(put.data.webhookTokenGuardado, true);
+  assert.ok(!JSON.stringify(put.data).includes(CHAVE), 'a chave não volta');
+  const guardado = (await db.get("SELECT value FROM settings WHERE key = 'asaas.config'")).value;
+  assert.ok(!guardado.includes(CHAVE) && !guardado.includes('aact'), 'a chave fica cifrada no banco');
+
+  // produção com chave de sandbox: avisa
+  const prod = await api('PUT', '/api/platform/asaas', { ambiente: 'producao' });
+  assert.equal(prod.data.chaveDoOutroAmbiente, true);
+  assert.equal((await api('PUT', '/api/platform/asaas', { ambiente: 'nuvem' })).status, 400);
+  assert.equal((await api('PUT', '/api/platform/asaas', { ambiente: 'sandbox' })).data.chaveDoOutroAmbiente, false);
+
+  const tk = await api('GET', '/api/platform/asaas/webhook-token');
+  assert.equal(tk.status, 200);
+  assert.match(tk.data.token, /^[A-Za-z0-9]{48}$/);
+  tokenWebhook = tk.data.token;
+  assert.ok(!guardado.includes(tokenWebhook), 'o token também fica cifrado');
+
+  const teste = await api('POST', '/api/platform/asaas/testar');
+  assert.equal(teste.data.ok, true, teste.data.message);
+  assert.match(teste.data.message, /sandbox.*R\$\s*1\.234,50/);
+  assert.ok(fake.calls.every((c) => c.base === 'https://api-sandbox.asaas.com' && c.token === CHAVE));
+});
+
+test('cobrança avulsa "pelo sistema": cliente no Asaas, boleto, Pix copia-e-cola e QR Code', async () => {
+  const tid = await conta('prov-um');
+  const f = await api('POST', '/api/platform/faturas', { tenantId: tid, descricao: 'Instalação de 10 telas', valorCents: 49990, vencimento: '2099-01-15' });
+  assert.equal(f.status, 201, JSON.stringify(f.data));
+  assert.equal(f.data.asaasErro, undefined);
+  assert.equal(f.data.modo, 'sistema');
+  assert.ok(f.data.asaas?.paymentId?.startsWith('pay_'));
+  assert.equal(f.data.link, f.data.asaas.invoiceUrl);
+  assert.ok(f.data.asaas.pixCopiaECola && f.data.asaas.linhaDigitavel && f.data.asaas.temQrCode);
+  assert.equal(f.data.asaas.pixQrCode, undefined, 'a lista não leva a imagem do QR Code');
+  assert.equal(f.data.asaasEmail?.enviado, false, 'sem SMTP configurado o e-mail não sai, mas a cobrança fica');
+
+  const cli = chamadas('POST', /^\/customers$/).at(-1).body;
+  assert.equal(cli.cpfCnpj, '11222333000181');
+  assert.equal(cli.name, 'Empresa prov-um');
+  assert.equal(cli.email, 'prov-um@exemplo.com.br');
+  assert.equal(cli.mobilePhone, '21999089151', 'o celular sem o 55');
+  assert.equal(cli.notificationDisabled, true, 'avisos do Asaas desligados de fábrica');
+  const pay = chamadas('POST', /^\/payments$/).at(-1).body;
+  assert.equal(pay.value, 499.9);
+  assert.equal(pay.dueDate, '2099-01-15');
+  assert.equal(pay.billingType, 'UNDEFINED', 'o pagador escolhe boleto, Pix ou cartão');
+  assert.equal(pay.externalReference, `fatura:${f.data.id}`);
+  assert.equal(pay.customer, cli.id ?? [...fake.customers.keys()].at(-1));
+
+  const det = await api('GET', `/api/platform/faturas/${f.data.id}/asaas`);
+  assert.equal(det.status, 200);
+  assert.match(det.data.pixQrCode, /^data:image\/png;base64,iVBOR/);
+  assert.match(det.data.pixCopiaECola, /^000201/);
+  assert.match(det.data.boletoUrl, /\/b\/pdf\//);
+
+  // a mesma fatura não gera duas vezes
+  assert.equal((await api('POST', `/api/platform/faturas/${f.data.id}/asaas`, {})).status, 409);
+
+  // a conta "por fora" não vai ao Asaas, a menos que se peça
+  const fora = await conta('prov-fora', { modo: 'fora', doc: '52998224725' });
+  const ff = await api('POST', '/api/platform/faturas', { tenantId: fora, valorCents: 1000, vencimento: '2099-02-01' });
+  assert.equal(ff.data.asaas, null);
+  assert.equal(ff.data.modo, 'fora');
+  const gerado = await api('POST', `/api/platform/faturas/${ff.data.id}/asaas`, {});
+  assert.equal(gerado.status, 200, JSON.stringify(gerado.data));
+  assert.equal(gerado.data.modo, 'sistema');
+  assert.equal(chamadas('POST', /^\/customers$/).at(-1).body.cpfCnpj, '52998224725', 'pessoa física pelo CPF');
+});
+
+test('sem CPF/CNPJ: a fatura fica, sem boleto, e o motivo volta', async () => {
+  const tid = await conta('prov-semdoc', { doc: null });
+  const f = await api('POST', '/api/platform/faturas', { tenantId: tid, valorCents: 5000, vencimento: '2099-03-01' });
+  assert.equal(f.status, 201);
+  assert.match(f.data.asaasErro, /CPF ou o CNPJ/);
+  assert.equal(f.data.modo, 'fora');
+  assert.equal(f.data.asaas, null);
+});
+
+test('vencimento no passado vai ao Asaas como hoje; Pix ausente vira aviso; o cliente é achado pelo CPF/CNPJ', async () => {
+  fake.semPix = true;
+  const tid = await conta('prov-dois', { doc: '11444777000161' });
+  fake.customers.set('cus_antigo', { id: 'cus_antigo', cpfCnpj: '11444777000161', deleted: false, name: 'Cadastro antigo' });
+  const antes = chamadas('POST', /^\/customers$/).length;
+  const f = await api('POST', '/api/platform/faturas', { tenantId: tid, valorCents: 2500, vencimento: '2020-01-10' });
+  fake.semPix = false;
+  assert.equal(f.status, 201, JSON.stringify(f.data));
+  assert.equal(chamadas('POST', /^\/customers$/).length, antes, 'não cria outro cliente com o mesmo CPF/CNPJ');
+  assert.equal(chamadas('POST', /^\/payments$/).at(-1).body.customer, 'cus_antigo');
+  assert.equal(fake.customers.get('cus_antigo').name, 'Empresa prov-dois', 'e atualiza os dados dele');
+  assert.notEqual(chamadas('POST', /^\/payments$/).at(-1).body.dueDate, '2020-01-10');
+  assert.equal(f.data.asaas.pixCopiaECola, null);
+  assert.match(f.data.asaas.aviso, /chave Pix/);
+  assert.equal(f.data.vencida, true);
+  // buscar de novo traz o Pix
+  const n = await api('GET', `/api/platform/faturas/${f.data.id}/asaas?atualizar=1`);
+  assert.match(n.data.pixCopiaECola, /^000201/);
+  assert.equal(n.data.aviso, null);
+});
+
+test('mensalidades do mês: as contas "pelo sistema" ganham a cobrança; o cliente do Asaas é reaproveitado', async () => {
+  await db.run("UPDATE isp_revenda SET cobranca_modo = 'fora'"); // só as duas abaixo
+  await db.run("UPDATE tenants SET status = 'canceled'");
+  const a = await conta('mes-a', { doc: '45723174000110' });
+  const b = await conta('mes-b', { doc: '27865757000102' });
+  await conta('mes-fora', { modo: 'fora', doc: '04252011000110' });
+  const g = await api('POST', '/api/platform/faturas/gerar-mes', { referencia: '2099-05' });
+  assert.equal(g.status, 200, JSON.stringify(g.data));
+  assert.equal(g.data.criadas.length, 3);
+  assert.equal(g.data.asaas.geradas, 2);
+  assert.deepEqual(g.data.asaas.erros, []);
+  const lista = (await api('GET', '/api/platform/faturas')).data.faturas.filter((f) => f.referencia === '2099-05');
+  assert.equal(lista.filter((f) => f.asaas).length, 2);
+  assert.equal(chamadas('POST', /^\/payments$/).at(-1).body.dueDate, '2099-05-10');
+  // uma avulsa para a mesma conta: o cliente já existe (nem busca nem cria de novo)
+  const nCli = chamadas('POST', /^\/customers/).length + chamadas('GET', /^\/customers/).length;
+  await api('POST', '/api/platform/faturas', { tenantId: a, valorCents: 700, vencimento: '2099-06-01' });
+  assert.equal(chamadas('POST', /^\/customers/).length + chamadas('GET', /^\/customers/).length, nCli);
+  // mudou o e-mail: atualiza no Asaas
+  await db.run('UPDATE tenants SET contact_email = ? WHERE id = ?', ['novo@mes-b.com.br', b]);
+  await api('POST', '/api/platform/faturas', { tenantId: b, valorCents: 700, vencimento: '2099-06-01' });
+  const upd = chamadas('POST', /^\/customers\/cus_/).at(-1);
+  assert.equal(upd.body.email, 'novo@mes-b.com.br');
+});
+
+test('cancelar e registrar o pagamento por fora avisam o Asaas', async () => {
+  const tid = await conta('prov-tres', { doc: '19131243000197' });
+  const f1 = (await api('POST', '/api/platform/faturas', { tenantId: tid, valorCents: 3000, vencimento: '2099-07-01' })).data;
+  const c = await api('POST', `/api/platform/faturas/${f1.id}/cancelar`, {});
+  assert.equal(c.status, 200);
+  assert.equal(c.data.status, 'cancelada');
+  assert.ok(chamadas('DELETE', new RegExp(`^/payments/${f1.asaas.paymentId}$`)).length === 1);
+  assert.equal(c.data.asaas.status, 'DELETED');
+
+  const f2 = (await api('POST', '/api/platform/faturas', { tenantId: tid, valorCents: 3000, vencimento: '2099-08-01' })).data;
+  const p = await api('POST', `/api/platform/faturas/${f2.id}/pagar`, { forma: 'Transferência' });
+  assert.equal(p.status, 200);
+  assert.equal(p.data.status, 'paga');
+  assert.equal(p.data.asaasErro, undefined);
+  const rc = chamadas('POST', new RegExp(`^/payments/${f2.asaas.paymentId}/receiveInCash$`));
+  assert.equal(rc.length, 1);
+  assert.equal(rc[0].body.value, 30);
+  assert.equal(rc[0].body.notifyCustomer, false);
+});
+
+test('webhook: token obrigatório; paga, vencida, cancelada, restaurada e estornada; cada evento uma vez', async () => {
+  const tid = await conta('prov-hook', { doc: '60701190000104' });
+  const mk = async (venc = '2099-09-10') => (await api('POST', '/api/platform/faturas', { tenantId: tid, valorCents: 15000, vencimento: venc })).data;
+  const f = await mk();
+  const pay = (over = {}) => ({ object: 'payment', id: f.asaas.paymentId, value: 150, billingType: 'PIX', status: 'RECEIVED', externalReference: `fatura:${f.id}`, paymentDate: '2099-09-08', clientPaymentDate: '2099-09-08', ...over });
+
+  assert.equal((await webhook({ id: 'evt_1', event: 'PAYMENT_RECEIVED', payment: pay() }, '')).status, 401);
+  assert.equal((await webhook({ id: 'evt_1', event: 'PAYMENT_RECEIVED', payment: pay() }, 'token-errado')).status, 401);
+  assert.equal((await db.get('SELECT status FROM isp_faturas WHERE id = ?', [f.id])).status, 'aberta');
+
+  const ok = await webhook({ id: 'evt_1', event: 'PAYMENT_RECEIVED', payment: pay() });
+  assert.equal(ok.status, 200, JSON.stringify(ok.data));
+  assert.equal(ok.data.resultado, 'paga');
+  const paga = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [f.id]);
+  assert.equal(paga.status, 'paga');
+  assert.equal(Number(paga.pago_valor_cents), 15000);
+  assert.equal(paga.pago_forma, 'Asaas · Pix');
+  assert.equal(new Date(Number(paga.pago_em)).toISOString().slice(0, 10), '2099-09-08');
+  assert.equal((await webhook({ id: 'evt_1', event: 'PAYMENT_RECEIVED', payment: pay() })).data.resultado, 'repetido');
+  assert.equal((await webhook({ id: 'evt_1b', event: 'PAYMENT_CONFIRMED', payment: pay({ status: 'CONFIRMED' }) })).data.resultado, 'já paga');
+
+  // estorno da paga
+  const est = await webhook({ id: 'evt_2', event: 'PAYMENT_REFUNDED', payment: pay({ status: 'REFUNDED' }) });
+  assert.equal(est.data.resultado, 'estornada');
+  assert.equal((await db.get('SELECT status FROM isp_faturas WHERE id = ?', [f.id])).status, 'estornada');
+  const est2 = (await api('GET', '/api/platform/faturas?status=estornada')).data.faturas;
+  assert.ok(est2.some((x) => x.id === f.id));
+
+  // vencida: o Asaas avisa e a lista mostra vencida (mesmo com o vencimento no futuro aqui)
+  const g = await mk('2099-10-10');
+  const pg = { id: g.asaas.paymentId, value: 150, billingType: 'BOLETO', externalReference: `fatura:${g.id}` };
+  assert.equal((await webhook({ id: 'evt_3', event: 'PAYMENT_OVERDUE', payment: { ...pg, status: 'OVERDUE' } })).data.resultado, 'vencida');
+  const naLista = (await api('GET', '/api/platform/faturas')).data.faturas.find((x) => x.id === g.id);
+  assert.equal(naLista.status, 'aberta');
+  assert.equal(naLista.vencida, true);
+  assert.equal(naLista.asaas.status, 'OVERDUE');
+
+  // apagada no Asaas: cancelada; restaurada: aberta de novo; confirmada por cartão: paga
+  assert.equal((await webhook({ id: 'evt_4', event: 'PAYMENT_DELETED', payment: { ...pg, status: 'OVERDUE', deleted: true } })).data.resultado, 'cancelada');
+  assert.equal((await db.get('SELECT status FROM isp_faturas WHERE id = ?', [g.id])).status, 'cancelada');
+  assert.equal((await webhook({ id: 'evt_5', event: 'PAYMENT_RESTORED', payment: { ...pg, status: 'OVERDUE' } })).data.resultado, 'aberta');
+  assert.equal((await webhook({ id: 'evt_6', event: 'PAYMENT_CONFIRMED', payment: { ...pg, billingType: 'CREDIT_CARD', status: 'CONFIRMED', confirmedDate: '2099-10-12' } })).data.resultado, 'paga');
+  const g2 = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [g.id]);
+  assert.equal(g2.pago_forma, 'Asaas · Cartão de crédito');
+  assert.match(g2.obs, /baixa automática pelo Asaas/);
+  // chargeback no cartão: estornada
+  assert.equal((await webhook({ id: 'evt_7', event: 'PAYMENT_CHARGEBACK_REQUESTED', payment: { ...pg, status: 'CHARGEBACK_REQUESTED' } })).data.resultado, 'estornada');
+
+  // cobrança que não é nossa: 200 (o Asaas não pausa a fila) e nada muda
+  const alheia = await webhook({ id: 'evt_8', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_de_outro_sistema', value: 10, externalReference: 'pedido-123' } });
+  assert.equal(alheia.status, 200);
+  assert.equal(alheia.data.resultado, 'cobrança desconhecida');
+  // pela referência quando o id ainda não foi gravado (externalReference fatura:N sem gateway)
+  const h = await mk('2099-11-10');
+  await db.run('DELETE FROM isp_asaas_cobranca WHERE fatura_id = ?', [h.id]);
+  await db.run('UPDATE isp_faturas SET gateway_id = NULL WHERE id = ?', [h.id]);
+  assert.equal((await webhook({ id: 'evt_9', event: 'PAYMENT_RECEIVED', payment: { id: 'pay_x', value: 150, billingType: 'BOLETO', externalReference: `fatura:${h.id}` } })).data.resultado, 'paga');
+
+  const evs = await db.all('SELECT evento_id FROM isp_asaas_evento');
+  assert.equal(evs.length, new Set(evs.map((e) => e.evento_id)).size);
+
+  // token novo: o antigo para de valer
+  await api('PUT', '/api/platform/asaas', { novoToken: true });
+  assert.equal((await webhook({ id: 'evt_10', event: 'PAYMENT_OVERDUE', payment: pg })).status, 401);
+  tokenWebhook = (await api('GET', '/api/platform/asaas/webhook-token')).data.token;
+  assert.equal((await webhook({ id: 'evt_10', event: 'PAYMENT_OVERDUE', payment: pg })).status, 200);
+});
+
+test('chave recusada pelo Asaas e chave apagada', async () => {
+  await api('PUT', '/api/platform/asaas', { key: '$aact_hmlg_outra-chave-que-o-asaas-nao-conhece-000000' });
+  const t = await api('POST', '/api/platform/asaas/testar');
+  assert.equal(t.data.ok, false);
+  assert.match(t.data.message, /recusou a chave/);
+  const apagou = await api('PUT', '/api/platform/asaas', { key: null });
+  assert.equal(apagou.data.pronto, false);
+  assert.equal(apagou.data.chaveGuardada, false);
+  const tid = await conta('prov-semchave', { doc: '33000167000101' });
+  const f = await api('POST', '/api/platform/faturas', { tenantId: tid, valorCents: 100, vencimento: '2099-12-01', asaas: true });
+  assert.equal(f.status, 201);
+  assert.match(f.data.asaasErro, /ainda não foi configurado/);
+});

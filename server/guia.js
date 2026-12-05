@@ -148,7 +148,7 @@ export async function guiaPlataforma() {
     { id: 'revenda', titulo: 'Primeira revenda', obrigatorio: true, feito: revendas > 0, conta: revendas, ir: '#revendas',
       texto: 'Cadastre o primeiro provedor: CNPJ, contato, endereço, plano e forma de cobrança. O e-mail vira o login dele.' },
     { id: 'cobranca', titulo: 'Primeira cobrança', obrigatorio: false, feito: faturas > 0, ir: '#cobrancas',
-      texto: 'Gere as mensalidades do mês ou lance uma cobrança avulsa. Boleto e Pix automáticos entram com a empresa de cobrança.' },
+      texto: 'Gere as mensalidades do mês ou lance uma cobrança avulsa. Com a chave do Asaas em Integrações, as contas "pelo sistema" recebem boleto, Pix e cartão, e a baixa é automática.' },
     { id: 'mapa', titulo: 'Acompanhar no mapa', obrigatorio: false, feito: false, ir: '#mapa',
       texto: 'Todas as revendas, clientes finais e telas do Brasil, com a situação de cada tela.' },
   ];

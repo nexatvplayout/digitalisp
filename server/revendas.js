@@ -2,13 +2,15 @@
 // cobranças da plataforma para as revendas (faturas mensais, pelo sistema ou por fora). Montado em /api/platform.
 //
 // Cobrança: "fora" = a plataforma lança a fatura e registra o pagamento à mão (Pix, transferência, boleto de outro banco);
-// "sistema" = a fatura sai com boleto/Pix gerado pela empresa de cobrança. A empresa ainda não foi escolhida: por
-// enquanto toda fatura é registrada como "fora", e o campo gateway_id/link fica para a integração.
+// "sistema" = a fatura sai com boleto, Pix e cartão pelo Asaas (server/asaas.js): gateway_id é o id da cobrança no Asaas e
+// link, a fatura do Asaas; o webhook dá a baixa sozinho (paga, cancelada, estornada). Sem o Asaas configurado, ou se ele
+// recusar, a fatura fica "fora" e o motivo volta na resposta (asaasErro).
 import { db } from './db.js';
 import * as T from './tenancy.js';
 import { cleanBrPlace } from './br-places.js';
 import { geocode } from './web/fontes.js';
 import { onlyDigits, validCpf } from '../public/shared/br-docs.js';
+import * as ASAAS from './asaas.js'; // boleto, Pix e cartão das faturas "pelo sistema"
 
 const { fail } = T;
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
@@ -67,16 +69,23 @@ export async function saveExtras(tenantId, b = {}) {
 }
 
 /* ------------------------------------------------------------------ faturas */
-const STATUS = ['aberta', 'paga', 'cancelada'];
+const STATUS = ['aberta', 'paga', 'cancelada', 'estornada']; // estornada: o Asaas devolveu o pagamento (webhook)
 const REF_RE = /^\d{4}-(0[1-9]|1[0-2])$/;
 const DATE_RE = /^\d{4}-\d{2}-\d{2}$/;
-const faturaDto = (f, names = new Map()) => ({
+const faturaDto = (f, names = new Map(), cob = null) => ({
   id: Number(f.id), tenantId: Number(f.tenant_id), revenda: names.get(Number(f.tenant_id)) || null, referencia: f.referencia, descricao: f.descricao,
   valorCents: Number(f.valor_cents), vencimento: f.vencimento, status: f.status, modo: f.modo,
-  vencida: f.status === 'aberta' && f.vencimento < new Date().toISOString().slice(0, 10),
+  vencida: f.status === 'aberta' && (f.vencimento < new Date().toISOString().slice(0, 10) || cob?.status_asaas === 'OVERDUE'),
+  asaas: ASAAS.cobrancaDto(cob),
   pagoEm: f.pago_em != null ? Number(f.pago_em) : null, pagoValorCents: f.pago_valor_cents != null ? Number(f.pago_valor_cents) : null, pagoForma: f.pago_forma || null,
   obs: f.obs, link: f.link || null, createdAt: Number(f.created_at), createdBy: f.created_by,
 });
+/** A fatura pronta para a resposta, com a cobrança do Asaas. */
+const umaFatura = async (id, extra = {}) => { const f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [id]); return { ...faturaDto(f, await tenantNames(), (await ASAAS.cobrancasDe([Number(id)])).get(Number(id))), ...extra }; };
+/** Gera o boleto e o Pix no Asaas; o erro não desfaz a fatura: volta como asaasErro. */
+async function tentarAsaas(id) {
+  try { const r = await ASAAS.gerarCobranca(id); return { asaasEmail: r.email }; } catch (e) { return { asaasErro: e.message }; }
+}
 const tenantNames = async () => new Map((await db.all('SELECT id, name FROM tenants')).map((t) => [Number(t.id), t.name]));
 /** O valor mensal da revenda: o combinado com ela ou, sem ele, o preço do plano. */
 export async function monthlyOf(t) {
@@ -128,7 +137,8 @@ export function mountRevendas(r, { A, ah, aud }) {
     if (req.query.tenant) { where.push('tenant_id = ?'); args.push(Number(req.query.tenant)); }
     const rows = await db.all(`SELECT * FROM isp_faturas ${where.length ? `WHERE ${where.join(' AND ')}` : ''} ORDER BY vencimento DESC, id DESC LIMIT 500`, args);
     const names = await tenantNames();
-    const list = rows.map((f) => faturaDto(f, names));
+    const cobs = await ASAAS.cobrancasDe(rows.map((f) => Number(f.id)));
+    const list = rows.map((f) => faturaDto(f, names, cobs.get(Number(f.id))));
     const sum = (fn) => list.filter(fn).reduce((s, f) => s + f.valorCents, 0);
     res.json({ faturas: list, totais: { abertoCents: sum((f) => f.status === 'aberta'), vencidoCents: sum((f) => f.vencida), pagoCents: list.filter((f) => f.status === 'paga').reduce((s, f) => s + (f.pagoValorCents ?? f.valorCents), 0) } });
   }));
@@ -145,26 +155,34 @@ export function mountRevendas(r, { A, ah, aud }) {
     if (await db.get('SELECT id FROM isp_faturas WHERE tenant_id = ? AND referencia = ?', [t.id, ref])) throw fail(409, `Já existe fatura de ${ref} para esta revenda.`);
     const id = await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, obs, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?,?)',
       [t.id, ref, text(b.descricao, 120) || (b.referencia ? `Mensalidade ${ref}` : 'Cobrança avulsa'), valor, b.vencimento, 'aberta', 'fora', text(b.obs, 300), Date.now(), req.user.username]);
-    aud(res, t.id, `lançou a fatura #${id} (${ref}) de ${t.slug}`);
-    res.status(201).json(faturaDto(await db.get('SELECT * FROM isp_faturas WHERE id = ?', [id]), await tenantNames()));
+    // boleto e Pix no Asaas: o que veio no pedido (asaas: true/false) ou, sem ele, a forma de cobrança da conta
+    const viaAsaas = b.asaas !== undefined ? Boolean(b.asaas) : (await loadExtras(t.id)).cobranca.modo === 'sistema' && (await ASAAS.asaasPronto());
+    const extra = viaAsaas ? await tentarAsaas(id) : {};
+    aud(res, t.id, `lançou a fatura #${id} (${ref}) de ${t.slug}${viaAsaas ? (extra.asaasErro ? ' (Asaas recusou)' : ' com boleto e Pix no Asaas') : ''}`);
+    res.status(201).json(await umaFatura(id, extra));
   }));
 
   /* gera as mensalidades de um mês para as revendas ativas (as que já têm a do mês ficam como estão) */
   r.post('/faturas/gerar-mes', A('platform.billing'), ah(async (req, res) => {
     const ref = String(req.body?.referencia || '');
     if (!REF_RE.test(ref)) throw fail(400, 'Referência: o mês, AAAA-MM.');
-    const out = { criadas: [], puladas: [] };
+    const out = { criadas: [], puladas: [], asaas: { geradas: 0, erros: [] } };
+    const asaasOk = await ASAAS.asaasPronto();
     for (const t of await db.all("SELECT * FROM tenants WHERE status IN ('active', 'past_due') AND id NOT IN (SELECT tenant_id FROM isp_conta WHERE tipo = 'cliente') ORDER BY id")) {
       if (await db.get('SELECT id FROM isp_faturas WHERE tenant_id = ? AND referencia = ?', [t.id, ref])) { out.puladas.push({ id: Number(t.id), name: t.name, motivo: 'já tem' }); continue; }
       const valor = await monthlyOf(t);
       if (!valor) { out.puladas.push({ id: Number(t.id), name: t.name, motivo: 'sem valor' }); continue; }
       const x = await loadExtras(t.id);
       const venc = `${ref}-${String(x.cobranca.diaVencimento).padStart(2, '0')}`;
-      await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?)',
+      const fid = await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?)',
         [t.id, ref, `Mensalidade ${ref}`, valor, venc, 'aberta', 'fora', Date.now(), req.user.username]);
       out.criadas.push({ id: Number(t.id), name: t.name, valorCents: valor });
+      if (x.cobranca.modo === 'sistema') {
+        if (!asaasOk) out.asaas.erros.push({ id: Number(t.id), name: t.name, motivo: 'o Asaas ainda não foi configurado' });
+        else { const a = await tentarAsaas(fid); if (a.asaasErro) out.asaas.erros.push({ id: Number(t.id), name: t.name, motivo: a.asaasErro }); else out.asaas.geradas++; }
+      }
     }
-    aud(res, null, `gerou as mensalidades de ${ref}: ${out.criadas.length} criada(s)`);
+    aud(res, null, `gerou as mensalidades de ${ref}: ${out.criadas.length} criada(s)${out.asaas.geradas ? `, ${out.asaas.geradas} com boleto e Pix no Asaas` : ''}`);
     res.json(out);
   }));
 
@@ -178,16 +196,35 @@ export function mountRevendas(r, { A, ah, aud }) {
     const quando = b.data && DATE_RE.test(b.data) ? Date.parse(`${b.data}T12:00:00-03:00`) : Date.now();
     await db.run("UPDATE isp_faturas SET status = 'paga', pago_em = ?, pago_valor_cents = ?, pago_forma = ?, obs = ? WHERE id = ?",
       [quando, valor, text(b.forma, 40) || 'Pix', text(b.obs ?? f.obs, 300), f.id]);
+    // tinha boleto e Pix no Asaas: avisa que foi recebido por fora (senão o Asaas segue cobrando)
+    const noAsaas = await ASAAS.recebidoPorFora(f, { valorCents: valor, quando });
     aud(res, Number(f.tenant_id), `registrou o pagamento da fatura #${f.id}`);
-    res.json(faturaDto(await db.get('SELECT * FROM isp_faturas WHERE id = ?', [f.id]), await tenantNames()));
+    res.json(await umaFatura(f.id, noAsaas && !noAsaas.ok ? { asaasErro: `Pagamento registrado aqui, mas o Asaas não recebeu a baixa: ${noAsaas.motivo}` } : {}));
   }));
 
   r.post('/faturas/:id/cancelar', A('platform.billing'), ah(async (req, res) => {
     const f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [Number(req.params.id)]);
     if (!f) throw fail(404, 'Fatura inexistente.');
     if (f.status !== 'aberta') throw fail(409, 'Só uma fatura aberta pode ser cancelada.');
+    await ASAAS.cancelarNoAsaas(f); // apaga o boleto e o Pix no Asaas antes (se o Asaas recusar, a fatura fica aberta)
     await db.run("UPDATE isp_faturas SET status = 'cancelada', obs = ? WHERE id = ?", [text(req.body?.obs ?? f.obs, 300), f.id]);
     aud(res, Number(f.tenant_id), `cancelou a fatura #${f.id}`);
-    res.json(faturaDto(await db.get('SELECT * FROM isp_faturas WHERE id = ?', [f.id]), await tenantNames()));
+    res.json(await umaFatura(f.id));
+  }));
+
+  /* boleto, Pix e cartão pelo Asaas numa fatura aberta que ainda não tem (ou que veio "por fora") */
+  r.post('/faturas/:id/asaas', A('platform.billing'), ah(async (req, res) => {
+    const f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [Number(req.params.id)]);
+    if (!f) throw fail(404, 'Fatura inexistente.');
+    const out = await ASAAS.gerarCobranca(f.id, { avisar: req.body?.avisar !== false });
+    aud(res, Number(f.tenant_id), `gerou boleto e Pix no Asaas para a fatura #${f.id}`);
+    res.json(await umaFatura(f.id, { asaasEmail: out.email }));
+  }));
+  /* os dados de pagamento (com a imagem do QR Code do Pix); atualizar=1 busca de novo no Asaas */
+  r.get('/faturas/:id/asaas', A('platform.view'), ah(async (req, res) => {
+    const id = Number(req.params.id);
+    const c = req.query.atualizar ? await ASAAS.atualizarDetalhes(id) : ASAAS.cobrancaDto((await ASAAS.cobrancasDe([id])).get(id), { qr: true });
+    if (!c) throw fail(404, 'Esta fatura não tem cobrança no Asaas.');
+    res.set('Cache-Control', 'no-store').json(c);
   }));
 }

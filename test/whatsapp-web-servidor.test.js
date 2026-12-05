@@ -36,7 +36,7 @@ test('WhatsApp Web: o cartão da integração e o telefone dos avisos da revenda
   assert.match(wa.nota, /Sem robô e sem contrato/);
   assert.match(wa.obs, /API oficial.*volume grande/);
   assert.ok(!ig.data.pendentes.some((p) => p.id === 'whatsapp'), 'saiu do "a contratar"');
-  assert.deepEqual(ig.data.pendentes.map((p) => p.id), ['cobranca', 'email']);
+  assert.deepEqual(ig.data.pendentes.map((p) => p.id), [], 'o boleto e o Pix agora são do Asaas; o e-mail é o SMTP');
 
   // a revenda, um cliente com WhatsApp e outro sem telefone
   assert.equal((await P('POST', '/api/platform/plans', { code: 'rev-wa', name: 'Revenda WA', priceCents: 0, features: { tvcorp: true } })).status, 201);

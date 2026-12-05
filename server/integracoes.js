@@ -32,9 +32,8 @@ const FIXAS = [
     obs: 'A API oficial do WhatsApp Business (Meta ou um provedor) só vale a pena com volume grande de mensagens automáticas.' },
 ];
 /** O que ainda depende de contrato ou de conta do dono (aparece como "a contratar"). */
-const PENDENTES = [
-  { id: 'cobranca', nome: 'Boleto e Pix', usa: 'Cobrança automática das revendas e dos clientes finais', nota: 'Escolher o provedor (Asaas, Efí, Mercado Pago, banco) e criar a conta. Hoje a cobrança é marcada à mão ("por fora").' },
-];
+// o boleto e o Pix agora são do Asaas, com cartão próprio na tela (server/asaas.js)
+const PENDENTES = [];
 
 function radiosInfo() {
   try { const j = JSON.parse(fs.readFileSync(RADIOS_FILE, 'utf8')); return { total: (j.stations || []).length, updatedAt: j.updatedAt || null }; } catch { return { total: 0, updatedAt: null }; }

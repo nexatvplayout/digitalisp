@@ -6,6 +6,7 @@ import { telasDDL, telasPgMigrate, TELAS_LATE_INDEXES } from './schema-telas.js'
 import { tvcorpDDL } from './schema-tvcorp.js';
 import { tvcorpDadosDDL } from './schema-tvcorp-dados.js';
 import { digitalDDL } from './schema-digital.js';
+import { asaasDDL } from './schema-asaas.js'; // boleto, Pix e cartão pelo Asaas (server/asaas.js)
 
 export const BASE_TABLES = Object.freeze(["settings","tenants","plans","users","access_groups","user_groups","revoked_tokens","audit_log","domains"]);
 
@@ -291,6 +292,7 @@ ${telasDDL('sqlite')}
 ${tvcorpDDL('sqlite')}
 ${tvcorpDadosDDL('sqlite')}
 ${digitalDDL('sqlite')}
+${asaasDDL('sqlite')}
 `;
 export const sqliteIndexes = `${sqliteBaseIndexes}
 ${TELAS_LATE_INDEXES}
@@ -301,6 +303,7 @@ ${telasDDL('pg')}
 ${tvcorpDDL('pg')}
 ${tvcorpDadosDDL('pg')}
 ${digitalDDL('pg')}
+${asaasDDL('pg')}
 `;
 export const pgMigrate = `${pgBaseMigrate}
 ${FUNCIONALIDADES_PG_MIGRATE}

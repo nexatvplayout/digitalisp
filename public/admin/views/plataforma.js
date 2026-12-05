@@ -259,13 +259,49 @@ export async function paintPlanos(root) {
 }
 
 /* ================================================================== cobranças */
+/** Janela simples (o mesmo visual das janelas do painel). */
+function janela(title, ...body) {
+  const dlg = el('dialog', { class: 'fx-dlg pf-dlg tc-dlg' });
+  const close = () => { dlg.close(); dlg.remove(); };
+  dlg.append(el('header', { class: 'pf-dlg-head' }, el('h3', { text: title }), el('button', { class: 'btn small', type: 'button', 'aria-label': 'Fechar', onclick: close }, 'Fechar')),
+    el('div', { class: 'pf-dlg-body' }, ...body));
+  dlg.addEventListener('close', () => dlg.remove());
+  document.body.append(dlg);
+  dlg.showModal?.();
+  return { dlg, close };
+}
+const copiar = (valor, rotulo) => guard(async () => { await navigator.clipboard.writeText(valor); toast(`${rotulo} copiado.`); });
+const ASAAS_ST = { PENDING: 'aguardando pagamento', RECEIVED: 'recebida', CONFIRMED: 'confirmada', OVERDUE: 'vencida', REFUNDED: 'estornada', DELETED: 'apagada no Asaas', RECEIVED_IN_CASH: 'recebida por fora' };
+
+/** O boleto, o Pix (copia-e-cola e QR Code) e o link da fatura do Asaas. */
+async function verPagamento(f, again) {
+  const mostrar = (c) => {
+    const box = [];
+    box.push(el('p', { class: 'small dim', text: `${f.revenda || `#${f.tenantId}`} · ${f.descricao} · ${brl(f.valorCents)} · vence ${f.vencimento.split('-').reverse().join('/')}${c.status ? ` · Asaas: ${ASAAS_ST[c.status] || c.status}` : ''}${c.ambiente === 'sandbox' ? ' · SANDBOX (teste)' : ''}` }));
+    if (c.invoiceUrl) box.push(el('p', {}, el('a', { href: c.invoiceUrl, target: '_blank', rel: 'noopener', class: 'btn primary small', text: 'Abrir a fatura (boleto, Pix ou cartão)' }), ' ',
+      el('button', { type: 'button', class: 'btn small', text: 'Copiar o link', onclick: copiar(c.invoiceUrl, 'Link') })));
+    if (c.boletoUrl) box.push(el('p', { class: 'small' }, el('a', { href: c.boletoUrl, target: '_blank', rel: 'noopener', text: 'Boleto em PDF' })));
+    if (c.linhaDigitavel) box.push(el('label', { class: 'rv-f full' }, el('span', { text: 'Linha digitável do boleto' }), el('input', { readonly: true, value: c.linhaDigitavel, onfocus: (e) => e.target.select() })),
+      el('p', {}, el('button', { type: 'button', class: 'btn small', text: 'Copiar a linha digitável', onclick: copiar(c.linhaDigitavel, 'Linha digitável') })));
+    if (c.pixQrCode) box.push(el('p', { style: 'text-align:center' }, el('img', { src: c.pixQrCode, alt: 'QR Code do Pix', width: 220, height: 220, style: 'background:#fff;padding:8px;border-radius:8px' })));
+    if (c.pixCopiaECola) box.push(el('label', { class: 'rv-f full' }, el('span', { text: 'Pix copia e cola' }), el('textarea', { readonly: true, rows: 3, onfocus: (e) => e.target.select() }, c.pixCopiaECola)),
+      el('p', {}, el('button', { type: 'button', class: 'btn small', text: 'Copiar o Pix', onclick: copiar(c.pixCopiaECola, 'Pix copia e cola') })));
+    if (c.aviso) box.push(el('p', { class: 'small ig-res bad', text: c.aviso }));
+    box.push(el('p', {}, el('button', { type: 'button', class: 'btn small', text: 'Buscar de novo no Asaas', onclick: guard(async () => { w.close(); const n = await api(`/api/platform/faturas/${f.id}/asaas?atualizar=1`); toast('Dados do Asaas atualizados.'); w = janela('Boleto e Pix', ...mostrar(n)); await again(); }) })));
+    return box;
+  };
+  const c = await api(`/api/platform/faturas/${f.id}/asaas`);
+  let w = janela('Boleto e Pix', ...mostrar(c));
+}
+
 export async function paintCobrancas(root) {
   root.replaceChildren(el('p', { class: 'dim', text: 'Carregando…' }));
   const st = root.dataset.status || '';
   const [data, revendas] = await Promise.all([api(`/api/platform/faturas${st ? `?status=${st}` : ''}`), api('/api/platform/tenants')]);
-  const FST = { aberta: 'Aberta', paga: 'Paga', cancelada: 'Cancelada' };
+  const FST = { aberta: 'Aberta', paga: 'Paga', cancelada: 'Cancelada', estornada: 'Estornada' };
+  const asaas = await api('/api/platform/asaas').catch(() => null);
   const filtro = el('select', { onchange: (e) => { root.dataset.status = e.target.value; paintCobrancas(root); } },
-    ...[['', 'Todas'], ['aberta', 'Abertas'], ['paga', 'Pagas'], ['cancelada', 'Canceladas']].map(([k, v]) => el('option', { value: k, text: v, selected: k === st })));
+    ...[['', 'Todas'], ['aberta', 'Abertas'], ['paga', 'Pagas'], ['cancelada', 'Canceladas'], ['estornada', 'Estornadas']].map(([k, v]) => el('option', { value: k, text: v, selected: k === st })));
   const mes = new Date(); const ref = `${mes.getFullYear()}-${String(mes.getMonth() + 1).padStart(2, '0')}`;
   const gerar = el('form', { class: 'rv-bar' },
     el('label', {}, 'Mês ', el('input', { type: 'month', name: 'ref', value: ref })),
@@ -273,7 +309,8 @@ export async function paintCobrancas(root) {
   gerar.addEventListener('submit', guard(async (e) => {
     e.preventDefault();
     const r = await api('/api/platform/faturas/gerar-mes', { method: 'POST', body: { referencia: gerar.ref.value } });
-    toast(`${r.criadas.length} mensalidade(s) criada(s)${r.puladas.length ? `; ${r.puladas.length} revenda(s) pulada(s) (já tinha ou sem valor)` : ''}.`);
+    const ae = r.asaas?.erros || [];
+    toast(`${r.criadas.length} mensalidade(s) criada(s)${r.asaas?.geradas ? `, ${r.asaas.geradas} com boleto e Pix no Asaas` : ''}${r.puladas.length ? `; ${r.puladas.length} conta(s) pulada(s) (já tinha ou sem valor)` : ''}.${ae.length ? ` Asaas não gerou para: ${ae.map((x) => `${x.name} (${x.motivo})`).join('; ')}` : ''}`, ae.length > 0);
     await paintCobrancas(root);
   }));
   const avulsa = el('form', { class: 'card rv-form' }, el('h3', { text: 'Lançar cobrança' }),
@@ -281,39 +318,53 @@ export async function paintCobrancas(root) {
       field('Revenda', el('select', { name: 'tenantId', required: true }, ...revendas.map((t) => el('option', { value: t.id, text: t.fantasia || t.name })))),
       field('Descrição', inp('descricao', '', { placeholder: 'ex.: Instalação de 10 telas' })),
       field('Valor (R$)', inp('valor', '', { required: true, inputmode: 'decimal' })),
-      field('Vencimento', inp('vencimento', '', { type: 'date', required: true }))),
+      field('Vencimento', inp('vencimento', '', { type: 'date', required: true })),
+      asaas?.pronto ? field('Boleto e Pix', el('select', { name: 'asaas' }, el('option', { value: '', text: 'Como está no cadastro da conta' }), el('option', { value: '1', text: 'Gerar no Asaas' }), el('option', { value: '0', text: 'Não (recebo por fora)' }))) : null),
     el('div', { class: 'rv-actions' }, el('button', { class: 'primary', type: 'submit', text: 'Lançar' })));
   avulsa.addEventListener('submit', guard(async (e) => {
     e.preventDefault();
     const v = Object.fromEntries(new FormData(avulsa));
     const valor = toCents(v.valor);
     if (!valor || Number.isNaN(valor)) { toast('Valor inválido.', true); return; }
-    await api('/api/platform/faturas', { method: 'POST', body: { tenantId: Number(v.tenantId), descricao: v.descricao, valorCents: valor, vencimento: v.vencimento } });
-    toast('Cobrança lançada.');
+    const r = await api('/api/platform/faturas', { method: 'POST', body: { tenantId: Number(v.tenantId), descricao: v.descricao, valorCents: valor, vencimento: v.vencimento, ...(v.asaas ? { asaas: v.asaas === '1' } : {}) } });
+    toast(r.asaasErro ? `Cobrança lançada, mas sem boleto e Pix: ${r.asaasErro}` : r.asaas ? `Cobrança lançada com boleto e Pix no Asaas${r.asaasEmail?.enviado ? ' (e-mail enviado ao cliente)' : ''}.` : 'Cobrança lançada.', Boolean(r.asaasErro));
     await paintCobrancas(root);
   }));
   const pagar = (f) => guard(async () => {
     const forma = prompt(`Forma do pagamento de ${brl(f.valorCents)} (${f.revenda}):`, 'Pix');
     if (forma == null) return;
-    await api(`/api/platform/faturas/${f.id}/pagar`, { method: 'POST', body: { forma } });
-    toast('Pagamento registrado.');
+    const r = await api(`/api/platform/faturas/${f.id}/pagar`, { method: 'POST', body: { forma } });
+    toast(r.asaasErro || 'Pagamento registrado.', Boolean(r.asaasErro));
     await paintCobrancas(root);
   });
   const cancelar = (f) => guard(async () => {
-    if (!confirm(`Cancelar a fatura de ${brl(f.valorCents)} de ${f.revenda}?`)) return;
+    if (!confirm(`Cancelar a fatura de ${brl(f.valorCents)} de ${f.revenda}?${f.asaas ? ' O boleto e o Pix no Asaas também são cancelados.' : ''}`)) return;
     await api(`/api/platform/faturas/${f.id}/cancelar`, { method: 'POST', body: {} });
     toast('Fatura cancelada.');
     await paintCobrancas(root);
   });
+  const gerarAsaas = (f) => guard(async () => {
+    if (!confirm(`Gerar boleto e Pix no Asaas para a fatura de ${brl(f.valorCents)} de ${f.revenda}? O cliente recebe o e-mail com o link.`)) return;
+    const r = await api(`/api/platform/faturas/${f.id}/asaas`, { method: 'POST', body: {} });
+    toast(`Boleto e Pix gerados${r.asaasEmail?.enviado ? ' e e-mail enviado ao cliente' : r.asaasEmail ? ` (e-mail não saiu: ${r.asaasEmail.motivo})` : ''}.`);
+    await paintCobrancas(root);
+    await verPagamento(r, () => paintCobrancas(root));
+  });
   const rows = data.faturas.map((f) => el('tr', {},
     el('td', { text: f.revenda || `#${f.tenantId}` }), el('td', { text: f.descricao }), el('td', { class: 'num', text: brl(f.valorCents) }),
     el('td', { text: f.vencimento.split('-').reverse().join('/') }),
-    el('td', {}, el('span', { class: `rv-st ${f.vencida ? 'past_due' : f.status === 'paga' ? 'active' : f.status === 'cancelada' ? 'canceled' : 'trial'}`, text: f.vencida ? 'Vencida' : FST[f.status] })),
+    el('td', {}, el('span', { class: `rv-st ${f.vencida ? 'past_due' : f.status === 'paga' ? 'active' : f.status === 'cancelada' || f.status === 'estornada' ? 'canceled' : 'trial'}`, text: f.vencida ? 'Vencida' : FST[f.status] || f.status }), f.asaas ? el('small', { class: 'dim', text: ' · Asaas' }) : null),
     el('td', { text: f.pagoEm ? `${new Date(f.pagoEm).toLocaleDateString('pt-BR')} · ${f.pagoForma || ''}` : '' }),
-    el('td', {}, f.status === 'aberta' ? el('span', { class: 'rv-btns' }, el('button', { type: 'button', class: 'small', text: 'Registrar pagamento', onclick: pagar(f) }), el('button', { type: 'button', class: 'small', text: 'Cancelar', onclick: cancelar(f) })) : null)));
+    el('td', {}, el('span', { class: 'rv-btns' },
+      f.asaas ? el('button', { type: 'button', class: 'small', text: 'Boleto e Pix', onclick: guard(() => verPagamento(f, () => paintCobrancas(root))) }) : null,
+      f.status === 'aberta' && !f.asaas && asaas?.pronto ? el('button', { type: 'button', class: 'small', text: 'Gerar boleto e Pix', onclick: gerarAsaas(f) }) : null,
+      f.status === 'aberta' ? el('button', { type: 'button', class: 'small', text: 'Registrar pagamento', onclick: pagar(f) }) : null,
+      f.status === 'aberta' ? el('button', { type: 'button', class: 'small', text: 'Cancelar', onclick: cancelar(f) }) : null))));
   root.replaceChildren(
     el('div', { class: 'kpis' }, kpi(brl(data.totais.abertoCents), 'em aberto'), kpi(brl(data.totais.vencidoCents), 'vencido'), kpi(brl(data.totais.pagoCents), 'recebido (na lista)')),
-    el('p', { class: 'hint', text: 'Boleto e Pix automáticos entram quando a empresa de cobrança for escolhida. Até lá, as faturas são lançadas aqui e o pagamento recebido por fora é registrado à mão.' }),
+    el('p', { class: 'hint', text: asaas?.pronto
+      ? `Boleto, Pix e cartão pelo Asaas (${asaas.ambiente === 'producao' ? 'produção' : 'SANDBOX, de teste'}): as contas com a cobrança "Pelo sistema" ganham a cobrança no Asaas ao gerar a mensalidade, e o cliente recebe o e-mail com o link. A baixa é automática pelo webhook (paga, vencida, cancelada ou estornada). O pagamento recebido por fora continua sendo registrado à mão.`
+      : 'Boleto e Pix automáticos: cole a chave da API do Asaas em Integrações. Até lá, as faturas são lançadas aqui e o pagamento recebido por fora é registrado à mão.' }),
     el('div', { class: 'card' }, gerar),
     el('div', { class: 'card', style: 'margin-top:16px' }, el('div', { class: 'rv-bar' }, el('h3', { text: 'Faturas' }), filtro),
       el('div', { class: 'rv-scroll' }, el('table', { class: 'rv-table' },
