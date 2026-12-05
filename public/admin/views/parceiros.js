@@ -2,6 +2,8 @@
 // O dono cadastra o parceiro e o login dele, define a % em CADA negócio, registra quando o cliente pagou (confirmado) e quando
 // repassou a comissão (repassado). O contrato e a cobrança ficam por fora. Rotas: /api/platform/parceiros/* (server/parceiros.js).
 import { el, api, toast, copyText } from '../lib.js';
+import { ufCidadeSelects } from '../../shared/uf-cidade-select.js'; // UF e cidade só por seleção (lista do IBGE)
+import { MASCARAS } from '../mascaras.js';
 
 const brl = (c) => (c == null ? '—' : (Number(c) / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }));
 const toCents = (v) => { const s = String(v ?? '').trim().replace(/\./g, '').replace(',', '.'); if (!s) return null; const n = Math.round(Number(s) * 100); return Number.isFinite(n) ? n : NaN; };
@@ -10,6 +12,7 @@ const pctIn = (p) => (p == null ? '' : String(p).replace('.', ','));
 const pctTxt = (p) => (p == null ? 'a definir' : `${String(p).replace('.', ',')}%`);
 const dataBr = (ms) => (ms ? new Date(Number(ms)).toLocaleDateString('pt-BR') : '—');
 const mesBr = (ref) => { const [a, m] = String(ref || '').split('-'); return a && m ? `${m}/${a}` : ref || '—'; };
+const fone = (t) => (t ? MASCARAS.tel(t) : ''); // (21) 97142-3300
 const kpi = (v, t) => el('div', { class: 'card kpi' }, el('b', { text: v }), el('span', { class: 'dim', text: t }));
 const field = (label, input, { full = false, hint = '' } = {}) => el('label', { class: `rv-f${full ? ' full' : ''}` }, el('span', { text: label }), input, hint ? el('small', { class: 'dim', text: hint }) : null);
 const inp = (name, value = '', attrs = {}) => el('input', { name, value: value ?? '', ...attrs });
@@ -85,21 +88,28 @@ export async function paintParceiros(root, aberto = null) {
 
 /* ------------------------------------------------------------------ cadastro do parceiro */
 function formParceiro(p, done) {
+  const lugar = ufCidadeSelects({ uf: p?.uf, municipio: p?.municipio });
+  // o login acompanha o e-mail enquanto a pessoa não muda o login à mão
+  const login = inp('login', p?.login, { required: true, autocapitalize: 'none' });
+  let loginManual = Boolean(p?.login && p.login !== p.email);
+  login.addEventListener('input', () => { loginManual = login.value.trim() !== ''; });
+  const email = inp('email', p?.email, { type: 'email' });
+  email.addEventListener('input', () => { if (!loginManual) login.value = email.value.trim().toLowerCase(); });
   const f = el('form', { class: 'card rv-grid2' },
     el('h3', { class: 'rv-f full', text: p ? `Editar: ${p.nome}` : 'Novo parceiro comercial' }),
     field('Tipo', el('select', { name: 'tipo' }, opt('pf', 'Pessoa física (CPF)', p?.tipo !== 'pj'), opt('pj', 'Pessoa jurídica (CNPJ)', p?.tipo === 'pj'))),
     field('Nome (razão social ou nome completo)', inp('nome', p?.nome, { required: true })),
     field('Nome fantasia / apelido', inp('fantasia', p?.fantasia)),
     field('CPF ou CNPJ', inp('documento', p?.documento)),
-    field('E-mail', inp('email', p?.email, { type: 'email' })),
-    field('Telefone / WhatsApp', inp('telefone', p?.telefone)),
-    field('Cidade', inp('municipio', p?.municipio)),
-    field('UF', inp('uf', p?.uf, { maxlength: 2 })),
+    field('E-mail', email),
+    field('Telefone / WhatsApp', inp('telefone', fone(p?.telefone), { placeholder: '(00) 00000-0000' })),
+    field('UF', lugar.uf),
+    field('Cidade', lugar.cidade),
     field('Tipo da chave PIX', el('select', { name: 'pixTipo' }, ...Object.entries(PIX).map(([k, v]) => opt(k, v, (p?.pixTipo || '') === k)))),
     field('Chave PIX (para o repasse)', inp('pixChave', p?.pixChave)),
     field('Banco / agência / conta (opcional)', inp('banco', p?.banco), { full: true }),
     field('Comissão padrão (%)', inp('comissaoPadrao', pctIn(p?.comissaoPadrao), { inputmode: 'decimal' }), { hint: 'Sugestão para os negócios novos; você ajusta negócio por negócio.' }),
-    field('Login do parceiro', inp('login', p?.login, { required: true, autocapitalize: 'none' }), { hint: 'Pode ser o e-mail.' }),
+    field('Login do parceiro', login, { hint: 'Preenchido com o e-mail; mude se quiser outro.' }),
     p ? field('Situação', el('select', { name: 'ativo' }, opt('1', 'Ativo', p.ativo), opt('0', 'Inativo (não entra, links param)', !p.ativo))) : el('p', { class: 'rv-f full dim small', text: 'A senha inicial é gerada sozinha e vai por e-mail com o link e o login (se o e-mail estiver configurado em Integrações). No primeiro acesso o parceiro cria a dele.' }),
     field('Observações internas (contrato, combinado)', el('textarea', { name: 'obs', rows: 2, text: p?.obs || '' }), { full: true }),
     el('div', { class: 'rv-f full rv-actions' }, el('button', { class: 'primary', type: 'submit', text: p ? 'Salvar' : 'Cadastrar parceiro' })));
@@ -203,7 +213,7 @@ function linhaNegocio(n, cs, refresh) {
     if (c == null || Number.isNaN(c)) { toast('Valor inválido.', true); return; }
     try { await api(`/api/platform/parceiros/negocios/${n.id}/pagamentos`, { method: 'POST', body: { referencia: ref.trim(), valorPagoCents: c } }); toast('Pagamento registrado: comissão confirmada.'); await refresh(); } catch (e) { toast(e.message, true); }
   };
-  const info = [n.contato, n.telefone, n.email, n.municipio && `${n.municipio}/${n.uf}`, n.segmento].filter(Boolean).join(' · ');
+  const info = [n.contato, fone(n.telefone), n.email, n.municipio && `${n.municipio}/${n.uf}`, n.segmento].filter(Boolean).join(' · ');
   return el('tr', {},
     el('td', {}, el('b', { text: n.clienteNome }), el('div', { class: 'dim small', text: info || (n.origem === 'parceiro' ? 'indicado pelo parceiro' : '') }), n.obsParceiro ? el('div', { class: 'dim small', text: `Parceiro: ${n.obsParceiro}` }) : null),
     el('td', {}, st), el('td', {}, mens), el('td', {}, pc), el('td', {}, modo), el('td', {}, conta),
@@ -213,12 +223,13 @@ function linhaNegocio(n, cs, refresh) {
 }
 
 function formNegocio(p, cs, refresh) {
+  const lugar = ufCidadeSelects();
   const f = el('form', { class: 'rv-grid2', style: 'margin:10px 0 16px' },
     field('Cliente', inp('clienteNome', '', { required: true }), { full: true }),
     field('Tipo', el('select', { name: 'clienteTipo' }, opt('pj', 'Empresa (CNPJ)', true), opt('pf', 'Pessoa física (CPF)'))),
     field('CPF/CNPJ', inp('documento')),
-    field('Contato', inp('contato')), field('Telefone', inp('telefone')), field('E-mail', inp('email', '', { type: 'email' })),
-    field('Cidade', inp('municipio')), field('UF', inp('uf', '', { maxlength: 2 })),
+    field('Contato', inp('contato')), field('Telefone', inp('telefone', '', { placeholder: '(00) 00000-0000' })), field('E-mail', inp('email', '', { type: 'email' })),
+    field('UF', lugar.uf), field('Cidade', lugar.cidade),
     field('Telas previstas', inp('telasPrevistas', '1', { type: 'number', min: 0 })),
     field('Mensalidade (R$)', inp('mensalidade', '', { inputmode: 'decimal' })),
     field('% do parceiro', inp('comissaoPct', pctIn(p.comissaoPadrao), { inputmode: 'decimal' })),

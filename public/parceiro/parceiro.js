@@ -1,6 +1,16 @@
 // DIGITAL ISP · o painel do PARCEIRO COMERCIAL (/parceiro/): login próprio (server/parceiros.js, /api/parceiro/*).
 // Só os negócios dele: indicar cliente, acompanhar situação e telas, estimado × confirmado, extrato, material e os links.
 import { el, aviso, reais, pctTxt, dataBr, mesBr, qrSvg, copiar, whatsapp } from './comum.js';
+import { ufCidadeSelects } from '/shared/uf-cidade-select.js'; // UF e cidade só por seleção (lista do IBGE)
+import { maskPhone } from '/shared/br-docs.js';
+
+/** Telefone no padrão (00) 00000-0000, enquanto digita e no que já vem gravado. */
+const fone = (t) => (t ? maskPhone(t) : '');
+function campoTel(valor) {
+  const i = el('input', { name: 'telefone', value: fone(valor), inputmode: 'tel', maxlength: '15', placeholder: '(00) 00000-0000', autocomplete: 'tel' });
+  i.addEventListener('input', () => { i.value = maskPhone(i.value); });
+  return i;
+}
 
 const KEY = 'disp.token.parceiro';
 const $ = (s) => document.querySelector(s);
@@ -189,7 +199,7 @@ const ABAS = {
     });
     return [
       el('div', { class: 'pc-card' }, el('h2', { text: 'Seus dados' }),
-        linha('Nome', p.nome), linha(p.tipo === 'pj' ? 'CNPJ' : 'CPF', p.documento), linha('Login', p.login), linha('E-mail', p.email), linha('Telefone', p.telefone),
+        linha('Nome', p.nome), linha(p.tipo === 'pj' ? 'CNPJ' : 'CPF', p.documento), linha('Login', p.login), linha('E-mail', p.email), linha('Telefone', fone(p.telefone)),
         linha('Chave PIX para repasse', p.pixChave ? `${p.pixChave}${p.pixTipo ? ` (${p.pixTipo})` : ''}` : ''),
         el('p', { class: 'pc-dim', text: 'Para mudar estes dados, fale com a DIGITAL ISP.' })),
       el('div', { class: 'pc-card' }, el('h2', { text: 'Trocar a senha' }), f),
@@ -218,17 +228,18 @@ function novoCliente(n = null) {
   const box = document.getElementById('formCliente');
   if (!box) return;
   const v = (k) => (n ? n[k] ?? '' : '');
+  const lugar = ufCidadeSelects({ uf: v('uf'), municipio: v('municipio') });
   const f = el('form', { class: 'pc-card pc-form' },
     el('h2', { class: 'full', text: n ? `Editar: ${n.clienteNome}` : 'Indicar cliente' }),
     el('label', { class: 'full' }, 'Nome do cliente (empresa ou pessoa)', el('input', { name: 'clienteNome', value: v('clienteNome'), required: true, maxlength: '120' })),
     el('label', {}, 'Tipo', el('select', { name: 'clienteTipo' }, el('option', { value: 'pj', text: 'Empresa (CNPJ)', selected: v('clienteTipo') !== 'pf' }), el('option', { value: 'pf', text: 'Pessoa física (CPF)', selected: v('clienteTipo') === 'pf' }))),
     el('label', {}, 'CNPJ ou CPF (opcional)', el('input', { name: 'documento', value: v('documento'), inputmode: 'numeric' })),
     el('label', {}, 'Contato (nome)', el('input', { name: 'contato', value: v('contato') })),
-    el('label', {}, 'Telefone / WhatsApp', el('input', { name: 'telefone', value: v('telefone'), inputmode: 'tel' })),
+    el('label', {}, 'Telefone / WhatsApp', campoTel(v('telefone'))),
     el('label', {}, 'E-mail', el('input', { name: 'email', value: v('email'), type: 'email' })),
     el('label', {}, 'Ramo (ex.: clínica, mercado)', el('input', { name: 'segmento', value: v('segmento') })),
-    el('label', {}, 'Cidade', el('input', { name: 'municipio', value: v('municipio') })),
-    el('label', {}, 'UF', el('input', { name: 'uf', value: v('uf'), maxlength: '2', style: 'text-transform:uppercase' })),
+    el('label', {}, 'Estado', lugar.uf),
+    el('label', {}, 'Cidade', lugar.cidade),
     el('label', {}, 'Quantas telas', el('input', { name: 'telasPrevistas', value: String(n ? n.telasPrevistas : 1), type: 'number', min: '0', inputmode: 'numeric' })),
     el('label', { class: 'full' }, 'Observações (o que o cliente precisa, melhor horário…)', el('textarea', { name: 'obsParceiro', rows: '3', text: v('obsParceiro') })),
     el('div', { class: 'full pc-acoes' },
