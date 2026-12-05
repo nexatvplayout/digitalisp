@@ -95,6 +95,49 @@ export async function monthlyOf(t) {
   return plan ? (plan.interval === 'year' ? Math.round(plan.priceCents / 12) : plan.priceCents) : 0;
 }
 
+/** O vencimento da primeira mensalidade: o dia do cadastro ainda neste mês (se ainda não passou), senão no mês seguinte. */
+export function primeiroVencimento(dia, agora = Date.now()) {
+  const hoje = new Date(agora - 3 * 3600_000); // a data em Brasília
+  let y = hoje.getUTCFullYear(); let m = hoje.getUTCMonth() + 1;
+  if (dia <= hoje.getUTCDate()) { m += 1; if (m > 12) { m = 1; y += 1; } }
+  const ref = `${y}-${String(m).padStart(2, '0')}`;
+  return { referencia: ref, vencimento: `${ref}-${String(dia).padStart(2, '0')}` };
+}
+
+/**
+ * No cadastro de uma revenda ou de um cliente direto com a cobrança "pelo sistema": lança a primeira mensalidade (o valor
+ * combinado ou o do plano, no dia do vencimento do cadastro), gera o boleto e o Pix no Asaas e manda o e-mail ao cliente.
+ * A referência é o mês do vencimento: o "Gerar mensalidades do mês" depois pula essa conta (já tem). Nunca lança: devolve
+ * null (cobrança por fora) ou { enviada, motivo?, faturaId?, referencia?, vencimento?, valorCents?, email? }.
+ */
+export async function primeiraCobranca(tenantId, by = '') {
+  try {
+    const t = await T.getTenant(Number(tenantId));
+    const x = await loadExtras(tenantId);
+    if (!t || x.cobranca.modo !== 'sistema') return null;
+    const falta = [];
+    if (!String(t.document || '').trim()) falta.push('o CPF/CNPJ');
+    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(String(t.contact_email || ''))) falta.push('o e-mail de contato');
+    if (falta.length) return { enviada: false, motivo: `falta ${falta.join(' e ')} no cadastro` };
+    if (!(await ASAAS.asaasPronto())) return { enviada: false, motivo: 'o Asaas ainda não foi configurado (Integrações)' };
+    const valor = await monthlyOf(t);
+    if (!valor) return { enviada: false, motivo: 'a conta não tem valor mensal (nem no combinado, nem no plano)' };
+    const { referencia, vencimento } = primeiroVencimento(x.cobranca.diaVencimento);
+    let f = await db.get('SELECT * FROM isp_faturas WHERE tenant_id = ? AND referencia = ?', [t.id, referencia]);
+    if (f && (f.status !== 'aberta' || (await ASAAS.cobrancasDe([Number(f.id)])).size)) return { enviada: false, motivo: `a mensalidade de ${referencia} já existe`, faturaId: Number(f.id) };
+    if (!f) {
+      const id = await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?)',
+        [t.id, referencia, `Mensalidade ${referencia}`, valor, vencimento, 'aberta', 'fora', Date.now(), by]);
+      f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [id]);
+    }
+    const base = { faturaId: Number(f.id), referencia, vencimento: f.vencimento, valorCents: Number(f.valor_cents) };
+    try {
+      const r = await ASAAS.gerarCobranca(Number(f.id), { avisar: true });
+      return r.email?.enviado ? { enviada: true, ...base, email: r.email } : { enviada: false, ...base, motivo: `a cobrança foi gerada no Asaas, mas o e-mail não saiu (${r.email?.motivo || 'sem motivo'})`, email: r.email };
+    } catch (e) { return { enviada: false, ...base, motivo: `a mensalidade ficou lançada, mas o Asaas recusou: ${e.message}` }; }
+  } catch (e) { return { enviada: false, motivo: e.message }; }
+}
+
 /* ------------------------------------------------------------------ rotas */
 export function mountRevendas(r, { A, ah, aud }) {
   /* mapa do Brasil: revendas (pelo município), clientes finais e telas, com o estado de cada tela */

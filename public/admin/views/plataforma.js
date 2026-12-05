@@ -55,6 +55,10 @@ export async function paintRevendas(root, tipo = 'revenda') {
 }
 
 /** Se o acesso foi por e-mail (server/email.js) ou o motivo de não ter ido. */
+/** A primeira mensalidade no cadastro "pelo sistema" (boleto e Pix no Asaas, por e-mail ao cliente): o que aconteceu. */
+const avisoCobranca = (c) => (c ? el('p', { class: c.enviada ? 'ok' : 'hint', text: c.enviada
+  ? `Cobrança enviada por e-mail: mensalidade ${c.referencia}, ${brl(c.valorCents)}, vence ${c.vencimento.split('-').reverse().join('/')}, com o link, o boleto e o Pix.`
+  : `Cobrança não enviada: ${c.motivo}.${c.faturaId ? ' A fatura está em Cobranças.' : ' Corrija o cadastro e gere em Cobranças.'}` }) : null);
 const avisoEmail = (e) => (e ? el('p', { class: e.enviado ? 'ok' : 'hint', text: e.enviado ? 'Enviado por e-mail com o link e o login.' : `E-mail não enviado: ${e.motivo}. Copie e mande a senha.` }) : null);
 
 function revendaForm(t, plans, done, tipo = 'revenda') {
@@ -147,12 +151,13 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
     } else {
       const r = await api('/api/platform/tenants', { method: 'POST', body: { ...body, adminUsername: v.contactEmail } });
       toast(v.tipo === 'final' ? `Cliente ${r.tenant.name} cadastrado (em Clientes diretos).` : `Revenda ${r.tenant.name} cadastrada (em Revendas).`);
+      if (r.cobranca) toast(r.cobranca.enviada ? 'Primeira cobrança enviada por e-mail (boleto e Pix).' : `Cobrança não enviada: ${r.cobranca.motivo}.`, !r.cobranca.enviada);
       const alvo = await done();
       if (r.admin.password) {
         alvo?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: v.tipo === 'final' ? 'Acesso do cliente' : 'Acesso da revenda' }),
           el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.admin.username }), '.'),
-          el('p', { class: 'hint', text: 'Senha inicial (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.admin.password }), avisoEmail(r.email)));
-      }
+          el('p', { class: 'hint', text: 'Senha inicial (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.admin.password }), avisoEmail(r.email), avisoCobranca(r.cobranca)));
+      } else if (r.cobranca) alvo?.replaceChildren(el('div', { class: 'card' }, el('h3', { text: 'Cobrança' }), avisoCobranca(r.cobranca)));
     }
   }));
   return f;

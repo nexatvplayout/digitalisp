@@ -12,7 +12,7 @@ import { PLATFORM_PERMISSIONS, checkPasswordPolicy, USERNAME_RE } from './authco
 import { clientIp } from './clientip.js';
 import { mountFeatureProfiles, storedFeatures } from './funcionalidades.js';
 import { hiddenCodes, setSiteVisible } from './site-planos.js'; // "Mostrar no site" de cada plano
-import { mountRevendas, saveExtras, loadExtras, extrasDto, monthlyOf } from './revendas.js';
+import { mountRevendas, saveExtras, loadExtras, extrasDto, monthlyOf, primeiraCobranca } from './revendas.js';
 import { clientesDe, setTipoTopo } from './contas.js';
 /** O tipo das contas do topo: 'final' (usuário final direto) ou 'revenda' (sem linha = revenda). */
 const tiposTopo = async () => new Map((await db.all("SELECT tenant_id, tipo FROM isp_conta WHERE tipo = 'final'")).map((x) => [Number(x.tenant_id), x.tipo]));
@@ -226,8 +226,10 @@ export function mountPlataforma(app) {
       intro: `O cadastro ${tipo === 'final' ? 'da sua empresa' : 'da sua revenda'} no DIGITAL ISP está pronto. Entre no painel para cadastrar as telas${tipo === 'final' ? '' : ' e os seus clientes'}.`,
       linhas: [['Empresa', name], ['Documento', doc.document], ['Plano', plan.name]] });
     const email = { ...(await enviar({ para: contactEmail || (EMAIL.test(adminUsername) ? adminUsername : ''), assunto: m.assunto, texto: m.texto, html: m.html })), link };
-    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''}${email.enviado ? '; acesso enviado por e-mail' : ''})`);
-    res.status(201).json({ email,
+    // cobrança "pelo sistema": a primeira mensalidade sai na hora no Asaas, com o e-mail ao cliente (server/revendas.js)
+    const cobranca = await primeiraCobranca(id, req.user.username);
+    aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''}${email.enviado ? '; acesso enviado por e-mail' : ''}${cobranca?.enviada ? `; 1ª mensalidade (${cobranca.referencia}) enviada por e-mail com boleto e Pix` : ''})`);
+    res.status(201).json({ email, cobranca,
       tenant: { ...T.tenantDto(await T.getTenant(id), plan), ...(await loadExtras(id)), tipo, marcaPropria: (await contasComMarca()).has(Number(id)) },
       admin: { username: adminUsername, password: generated ? adminPassword : null, mustChange: b.mustChange !== false, note: generated ? 'Senha gerada: mostrada só desta vez.' : 'Senha definida por você.' },
     });

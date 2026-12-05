@@ -15,7 +15,7 @@ delete process.env.PLATFORM_PUBLIC_URL;
 
 const { db } = await import('../server/db.js');
 const ASAAS = await import('../server/asaas.js');
-const { mountRevendas } = await import('../server/revendas.js');
+const { mountRevendas, primeiraCobranca, primeiroVencimento } = await import('../server/revendas.js');
 
 // nada de rede: o fetch global falha alto se alguém tentar
 const fetchDeVerdade = globalThis.fetch;
@@ -315,6 +315,51 @@ test('webhook: token obrigatório; paga, vencida, cancelada, restaurada e estorn
   assert.equal((await webhook({ id: 'evt_10', event: 'PAYMENT_OVERDUE', payment: pg })).status, 401);
   tokenWebhook = (await api('GET', '/api/platform/asaas/webhook-token')).data.token;
   assert.equal((await webhook({ id: 'evt_10', event: 'PAYMENT_OVERDUE', payment: pg })).status, 200);
+});
+
+test('primeira cobrança no cadastro: o vencimento pelo dia do cadastro', () => {
+  const em = (iso) => Date.parse(`${iso}T15:00:00Z`); // meio-dia em Brasília
+  assert.deepEqual(primeiroVencimento(10, em('2026-12-05')), { referencia: '2026-12', vencimento: '2026-12-10' });
+  assert.deepEqual(primeiroVencimento(10, em('2026-12-10')), { referencia: '2027-01', vencimento: '2027-01-10' }, 'o dia de hoje já vai para o mês seguinte');
+  assert.deepEqual(primeiroVencimento(5, em('2026-12-20')), { referencia: '2027-01', vencimento: '2027-01-05' });
+  assert.deepEqual(primeiroVencimento(28, em('2026-02-03')), { referencia: '2026-02', vencimento: '2026-02-28' });
+});
+
+test('primeira cobrança no cadastro: boleto e Pix no Asaas na hora; sem CPF/CNPJ ou e-mail avisa; o mês não duplica', async () => {
+  // a conta "por fora": nada
+  assert.equal(await primeiraCobranca(await conta('cad-fora', { modo: 'fora', doc: '07526557000100' }), 'superadmin'), null);
+  // falta CPF/CNPJ e e-mail: o motivo, sem fatura
+  const semNada = await conta('cad-semnada', { doc: null, email: '' });
+  const r0 = await primeiraCobranca(semNada, 'superadmin');
+  assert.equal(r0.enviada, false);
+  assert.match(r0.motivo, /CPF\/CNPJ e o e-mail/);
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM isp_faturas WHERE tenant_id = ?', [semNada])).n, 0);
+
+  // completa: a mensalidade do valor combinado (R$ 150) no dia 10, com a cobrança no Asaas e o e-mail tentado
+  const tid = await conta('cad-ok', { doc: '42274696000118' });
+  const antes = chamadas('POST', /^\/payments$/).length;
+  const r = await primeiraCobranca(tid, 'superadmin');
+  assert.equal(chamadas('POST', /^\/payments$/).length, antes + 1);
+  const { referencia, vencimento } = primeiroVencimento(10);
+  assert.equal(r.referencia, referencia);
+  assert.equal(r.vencimento, vencimento);
+  assert.equal(r.valorCents, 15000);
+  assert.equal(chamadas('POST', /^\/payments$/).at(-1).body.value, 150);
+  const f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [r.faturaId]);
+  assert.equal(f.modo, 'sistema');
+  assert.equal(f.descricao, `Mensalidade ${referencia}`);
+  assert.ok(f.gateway_id);
+  // sem SMTP no teste o e-mail não sai: a tela recebe o porquê (a cobrança ficou no Asaas)
+  assert.equal(r.enviada, false);
+  assert.match(r.motivo, /e-mail não saiu/);
+
+  // de novo (ou o "Gerar mensalidades do mês" depois): não cria outra para o mesmo mês
+  const r2 = await primeiraCobranca(tid, 'superadmin');
+  assert.match(r2.motivo, /já existe/);
+  assert.equal(chamadas('POST', /^\/payments$/).length, antes + 1);
+  const g = await api('POST', '/api/platform/faturas/gerar-mes', { referencia });
+  assert.ok(g.data.puladas.some((x) => x.id === tid && x.motivo === 'já tem'));
+  assert.equal((await db.get('SELECT COUNT(*) AS n FROM isp_faturas WHERE tenant_id = ? AND referencia = ?', [tid, referencia])).n, 1);
 });
 
 test('chave recusada pelo Asaas e chave apagada', async () => {
