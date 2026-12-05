@@ -15,7 +15,7 @@ const barra = document.getElementById('barra');
 const bCheia = document.getElementById('cheia');
 const bSom = document.getElementById('som');
 const RECARREGAR_MS = 60_000;
-let TICKER = ['Demonstração DIGITAL ISP · aqui passa o texto rolante da sua empresa'];
+let TICKER = ['Seja bem-vindo!', 'Confira as ofertas da semana', 'Wi-Fi grátis para clientes: peça a senha no balcão', 'Atendimento de segunda a sábado, das 8h às 18h', 'Siga a gente no Instagram e fique por dentro das novidades'];
 
 let dados = null; let skew = 0; let chaveAtual = ''; let atual = null; let som = false; let montando = false;
 

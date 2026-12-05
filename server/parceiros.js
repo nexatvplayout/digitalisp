@@ -527,7 +527,9 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     }
     return c.body;
   }
-  const ticker = (e) => [e.cliente ? `Bem-vindo, ${e.cliente}! Assim ficam as telas da sua empresa com a DIGITAL ISP` : 'Demonstração DIGITAL ISP · aqui passa o texto rolante da sua empresa'];
+  // a faixa da demonstração com avisos de verdade, como uma empresa usaria (nada de "aqui passa o texto"); com o nome do cliente, a abertura é para ele
+  const AVISOS_DEMO = ['Confira as ofertas da semana', 'Wi-Fi grátis para clientes: peça a senha no balcão', 'Atendimento de segunda a sábado, das 8h às 18h', 'Siga a gente no Instagram e fique por dentro das novidades', 'Pagamento no Pix, cartão ou dinheiro'];
+  const ticker = (e) => [e.cliente ? `${e.cliente} · Seja bem-vindo!` : 'Seja bem-vindo!', ...AVISOS_DEMO];
 
   app.get('/api/parceiro-demo/:token', ah(async (req, res) => {
     if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });

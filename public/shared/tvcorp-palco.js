@@ -54,6 +54,51 @@ function desenharItem(it, theme) {
   return itemPreview(it, { theme });
 }
 
+const dois = (n) => String(n).padStart(2, '0');
+/** A zona Relógio do desenho (hora grande e o dia por extenso): põe a hora de agora. */
+function acertarRelogios(raiz, d = new Date()) {
+  const hora = `${dois(d.getHours())}:${dois(d.getMinutes())}`;
+  const dia = d.toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' });
+  for (const z of raiz.querySelectorAll('.tvc-z-clock')) {
+    const b = z.querySelector('b'); const s = z.querySelector('span');
+    if (b && b.textContent !== hora) b.textContent = hora;
+    if (s && s.textContent !== dia) s.textContent = dia;
+  }
+}
+
+/**
+ * Cada faixa (.tvc-z-ticker) passa o texto da direita para a esquerda em volta contínua. A velocidade acompanha o tamanho da
+ * faixa (atravessa a largura em cerca de 9 s) e é refeita quando a tela muda de tamanho (tela cheia, girar o celular).
+ * Devolve a função que para tudo.
+ */
+function rolarFaixas(raiz) {
+  const animacoes = [];
+  const montar = () => {
+    while (animacoes.length) animacoes.pop().cancel();
+    for (const faixa of raiz.querySelectorAll('.tvc-z-ticker')) {
+      const texto = faixa.querySelector(':scope > span');
+      if (!texto || typeof texto.animate !== 'function') continue;
+      faixa.style.overflow = 'hidden'; faixa.style.position = 'relative';
+      const rotulo = faixa.querySelector(':scope > b');
+      if (rotulo) { rotulo.style.position = 'relative'; rotulo.style.zIndex = '1'; rotulo.style.background = 'inherit'; rotulo.style.flexShrink = '0'; }
+      Object.assign(texto.style, { overflow: 'visible', textOverflow: 'clip', flexShrink: '0', whiteSpace: 'nowrap', willChange: 'transform' });
+      const largura = faixa.clientWidth; const tamanho = texto.scrollWidth;
+      if (!largura || !tamanho) continue;
+      const inicio = largura - (texto.offsetLeft || 0);
+      const fim = -tamanho - (texto.offsetLeft || 0);
+      const velocidade = Math.max(40, largura / 9); // px por segundo
+      animacoes.push(texto.animate([{ transform: `translateX(${inicio}px)` }, { transform: `translateX(${fim}px)` }],
+        { duration: ((inicio - fim) / velocidade) * 1000, iterations: Infinity, easing: 'linear' }));
+    }
+  };
+  // espera o desenho entrar na página para medir
+  const primeiro = requestAnimationFrame(() => requestAnimationFrame(montar));
+  let t = null;
+  const mudou = () => { clearTimeout(t); t = setTimeout(montar, 200); };
+  window.addEventListener('resize', mudou);
+  return () => { cancelAnimationFrame(primeiro); clearTimeout(t); window.removeEventListener('resize', mudou); while (animacoes.length) animacoes.pop().cancel(); };
+}
+
 /**
  * Monta o layout dentro de `palco` e põe tudo para andar. Devolve { parar, aplicaSom, zonas } (zonas: [{ itens, i, ir(d), mostrar() }]).
  * opts: itens { zona: [itens como a TV recebe] }, audio { url, volume }, canalUrl, theme { color, mode }, clima (o bloco que
@@ -70,9 +115,13 @@ export async function montarPalco(palco, layout, opts = {}) {
   };
   const pv = layoutPreview(layout, { theme: { ...theme, mode: layout.background === '#eef2f7' ? 'light' : theme.mode }, labels: false, ticker, weather: clima });
   palco.replaceChildren(pv);
-  // os relógios e contadores andam sozinhos, como na TV
-  const relogio = setInterval(() => tickWidgets(pv), 1000);
+  // os relógios e contadores andam sozinhos, como na TV (a zona Relógio também: a hora e o dia de agora, a cada segundo)
+  const andar = () => { tickWidgets(pv); acertarRelogios(pv); };
+  andar();
+  const relogio = setInterval(andar, 1000);
   paradas.push(() => clearInterval(relogio));
+  // o texto rolante corre da direita para a esquerda, sem parar, como na TV
+  paradas.push(rolarFaixas(pv));
   const zonaEl = (id) => pv.querySelector?.(`[data-zone="${id}"] .tvc-z`);
   // o vídeo ao vivo na zona de vídeo
   for (const z of (layout.zones || []).filter((x) => x.kind === 'video')) {
