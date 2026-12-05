@@ -97,16 +97,16 @@ export function resumoParceiro(negocios = [], lancamentos = []) {
 /* ------------------------------------------------------------------ o par de links da demonstração do parceiro
    Estado do controle (o que o celular do parceiro manda a demonstração mostrar):
    { modo: 'auto' | 'fixo', layoutId, seconds, cliente (o nome na faixa), v (versão: muda a cada troca) } */
+export const DEMO_SEG = 60;
 export const DEMO_SEG_MIN = 8;
 export const DEMO_SEG_MAX = 600;
 export function limparEstadoDemo(v = {}, antes = {}) {
-  const s = Math.round(Number(v.seconds ?? antes.seconds));
   const lid = Number(v.layoutId ?? antes.layoutId);
   const cliente = String(v.cliente ?? antes.cliente ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
   return {
     modo: (v.modo ?? antes.modo) === 'fixo' ? 'fixo' : 'auto',
     layoutId: Number.isInteger(lid) && lid > 0 ? lid : null,
-    seconds: Number.isFinite(s) ? Math.min(DEMO_SEG_MAX, Math.max(DEMO_SEG_MIN, s)) : 60, // padrão: troca de 1 em 1 minuto (pedido do dono)
+    seconds: DEMO_SEG, // sempre 1 minuto por tela (pedido do dono); o intervalo não é mais escolhido no controle
     cliente,
     v: (Number(antes.v) || 0) + 1,
   };

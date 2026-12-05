@@ -221,7 +221,8 @@ function cartaoNegocio(n, d) {
       el('span', { text: `Sua %: ${pctTxt(n.comissaoPct)}${n.comissaoModo === 'unica' ? ' (uma vez)' : ' (mensal)'}` })),
     el('div', { class: 'pc-linha' }, est ? el('span', { text: est }) : null, el('span', { text: `Confirmado: ${reais(conf)}` }), el('span', { text: `Indicado em ${dataBr(n.createdAt)}` })),
     n.obsParceiro ? el('div', { class: 'pc-dim', text: n.obsParceiro }) : null,
-    n.status === 'lead' ? el('div', { class: 'pc-acoes' }, el('button', { class: 'pc-link', type: 'button', text: 'Editar', onclick: () => novoCliente(n) })) : null);
+    n.status === 'lead' ? el('div', { class: 'pc-acoes' }, el('button', { class: 'pc-link', type: 'button', text: 'Editar', onclick: () => novoCliente(n) })) : null,
+    el('div', { class: 'pc-dim', text: 'Para cancelar ou excluir este cliente, fale com a DIGITAL ISP.' }));
 }
 
 function novoCliente(n = null) {

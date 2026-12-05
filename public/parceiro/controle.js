@@ -27,8 +27,6 @@ function pintar() {
   const atual = ls.findIndex((l) => Number(l.id) === Number(e.layoutId));
   const passo = (d) => { const i = atual < 0 ? 0 : (atual + d + ls.length) % ls.length; if (ls[i]) mandar({ modo: 'fixo', layoutId: ls[i].id }); };
   const cliente = el('input', { value: e.cliente || '', placeholder: 'Ex.: Padaria Pão Quente', maxlength: '80' });
-  const seg = el('select', {}, ...[20, 30, 45, 60, 90, 120, 180, 300].map((s) => el('option', { value: String(s), text: s < 60 ? `${s} s` : s === 60 ? '1 minuto' : `${s / 60} min`.replace('.5', ',5'), selected: Number(e.seconds || 60) === s })));
-  seg.addEventListener('change', () => mandar({ seconds: Number(seg.value) }));
   box.replaceChildren(...[
     el('h1', { text: 'Controle da demonstração' }),
     el('p', { class: 'pc-dim', text: `${D.parceiro}: o que você tocar aqui aparece na tela da demonstração em até 2 segundos.` }),
@@ -36,11 +34,11 @@ function pintar() {
       el('button', { type: 'button', text: '◀ Anterior', onclick: () => passo(-1) }),
       el('button', { type: 'button', text: 'Automático', 'aria-pressed': String(e.modo === 'auto'), onclick: () => mandar({ modo: 'auto' }) }),
       el('button', { type: 'button', text: 'Próximo ▶', onclick: () => passo(1) })),
-    el('label', {}, 'Troca automática a cada', seg),
+    el('p', { class: 'pc-dim', text: 'No automático, cada tela fica 1 minuto e passa para a próxima.' }),
     el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
       el('label', {}, 'Nome do cliente na faixa da tela', cliente),
       el('button', { class: 'pc-primario', type: 'button', text: 'Mostrar o nome', onclick: () => mandar({ cliente: cliente.value }) })),
-    el('h3', { text: `Layouts (${ls.length})` }),
+    el('h3', { text: `Tipos de negócio (${ls.length})` }),
     el('div', { class: 'ct-layouts' }, ...ls.map((l) => el('button', {
       type: 'button', 'aria-pressed': String(e.modo === 'fixo' && Number(e.layoutId) === Number(l.id)), onclick: () => mandar({ modo: 'fixo', layoutId: l.id }),
     }, el('span', { text: l.name }), el('span', { class: 'pc-dim', text: l.orientation === 'port' ? 'em pé' : 'deitado' })))),
