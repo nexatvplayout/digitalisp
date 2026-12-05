@@ -127,21 +127,33 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   const tokDemo = dl.links.demo.split('/').pop(); const tokCtl = dl.links.controle.split('/').pop();
   assert.notEqual(tokDemo, tokCtl);
   const demo = await ok(anon('GET', `/api/parceiro-demo/${tokDemo}`));
-  assert.deepEqual(demo.layouts.map((l) => l.name), ['Demo A', 'Demo B']);
+  // as cenas prontas de cada tipo de negócio (server/parceiros-cenas.js), com as artes dos modelos e os dados simulados
+  const NOMES = ['Padaria', 'Clínica', 'Farmácia', 'Mercadinho'];
+  assert.deepEqual(demo.layouts.slice(0, 4).map((l) => l.name), NOMES);
+  assert.ok(demo.layouts.length >= 20, 'uma cena por tipo de negócio');
+  for (const l of demo.layouts) {
+    assert.ok(l.simular && Array.isArray(l.faixa) && l.faixa.length >= 3, `${l.name}: texto rolante próprio e dados simulados`);
+    assert.ok(Object.values(l.itens).flat().some((it) => it.kind === 'image' && /^\/modelos-slides\/\d{3}-/.test(it.url)), `${l.name}: artes dos modelos`);
+  }
+  assert.ok(demo.layouts.some((l) => l.zones.some((z) => z.kind === 'queue')), 'cena com senha');
+  assert.ok(demo.layouts.some((l) => Object.values(l.itens).flat().some((it) => it.kind === 'quotes')), 'cena com cotações');
+  assert.ok(demo.layouts.some((l) => Object.values(l.itens).flat().some((it) => it.kind === 'countdown' && it.target > Date.now() - 60_000)), 'cena com contagem');
   assert.equal(demo.controle.modo, 'auto');
   for (const x of ['ana.vendas', 'ana@exemplo', 'Ana Vendas', 'Provedor Parceiro', 'rev-parc', tokCtl]) assert.ok(!JSON.stringify(demo).includes(x), `nada do parceiro nem da conta na demonstração: ${x}`);
   assert.equal((await anon('GET', `/api/parceiro-controle/${tokDemo}`)).status, 404, 'o link de demonstração não controla');
   assert.equal((await anon('PUT', `/api/parceiro-demo/${tokDemo}`, { modo: 'fixo' })).status, 404);
   const ctl = await ok(anon('GET', `/api/parceiro-controle/${tokCtl}`));
-  assert.deepEqual(ctl.layouts.map((l) => l.name), ['Demo A', 'Demo B']);
+  assert.deepEqual(ctl.layouts.slice(0, 4).map((l) => l.name), NOMES);
+  const CENA = ctl.layouts[1].id; // Clínica
   assert.equal(ctl.demo, dl.links.demo);
   const v0 = (await ok(anon('GET', `/api/parceiro-demo/${tokDemo}/estado`))).controle.v;
-  await ok(anon('PUT', `/api/parceiro-controle/${tokCtl}`, { modo: 'fixo', layoutId: LB.id, cliente: 'Padaria Pão Quente' }));
+  await ok(anon('PUT', `/api/parceiro-controle/${tokCtl}`, { modo: 'fixo', layoutId: CENA, cliente: 'Padaria Pão Quente' }));
   const est = (await ok(anon('GET', `/api/parceiro-demo/${tokDemo}/estado`))).controle;
-  assert.equal(est.modo, 'fixo'); assert.equal(est.layoutId, LB.id); assert.ok(est.v > v0, 'a versão muda: a tela recarrega');
+  assert.equal(est.modo, 'fixo'); assert.equal(est.layoutId, CENA); assert.ok(est.v > v0, 'a versão muda: a tela recarrega');
   const demo2 = await ok(anon('GET', `/api/parceiro-demo/${tokDemo}`));
   assert.equal(demo2.nome, 'Padaria Pão Quente');
   assert.match(demo2.ticker[0], /Padaria Pão Quente/);
+  assert.match(demo2.layouts[1].faixa[0], /Padaria Pão Quente/, 'o nome do cliente abre o texto rolante de cada cena');
   // as páginas
   // as páginas: em /revenda/ (o endereço do dono) e em /parceiro/ (o primeiro endereço, segue valendo)
   assert.match(dl.links.demo, /\/revenda\/demo\//); assert.match(dl.links.controle, /\/revenda\/controle\//);

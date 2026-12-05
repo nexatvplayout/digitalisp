@@ -100,12 +100,57 @@ function rolarFaixas(raiz) {
 }
 
 /**
+ * Simula os dados que mudam numa tela de verdade, só na demonstração: a zona Senha chama o próximo número (o guichê muda e o
+ * número pisca) a cada 9 a 15 s, e as cotações oscilam um pouco a cada 6 s. Devolve a função que para.
+ */
+function simularDados(raiz, { senha = 'A' } = {}) {
+  const timers = [];
+  let numero = 20 + Math.floor(Math.random() * 40);
+  const chamar = () => {
+    numero = numero >= 999 ? 1 : numero + 1;
+    const guiche = 1 + Math.floor(Math.random() * 4);
+    for (const z of raiz.querySelectorAll('.tvc-z-queue')) {
+      const [rot, num, onde] = [z.querySelector('span'), z.querySelector('b'), z.querySelectorAll('span')[1]];
+      if (rot) rot.textContent = 'SENHA';
+      if (num) { num.textContent = `${senha} ${String(numero).padStart(3, '0')}`; num.animate?.([{ opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }, { opacity: 0.15 }, { opacity: 1 }], { duration: 1600 }); }
+      if (onde) onde.textContent = `Guichê ${guiche}`;
+    }
+    timers.push(setTimeout(chamar, 9000 + Math.random() * 6000));
+  };
+  chamar();
+  // as cotações: o valor anda até 0,4% para cima ou para baixo, e a seta e a variação acompanham
+  const oscilar = () => {
+    for (const li of raiz.querySelectorAll('.tvc-it-quotes li')) {
+      if (Math.random() < 0.5) continue;
+      const txt = [...li.childNodes].find((n) => n.nodeType === 3 && /\d/.test(n.textContent));
+      const seta = li.querySelector('span');
+      if (!txt) continue;
+      const m = /(-?[\d.]+,\d+)/.exec(txt.textContent);
+      if (!m) continue;
+      const dec = (m[1].split(',')[1] || '').length;
+      const v = Number(m[1].replace(/\./g, '').replace(',', '.'));
+      const passo = (Math.random() - 0.5) * 0.008;
+      const novo = v * (1 + passo);
+      txt.textContent = txt.textContent.replace(m[1], novo.toLocaleString('pt-BR', { minimumFractionDigits: dec, maximumFractionDigits: dec }));
+      if (seta) {
+        const ant = Number((/[\d,]+/.exec(seta.textContent) || ['0'])[0].replace(',', '.')) * (seta.className === 'down' ? -1 : 1);
+        const varia = Math.round((ant + passo * 100) * 100) / 100;
+        seta.className = varia >= 0 ? 'up' : 'down';
+        seta.textContent = ` ${varia >= 0 ? '▲' : '▼'} ${Math.abs(varia).toLocaleString('pt-BR', { minimumFractionDigits: 2, maximumFractionDigits: 2 })}%`;
+      }
+    }
+  };
+  const iv = setInterval(oscilar, 6000);
+  return () => { timers.forEach(clearTimeout); clearInterval(iv); };
+}
+
+/**
  * Monta o layout dentro de `palco` e põe tudo para andar. Devolve { parar, aplicaSom, zonas } (zonas: [{ itens, i, ir(d), mostrar() }]).
  * opts: itens { zona: [itens como a TV recebe] }, audio { url, volume }, canalUrl, theme { color, mode }, clima (o bloco que
  * a TV recebe), ticker ['…'], som() -> bool, pausado() -> bool, aviso (nó para os avisos), aoMudar() (um item trocou).
  */
 export async function montarPalco(palco, layout, opts = {}) {
-  const { itens = {}, audio = null, canalUrl = null, theme = { color: '#1d4ed8', mode: 'dark' }, clima = null, ticker = [], som = () => false, pausado = () => false, aviso = null, aoMudar = () => {} } = opts;
+  const { itens = {}, audio = null, canalUrl = null, theme = { color: '#1d4ed8', mode: 'dark' }, clima = null, ticker = [], som = () => false, pausado = () => false, aviso = null, aoMudar = () => {}, simular = null } = opts;
   const paradas = [];
   const parar = () => { while (paradas.length) { try { paradas.pop()(); } catch { /* já parou */ } } };
   const aplicaSom = () => {
@@ -122,6 +167,8 @@ export async function montarPalco(palco, layout, opts = {}) {
   paradas.push(() => clearInterval(relogio));
   // o texto rolante corre da direita para a esquerda, sem parar, como na TV
   paradas.push(rolarFaixas(pv));
+  // a demonstração: os dados que mudam numa tela de verdade (a senha chamando, as cotações oscilando)
+  if (simular) paradas.push(simularDados(pv, simular));
   const zonaEl = (id) => pv.querySelector?.(`[data-zone="${id}"] .tvc-z`);
   // o vídeo ao vivo na zona de vídeo
   for (const z of (layout.zones || []).filter((x) => x.kind === 'video')) {

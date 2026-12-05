@@ -56,7 +56,8 @@ async function passo() {
   if (!dados || montando) return;
   const v = daVez();
   if (!v) { parar(); mostrarMsg('Nenhum layout na demonstração ainda.'); return; }
-  const chave = `${v.pos}|${TICKER[0]}|${JSON.stringify(v.l)}`; // só remonta quando muda o layout (ou o conteúdo dele)
+  const faixa = Array.isArray(v.l.faixa) && v.l.faixa.length ? v.l.faixa : TICKER; // a cena do parceiro traz o texto rolante dela
+  const chave = `${v.pos}|${faixa[0]}|${JSON.stringify(v.l)}`; // só remonta quando muda o layout (ou o conteúdo dele)
   if (chave === chaveAtual) return;
   montando = true;
   try {
@@ -64,7 +65,8 @@ async function passo() {
     palco.classList.toggle('port', v.l.orientation === 'port');
     atual = await montarPalco(palco, v.l, {
       itens: v.l.itens || {}, audio: v.l.audio || null, canalUrl: v.l.canal || dados.canal || null,
-      theme: dados.theme || { color: '#1d4ed8', mode: 'dark' }, clima: dados.clima || null, ticker: TICKER, som: () => som,
+      theme: dados.theme || { color: '#1d4ed8', mode: 'dark' }, clima: dados.clima || null, ticker: faixa, som: () => som,
+      simular: v.l.simular ? { senha: v.l.senha || 'A' } : null, // a senha chamando e as cotações oscilando, como numa tela de verdade
     });
     chaveAtual = chave;
     mostrarMsg('');

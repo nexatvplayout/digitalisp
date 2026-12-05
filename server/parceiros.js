@@ -21,6 +21,7 @@ import * as T from './tenancy.js';
 import { clientIp } from './clientip.js';
 import { createLimiter } from './ratelimit.js';
 import * as C from './parceiros-core.js';
+import { cenasDemo } from './parceiros-cenas.js';
 import { enviar, emailDeAcesso } from './email.js';
 
 const { fail } = T;
@@ -153,6 +154,8 @@ const emitir = (p) => ({ token: sessions.issue({ id: Number(p.id), ver: Number(p
  */
 export function mountParceiros(app, { demoPublica = null, root = config.root, now = () => Date.now() } = {}) {
   const material = montarMaterial(root);
+  let modelosCru = null; // modelos-slides/modelos.json inteiro (as artes das cenas da demonstração), lido uma vez
+  const lerModelos = () => (modelosCru ||= JSON.parse(fs.readFileSync(path.join(root, 'modelos-slides', 'modelos.json'), 'utf8')));
   const CONTA_KEY = 'parceiros.demo.conta';
   const contaDemo = async () => { const n = Number(await getSetting(CONTA_KEY, String(T.DEFAULT_TENANT_ID))); return Number.isInteger(n) && n > 0 ? n : T.DEFAULT_TENANT_ID; };
   const links = (p, req) => {
@@ -520,8 +523,13 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const chave = `${tid}|${req.get('host') || ''}`;
     let c = demoCache.get(chave);
     if (!c || now() - c.at > 15_000) {
-      const body = demoPublica ? await demoPublica(tid, req).catch(() => null) : null;
-      c = { at: now(), body: body || { layouts: [], seconds: 20, startedAt: 0, theme: null, clima: null, canal: null } };
+      const body = (demoPublica ? await demoPublica(tid, req).catch(() => null) : null) || { layouts: [], seconds: 60, startedAt: 0, theme: null, clima: null, canal: null };
+      // a demonstração do parceiro passa as CENAS prontas de cada tipo de negócio (padaria, clínica, farmácia…, com as artes dos
+      // modelos e os dados que mudam simulados: server/parceiros-cenas.js); da conta da demonstração vêm o clima, o canal ao vivo e o tema
+      let cenas = [];
+      try { cenas = cenasDemo(lerModelos(), { canal: body.canal || null, agora: now() }); } catch { /* sem os modelos: os layouts da conta */ }
+      if (cenas.length) body.layouts = cenas;
+      c = { at: now(), body };
       demoCache.set(chave, c);
       if (demoCache.size > 200) demoCache.delete(demoCache.keys().next().value);
     }
@@ -529,7 +537,10 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
   }
   // a faixa da demonstração com avisos de verdade, como uma empresa usaria (nada de "aqui passa o texto"); com o nome do cliente, a abertura é para ele
   const AVISOS_DEMO = ['Confira as ofertas da semana', 'Wi-Fi grátis para clientes: peça a senha no balcão', 'Atendimento de segunda a sábado, das 8h às 18h', 'Siga a gente no Instagram e fique por dentro das novidades', 'Pagamento no Pix, cartão ou dinheiro'];
-  const ticker = (e) => [e.cliente ? `${e.cliente} · Seja bem-vindo!` : 'Seja bem-vindo!', ...AVISOS_DEMO];
+  const boasVindas = (e) => (e.cliente ? `${e.cliente} · Seja bem-vindo!` : 'Seja bem-vindo!');
+  const ticker = (e) => [boasVindas(e), ...AVISOS_DEMO];
+  // cada cena tem o texto rolante dela; o nome do cliente (do controle) abre a faixa
+  const comCliente = (layouts, e) => (layouts || []).map((l) => (Array.isArray(l.faixa) ? { ...l, faixa: [boasVindas(e), ...l.faixa] } : l));
 
   app.get('/api/parceiro-demo/:token', ah(async (req, res) => {
     if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
@@ -537,7 +548,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     if (!p) return res.status(404).json({ error: SEM_LINK });
     const body = await corpoDemo(req);
     const e = estadoDe(p);
-    res.json({ ...body, nome: e.cliente || 'DIGITAL ISP', seconds: e.seconds, startedAt: e.em || body.startedAt || 0, ticker: ticker(e), controle: e, agora: now() });
+    res.json({ ...body, layouts: comCliente(body.layouts, e), nome: e.cliente || 'DIGITAL ISP', seconds: e.seconds, startedAt: e.em || body.startedAt || 0, ticker: ticker(e), controle: e, agora: now() });
   }));
   // o "sinal" leve que a tela da demonstração consulta a cada 2 s: só o estado do controle
   app.get('/api/parceiro-demo/:token/estado', ah(async (req, res) => {
