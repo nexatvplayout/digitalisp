@@ -739,7 +739,7 @@ export function createTvcorp({
       res.json({ ok: true });
     }));
 
-    /* ---- modelos de slide prontos (DIGITAL ISP): 100 artes temáticas para todas as contas (modelos-slides/). A lista e as
+    /* ---- modelos de slide prontos (DIGITAL ISP): 200 artes temáticas (100 limpas) para todas as contas (modelos-slides/). A lista e as
        miniaturas são públicas (/modelos-slides/…); "usar" copia a arte para a biblioteca da conta como uma imagem dela. */
     app.get(`${B}/modelos-slides`, M, (_req, res) => res.set('Cache-Control', 'private, max-age=300').json(MODELOS.lista()));
     app.post(`${B}/modelos-slides/:id/usar`, M, ah(async (req, res) => {

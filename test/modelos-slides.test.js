@@ -1,4 +1,4 @@
-// Os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): a lista vale para todas as contas, as artes e as
+// Os 200 modelos de slide prontos (100 com o quadrado da logo e a faixa, 100 limpos) do DIGITAL ISP (modelos-slides/): a lista vale para todas as contas, as artes e as
 // miniaturas são servidas pelo site e "usar" põe a arte na biblioteca da conta como uma imagem dela (1920×1080).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,10 +8,11 @@ import { boot, cleanup, api, platformLogin, newTenant } from './helpers/srv.js';
 
 process.env.DATA_DIR = tmpDir('nexa-modelos-slides');
 
-test('o catálogo dos modelos: 100 artes com arquivo e miniatura', () => {
+test('o catálogo dos modelos: 200 artes com arquivo e miniatura', () => {
   const l = JSON.parse(fs.readFileSync(new URL('../modelos-slides/modelos.json', import.meta.url), 'utf8'));
-  assert.equal(l.length, 100);
-  assert.equal(new Set(l.map((m) => m.id)).size, 100);
+  assert.equal(l.length, 200);
+  assert.equal(new Set(l.map((m) => m.id)).size, 200);
+  assert.equal(l.filter((m) => m.limpo).length, 100, 'os 100 modelos limpos (101 a 200)');
   for (const m of l) {
     assert.ok(m.nome && m.setor && /^\d{3}-[a-z0-9-]+\.jpg$/.test(m.arquivo), JSON.stringify(m));
     assert.ok(fs.existsSync(new URL(`../modelos-slides/${m.arquivo}`, import.meta.url)), m.arquivo);
@@ -21,7 +22,9 @@ test('o catálogo dos modelos: 100 artes com arquivo e miniatura', () => {
       assert.ok(fs.existsSync(new URL(`../modelos-slides/sem/${m.arquivo}`, import.meta.url)), `sem ${m.arquivo}`);
       assert.ok(fs.existsSync(new URL(`../modelos-slides/sem/mini/${m.arquivo}`, import.meta.url)), `sem mini ${m.arquivo}`);
     }
-    assert.ok(m.logo && m.faixa, `molduras de ${m.id}`);
+    // o modelo limpo não tem o quadrado da logo nem a faixa; os outros têm os dois
+    if (m.limpo) assert.ok(!m.logo && !m.faixa && !m.semMolduras, `limpo ${m.id}`);
+    else assert.ok(m.logo && m.faixa, `molduras de ${m.id}`);
   }
 });
 
@@ -34,7 +37,11 @@ test('usar um modelo põe a arte na biblioteca da conta', { timeout: 300000 }, a
 
   const l = await R.api('GET', '/api/tvcorp/modelos-slides');
   assert.equal(l.status, 200);
-  assert.equal(l.data.length, 100);
+  assert.equal(l.data.length, 200);
+  // um modelo limpo (101 a 200) também vai para a biblioteca, com ou sem a opção das molduras
+  const limpo = l.data.find((x) => x.limpo);
+  assert.ok(limpo && !limpo.logo && !limpo.faixa);
+  assert.equal((await R.api('POST', `/api/tvcorp/modelos-slides/${limpo.id}/usar`, { molduras: false })).status, 201);
   const m = l.data.find((x) => x.id === '061');
   const mini = await fetch(`${s.base}/modelos-slides/mini/${m.arquivo}`);
   assert.equal(mini.status, 200);

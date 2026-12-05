@@ -136,7 +136,7 @@ export const decideMedia = (m, ok, onSaved) => guard(async () => {
   await onSaved();
 });
 
-/* os 100 modelos de slide prontos do DIGITAL ISP (modelos-slides/): por setor; "Usar" põe a arte na biblioteca da conta */
+/* os 200 modelos de slide prontos do DIGITAL ISP (101 a 200: limpos, sem o quadrado da logo nem a faixa) (modelos-slides/): por setor; "Usar" põe a arte na biblioteca da conta */
 const PRONTOS = { aberto: false, setor: '', lista: null, molduras: localStorage.getItem('disp.modelos.molduras') === '1' };
 /** A arte do modelo com ou sem as molduras (o quadrado da logo e a faixa de baixo); mini: a miniatura. */
 const arteDo = (m, mini = false) => `/modelos-slides/${!PRONTOS.molduras && m.semMolduras ? 'sem/' : ''}${mini ? 'mini/' : ''}${m.arquivo}`;
@@ -158,7 +158,7 @@ const svgEl = (tag, attrs, ...kids) => { const n = document.createElementNS(SVG_
 function arteAplicada(m, { mini = false, cls = '' } = {}) {
   if (typeof document.createElementNS !== 'function') return el('img', { src: arteDo(m, mini), alt: m.nome });
   const W = 1600; const H = 900; const X = W / 100; const Y = H / 100;
-  const comMolduras = PRONTOS.molduras || !m.semMolduras;
+  const comMolduras = !m.limpo && (PRONTOS.molduras || !m.semMolduras); // o modelo limpo (101 a 200) não tem moldura
   const kids = [svgEl('image', { href: arteDo(m, mini), x: 0, y: 0, width: W, height: H, preserveAspectRatio: 'xMidYMid slice' })];
   if (comMolduras && m.logo) {
     const p = Math.min(m.logo.w * X, m.logo.h * Y) * 0.12;
@@ -279,14 +279,15 @@ function modelosProntos(again, images) {
   const editar = (m) => guard(async () => {
     // a arte vai para a biblioteca como o fundo; o construtor de páginas abre com ela, a logomarca e a faixa de texto
     // (o fundo deste modelo que já está na biblioteca serve de novo: editar duas vezes não duplica a arte)
-    const mold = PRONTOS.molduras || !m.semMolduras;
+    const mold = !m.limpo && (PRONTOS.molduras || !m.semMolduras); // o limpo: logo e texto com fundo próprio, por cima da foto
     const titulo = `Fundo: ${m.nome}${mold ? '' : ' (sem molduras)'}`.slice(0, LIMITS.name);
     const fundo = images.find((x) => x.title === titulo && !x.fields?.page)
       || await tapi(`/api/tvcorp/modelos-slides/${m.id}/usar`, { method: 'POST', body: { title: titulo, molduras: mold } });
     const aspecto = await proporcaoDaLogo();
     pageBuilder(null, [fundo, ...images.filter((x) => x.id !== fundo.id)], again, { page: paginaDoModelo(fundo.id, m, aspecto, mold), name: m.nome });
   });
-  const visiveis = () => (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || m.setor === PRONTOS.setor);
+  // "__limpos": só os modelos limpos (sem o quadrado da logo e sem a faixa)
+  const visiveis = () => (PRONTOS.lista || []).filter((m) => !PRONTOS.setor || (PRONTOS.setor === '__limpos' ? m.limpo : m.setor === PRONTOS.setor));
   const draw = () => {
     const l = visiveis();
     conta.textContent = `${l.length} modelo(s)`;
@@ -303,15 +304,15 @@ function modelosProntos(again, images) {
     if (!PRONTOS.lista) { const l = await tapi('/api/tvcorp/modelos-slides').catch(() => null); PRONTOS.lista = Array.isArray(l) ? l : []; }
     await carregarLogoDaConta();
     const setores = [...new Set(PRONTOS.lista.map((m) => m.setor))];
-    setor.replaceChildren(opt('', 'Todos os setores', !PRONTOS.setor), ...setores.map((s) => opt(s, s, PRONTOS.setor === s)));
+    setor.replaceChildren(opt('', 'Todos os setores', !PRONTOS.setor), opt('__limpos', 'Só os modelos limpos (sem logo e sem faixa)', PRONTOS.setor === '__limpos'), ...setores.map((s) => opt(s, s, PRONTOS.setor === s)));
     draw();
   };
   setor.addEventListener('change', () => { PRONTOS.setor = setor.value; draw(); });
   // o quadrado da logo e a faixa de baixo das artes: opcionais (desligados = a arte limpa)
   const molduras = el('input', { type: 'checkbox', checked: PRONTOS.molduras, onchange: () => { PRONTOS.molduras = molduras.checked; localStorage.setItem('disp.modelos.molduras', molduras.checked ? '1' : '0'); draw(); } });
   const d = el('details', { class: 'tc-prontos-box' },
-    el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (100 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
-    el('div', { class: 'pf-bar' }, setor, el('label', { class: 'pf-check', title: 'O quadrado vazio para a logomarca (em cima) e a faixa vazia embaixo' }, molduras, el('span', { text: 'Com a logo e a faixa de texto (aqui com uma logo de exemplo)' })), conta),
+    el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (200 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
+    el('div', { class: 'pf-bar' }, setor, el('label', { class: 'pf-check', title: 'O quadrado vazio para a logomarca (em cima) e a faixa vazia embaixo' }, molduras, el('span', { text: 'Com a logo e a faixa de texto (aqui com uma logo de exemplo; os modelos limpos ficam sempre sem)' })), conta),
     note('Usar: a arte entra na sua biblioteca como está (1920×1080). Editar: abre a arte no construtor de páginas para pôr a sua logomarca, telefone, endereço e outros textos; ao salvar, a página pronta vai para a biblioteca. Clique na arte para ver grande e passe pelos modelos com as setas.'),
     grid);
   d.open = PRONTOS.aberto;
