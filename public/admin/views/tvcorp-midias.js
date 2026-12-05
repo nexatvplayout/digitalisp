@@ -311,7 +311,7 @@ function modelosProntos(again, images) {
   // o quadrado da logo e a faixa de baixo das artes: opcionais (desligados = a arte limpa)
   const molduras = el('input', { type: 'checkbox', checked: PRONTOS.molduras, onchange: () => { PRONTOS.molduras = molduras.checked; localStorage.setItem('disp.modelos.molduras', molduras.checked ? '1' : '0'); draw(); } });
   const d = el('details', { class: 'tc-prontos-box' },
-    el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (200 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH…' })),
+    el('summary', {}, el('b', { text: 'Modelos prontos do DIGITAL ISP (300 artes temáticas)' }), el('span', { class: 'dim small', text: ' · clínica, fast food, padaria, academia, igreja, prefeitura, provedor, datas comemorativas, promoções, RH, hotel, condomínio, indústria, imobiliária, dentista, hospital, turismo…' })),
     el('div', { class: 'pf-bar' }, setor, el('label', { class: 'pf-check', title: 'O quadrado vazio para a logomarca (em cima) e a faixa vazia embaixo' }, molduras, el('span', { text: 'Com a logo e a faixa de texto (aqui com uma logo de exemplo; os modelos limpos ficam sempre sem)' })), conta),
     note('Usar: a arte entra na sua biblioteca como está (1920×1080). Editar: abre a arte no construtor de páginas para pôr a sua logomarca, telefone, endereço e outros textos; ao salvar, a página pronta vai para a biblioteca. Clique na arte para ver grande e passe pelos modelos com as setas.'),
     grid);
