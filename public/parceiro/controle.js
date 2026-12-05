@@ -27,7 +27,7 @@ function pintar() {
   const atual = ls.findIndex((l) => Number(l.id) === Number(e.layoutId));
   const passo = (d) => { const i = atual < 0 ? 0 : (atual + d + ls.length) % ls.length; if (ls[i]) mandar({ modo: 'fixo', layoutId: ls[i].id }); };
   const cliente = el('input', { value: e.cliente || '', placeholder: 'Ex.: Padaria Pão Quente', maxlength: '80' });
-  const seg = el('select', {}, ...[10, 15, 20, 30, 45, 60].map((s) => el('option', { value: String(s), text: `${s} s`, selected: Number(e.seconds) === s })));
+  const seg = el('select', {}, ...[20, 30, 45, 60, 90, 120, 180, 300].map((s) => el('option', { value: String(s), text: s < 60 ? `${s} s` : s === 60 ? '1 minuto' : `${s / 60} min`.replace('.5', ',5'), selected: Number(e.seconds || 60) === s })));
   seg.addEventListener('change', () => mandar({ seconds: Number(seg.value) }));
   box.replaceChildren(...[
     el('h1', { text: 'Controle da demonstração' }),

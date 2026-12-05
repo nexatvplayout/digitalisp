@@ -106,7 +106,7 @@ export function limparEstadoDemo(v = {}, antes = {}) {
   return {
     modo: (v.modo ?? antes.modo) === 'fixo' ? 'fixo' : 'auto',
     layoutId: Number.isInteger(lid) && lid > 0 ? lid : null,
-    seconds: Number.isFinite(s) ? Math.min(DEMO_SEG_MAX, Math.max(DEMO_SEG_MIN, s)) : 20,
+    seconds: Number.isFinite(s) ? Math.min(DEMO_SEG_MAX, Math.max(DEMO_SEG_MIN, s)) : 60, // padrão: troca de 1 em 1 minuto (pedido do dono)
     cliente,
     v: (Number(antes.v) || 0) + 1,
   };

@@ -62,9 +62,9 @@ test('parceiros: estimado × potencial × confirmado × repassado', () => {
 
 test('parceiros: o estado do controle da demonstração', () => {
   const a = C.limparEstadoDemo({});
-  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 20, cliente: '', v: 1 });
+  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', v: 1 });
   const b = C.limparEstadoDemo({ modo: 'fixo', layoutId: 7, cliente: '  Padaria\nPão  Quente ' }, a);
-  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 20, cliente: 'Padaria Pão Quente', v: 2 });
+  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', v: 2 });
   const c = C.limparEstadoDemo({ seconds: 2 }, b); // só muda o intervalo: o resto continua
   assert.equal(c.modo, 'fixo'); assert.equal(c.layoutId, 7); assert.equal(c.seconds, C.DEMO_SEG_MIN); assert.equal(c.v, 3);
   assert.equal(C.limparEstadoDemo({ seconds: 99999 }).seconds, C.DEMO_SEG_MAX);
