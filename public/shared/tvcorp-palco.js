@@ -86,7 +86,10 @@ function rolarFaixas(raiz) {
       if (!largura || !tamanho) continue;
       const inicio = largura - (texto.offsetLeft || 0);
       const fim = -tamanho - (texto.offsetLeft || 0);
-      const velocidade = Math.max(40, largura / 9); // px por segundo
+      // px por segundo, pelo tamanho da letra: ~2,6 alturas de letra por segundo (umas 5 letras), o ritmo de leitura das
+      // faixas de telejornal; antes era a largura em 9 s, rápido demais numa TV grande (06/12)
+      const letra = parseFloat(getComputedStyle(texto).fontSize) || 24;
+      const velocidade = Math.max(30, Math.min(letra * 2.6, largura / 14));
       animacoes.push(texto.animate([{ transform: `translateX(${inicio}px)` }, { transform: `translateX(${fim}px)` }],
         { duration: ((inicio - fim) / velocidade) * 1000, iterations: Infinity, easing: 'linear' }));
     }
