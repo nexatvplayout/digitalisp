@@ -338,11 +338,13 @@
 .tvc-alto .tvc-cd-u span { font-size: 4.4cqw; }
 .tvc-alto .tvc-it-count .tvc-it-x { font-size: 6.5cqw; }
 /* as cotações e as notícias numa coluna estreita: letra grande, uma linha por item, com respiro */
-.tvc-alto .tvc-it-quotes .tvc-it-t, .tvc-alto .tvc-it-news .tvc-it-t { font-size: 8cqw; }
-.tvc-alto .tvc-it-quotes .tvc-it-list { font-size: 7.4cqw; line-height: 1.25; padding-left: 0; list-style: none; }
+.tvc-alto .tvc-it-quotes .tvc-it-t, .tvc-alto .tvc-it-news .tvc-it-t { font-size: min(8cqw, 6cqh); }
+/* pelo topo: o título nunca sai cortado (o que não couber some embaixo) */
+.tvc-alto .tvc-it-news, .tvc-alto .tvc-it-quotes { justify-content: flex-start; }
+.tvc-alto .tvc-it-quotes .tvc-it-list { font-size: min(7.4cqw, 5.6cqh); line-height: 1.25; padding-left: 0; list-style: none; }
 .tvc-alto .tvc-it-quotes .tvc-it-list li { margin-bottom: 0.45em; }
 .tvc-alto .tvc-it-quotes .tvc-it-list li b { display: block; font-size: 0.8em; }
-.tvc-alto .tvc-it-news .tvc-it-list { font-size: 6cqw; line-height: 1.25; }
+.tvc-alto .tvc-it-news .tvc-it-list { font-size: min(5.4cqw, 4.2cqh); line-height: 1.2; }
 .tvc-alto .tvc-it-news .tvc-it-list li { margin-bottom: 0.5em; }
 .tvc-alto .tvc-it-credit { font-size: 3.6cqw; }
 
@@ -435,6 +437,11 @@
 .tvc-news-src { font-size: 2.4cqw; color: #94a3b8; }
 .tvc-news-semfoto { background: linear-gradient(135deg, #1e293b, #0b1220); }
 .tvc-port .tvc-news-head, .tvc-z-port .tvc-news-head { font-size: 6cqw; }
+/* a notícia com foto numa coluna estreita: a manchete e a fonte maiores */
+.tvc-alto .tvc-news-kicker { font-size: 4.6cqw; }
+.tvc-alto .tvc-news-head { font-size: 7.2cqw; -webkit-line-clamp: 4; }
+.tvc-alto .tvc-news-src { font-size: 4.4cqw; }
+.tvc-alto .tvc-news-band { padding: 4cqw 5cqw 4.4cqw; gap: 1.6cqw; }
 /* o desenho do tempo (weatherIcon): grande na zona de clima, pequeno em cada dia da previsão */
 .tvc-wx-ico { width: min(34cqh, 30cqw); height: min(34cqh, 30cqw); flex: none; }
 .tvc-it-wx .tvc-wx-ico { width: 14cqw; height: 14cqw; }

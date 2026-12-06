@@ -261,6 +261,9 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   // cada manchete na faixa com a fonte dela (o ícone vem junto quando a fonte tem)
   assert.deepEqual(comNot[0].faixa, [{ text: 'Manchete um', fonte: 'Agência Brasil', icone: null }, { text: 'Manchete dois', fonte: 'Agência Brasil', icone: null }]);
   assert.ok(cenasDemo(ms, { desenho: 'noticias' })[0].itens.side[0].items.length > 0, 'sem internet: as manchetes de reserva');
+  // com foto: uma notícia por quadro, a foto de fundo
+  const fotos = cenasDemo(ms, { desenho: 'noticias', noticias: [{ title: 'Com foto', source: 'X', image: 'https://img.test/a.jpg' }, { title: 'Sem foto', source: 'Y' }] })[0].itens.side;
+  assert.equal(fotos.length, 1); assert.equal(fotos[0].single, true); assert.equal(fotos[0].image, 'https://img.test/a.jpg');
   const sete = Array.from({ length: 7 }, (_, i) => ({ title: `Manchete ${i + 1}`, source: 'Agência Brasil' }));
   assert.deepEqual(cenasDemo(ms, { desenho: 'noticias', noticias: sete })[0].itens.side.map((q) => q.items.length), [3, 3, 1], '3 manchetes por quadro');
   assert.ok(cenasDemo(ms, { noticias: manchetes })[0].faixa.every((x) => typeof x === 'string'), 'sem faixaNoticias: os avisos do negócio');

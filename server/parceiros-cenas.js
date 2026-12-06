@@ -283,7 +283,10 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
   // o quadro de notícias: 3 manchetes por vez (cabem com letra grande), trocando a cada 15 s
   const todas = manchetes.length ? manchetes : NOTICIAS_RESERVA;
   const quadrosNoticias = [];
-  for (let i = 0; i < todas.length; i += 3) quadrosNoticias.push({ kind: 'news', seconds: 15, title: 'Notícias', source: todas[0].source || 'Agência Brasil', items: todas.slice(i, i + 3) });
+  // com foto: uma notícia por vez, a foto dela de fundo e a manchete embaixo, trocando a cada 10 s; sem foto nenhuma, 3 por quadro
+  const comFoto = todas.filter((n) => /^https:\/\//.test(n.image || ''));
+  if (comFoto.length) for (const n of comFoto.slice(0, 12)) quadrosNoticias.push({ kind: 'news', single: true, seconds: 10, title: 'Notícias', source: n.source, image: n.image, items: [{ title: n.title, source: n.source, at: n.at || null }] });
+  else for (let i = 0; i < todas.length; i += 3) quadrosNoticias.push({ kind: 'news', seconds: 15, title: 'Notícias', source: todas[0].source || 'Agência Brasil', items: todas.slice(i, i + 3) });
   // desenho: 'auto' (cada negócio no dele, variando) ou um de DESENHOS para todas as cenas (escolhido no controle)
   const forcado = DESENHOS[desenho] ? desenho : null;
   const porId = new Map((modelos || []).map((m) => [String(m.id), m]));

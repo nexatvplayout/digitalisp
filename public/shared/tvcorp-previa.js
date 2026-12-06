@@ -230,7 +230,7 @@ export function itemPreview(it = {}, opts = {}) {
       if (it.single) {
         const x = (it.items || [])[0] || {};
         const src = typeof it.image === 'string' ? it.image : it.image?.url || null;
-        const img = src ? h('img', 'tvc-news-img') : null; if (img) { img.alt = ''; img.src = src; }
+        const img = src ? h('img', 'tvc-news-img') : null; if (img) { img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = src; }
         const hora = x.at ? new Date(x.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
         return box(`tvc-it-newsone${src ? '' : ' tvc-news-semfoto'}`, img,
           h('div', 'tvc-news-band', h('div', 'tvc-news-kicker', it.title || 'Notícias'), h('div', 'tvc-news-head', x.title || 'Sem manchete ainda'),

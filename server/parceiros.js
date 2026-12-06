@@ -535,7 +535,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
       try {
         // as quatro fontes públicas do catálogo, cada manchete com o nome e o ícone do site; misturadas uma de cada
         const r = await Promise.allSettled(FONTES_DEMO.map((fo) => fetchFeed({ kind: 'rss', config: { source: fo.key } })
-          .then((f) => (f.items || []).filter((i) => i.title).slice(0, 6).map((i) => ({ title: i.title, source: fo.nome, icone: fo.icone, at: i.at || null })))));
+          .then((f) => (f.items || []).filter((i) => i.title).slice(0, 6).map((i) => ({ title: i.title, source: fo.nome, icone: fo.icone, at: i.at || null, ...(/^https:\/\//i.test(i.image || '') ? { image: i.image } : {}) })))));
         const listas = r.map((x) => (x.status === 'fulfilled' ? x.value : []));
         const itens = [];
         for (let i = 0; i < 6; i++) for (const l of listas) if (l[i]) itens.push(l[i]);
