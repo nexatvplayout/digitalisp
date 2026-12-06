@@ -254,6 +254,21 @@ function listaDaZona(c, id, desenho) {
   return [...c.main.slice(desloca), ...c.main.slice(0, desloca)];
 }
 
+/** O desenho do YouTube de uma cena: o vídeo (70%) e a coluna (30%) com os quadros do tipo de negócio; lados alternados. */
+function colunaYoutube(c, idx) {
+  const esq = idx % 2 === 1; // nas cenas ímpares o vídeo vai para a direita
+  const cx = esq ? 0 : 70; const vx = esq ? 30 : 0;
+  const col = (zs) => zs.map(([id, kind, y, h]) => ({ id, kind, x: cx, y, w: 30, h }));
+  const tipo = c.desenho;
+  let lado;
+  if (tipo === 'senha') lado = col([['queue', 'queue', 0, 52], ['clock', 'clock', 52, 36]]);
+  else if (tipo === 'cotacoes' || tipo === 'contagem') lado = col([['side', 'playlist', 0, 58], ['clock', 'clock', 58, 30]]);
+  else if (tipo === 'noticias') lado = col([['side', 'playlist', 0, 62], ['clock', 'clock', 62, 26]]);
+  else if (['vitrine', 'lateral', 'topo', 'youtube'].includes(tipo)) lado = col([['clock', 'clock', 0, 29], ['weather', 'weather', 29, 29], ['qr', 'qr', 58, 30]]);
+  else lado = col([['main', 'playlist', 0, 50], ['clock', 'clock', 50, 19], ['weather', 'weather', 69, 19]]); // as artes do negócio
+  return [{ id: 'video', kind: 'video', x: vx, y: 0, w: 70, h: 88 }, ...lado, FAIXA];
+}
+
 /**
  * As cenas prontas para a página (o mesmo formato dos layouts da demonstração: zones e itens por zona).
  * modelos: a lista de modelos-slides/modelos.json; canal: o vídeo ao vivo da conta (ou null); agora: o relógio do servidor.
@@ -281,25 +296,29 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
     return m && m.limpo ? { kind: 'image', seconds: 12, url: `${base}/modelos-slides/${m.arquivo}`, fit: 'contain', title: m.titulo || m.nome } : null;
   };
   const out = [];
-  for (const c of CENAS) {
+  CENAS.forEach((c, idx) => {
     const pedido = forcado || c.desenho;
     const desenho = (pedido === 'tv' || pedido === 'youtube') && !canal ? (forcado ? 'vitrine' : c.semVideo || 'vitrine') : pedido;
     // faixa desligada no controle: sem o texto rolante, os quadros esticam até embaixo (88% da altura vira 100%)
     // (só nos desenhos com a faixa de baixo de 12%; os sem faixa ou com a faixa por cima não esticam)
-    const estica = !faixa && DESENHOS[desenho].includes(FAIXA);
-    const zones = DESENHOS[desenho].filter((z) => faixa || z.kind !== 'ticker')
+    // o YouTube: o vídeo grande e a coluna do lado conforme o negócio (senha, cotações, contagem, notícias, as artes ou hora,
+    // clima e QR), com o vídeo alternando de lado de uma cena para a outra
+    const base = desenho === 'youtube' ? colunaYoutube(c, idx) : DESENHOS[desenho];
+    const estica = !faixa && base.includes(FAIXA);
+    const zones = base.filter((z) => faixa || z.kind !== 'ticker')
       .map((z) => (estica ? { ...z, y: Math.round((z.y * 100 / 88) * 100) / 100, h: Math.round((z.h * 100 / 88) * 100) / 100 } : { ...z }));
     for (const z of zones) if (z.kind === 'qr') { z.qr = SITE; z.title = c.qr || 'Aponte a câmera'; }
     const itens = {};
     for (const z of zones.filter((x) => x.kind === 'playlist')) {
       // sem vídeo, a cena de TV passa as artes também nos quadros de cima e de baixo
-      const lista = (desenho === 'noticias' && z.id === 'side' ? quadrosNoticias : listaDaZona(c, z.id, desenho)).map(item).filter(Boolean);
+      const doLado = desenho === 'youtube' ? c.desenho : desenho; // no YouTube, o quadro do lado é o do layout do próprio negócio
+      const lista = (doLado === 'noticias' && z.id === 'side' ? quadrosNoticias : listaDaZona(c, z.id, doLado)).map(item).filter(Boolean);
       if (lista.length) itens[z.id] = lista;
     }
     out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' || desenho === 'youtube' ? { canal } : {}),
       faixa: faixaNoticias && manchetes.length ? manchetes.map((n) => n.title) : c.faixa,
       ...(faixaNoticias && manchetes.length ? { fonteFaixa: FONTE_NOTICIAS } : {}), simular: true, senha: c.senha || null });
-  }
+  });
   return out;
 }
 

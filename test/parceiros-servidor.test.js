@@ -269,6 +269,13 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   const yt = cenasDemo(ms, { canal: 'https://www.youtube.com/watch?v=MxAiTjj993g' }).find((c) => c.name === 'TV com vídeo do YouTube');
   assert.equal(yt.desenho, 'youtube'); assert.equal(yt.canal, 'https://www.youtube.com/watch?v=MxAiTjj993g');
   assert.equal(cenasDemo(ms, {}).find((c) => c.name === 'TV com vídeo do YouTube').desenho, 'vitrine');
+  // YouTube para todos: o vídeo fica, a coluna do lado muda com o negócio e o vídeo alterna de lado
+  const yts = cenasDemo(ms, { desenho: 'youtube', canal: 'https://www.youtube.com/watch?v=MxAiTjj993g', noticias: manchetes });
+  const colunas = new Set(yts.map((c) => c.zones.filter((z) => z.kind !== 'video' && z.kind !== 'ticker').map((z) => z.kind).join('+')));
+  assert.ok(colunas.size >= 4, `colunas diferentes: ${[...colunas].join(' | ')}`);
+  assert.ok(yts.every((c) => c.zones.some((z) => z.kind === 'video' && z.w === 70)), 'o vídeo grande em todas');
+  assert.deepEqual([...new Set(yts.slice(0, 2).map((c) => c.zones.find((z) => z.kind === 'video').x))], [0, 30], 'o vídeo alterna de lado');
+  assert.equal(yts.find((c) => c.name === 'Clínica').zones[1].kind, 'queue', 'clínica: a senha do lado do vídeo');
   // sem a faixa rolante: nenhum quadro de texto rolante e os quadros chegam até embaixo
   for (const c of cenasDemo(ms, { faixa: false })) {
     assert.ok(!c.zones.some((z) => z.kind === 'ticker'), c.name);

@@ -550,7 +550,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     // modelos e os dados que mudam simulados: server/parceiros-cenas.js); da conta da demonstração vêm o clima e o tema. O vídeo:
     // o link do YouTube que o parceiro pôs no controle, ou o canal da conta
     const canal = e.youtube || c.body.canal || null;
-    const precisaNoticias = e.faixaNoticias || (e.desenho || 'auto') === 'auto' || e.desenho === 'noticias';
+    const precisaNoticias = e.faixaNoticias || (e.desenho || 'auto') === 'auto' || e.desenho === 'noticias' || e.desenho === 'youtube';
     const noticias = precisaNoticias ? await noticiasDemo().catch(() => []) : [];
     let cenas = [];
     try { cenas = cenasDemo(lerModelos(), { canal, agora: now(), desenho: e.desenho || 'auto', faixa: e.faixa !== false, noticias, faixaNoticias: Boolean(e.faixaNoticias) }); } catch { /* sem os modelos: os layouts da conta */ }
