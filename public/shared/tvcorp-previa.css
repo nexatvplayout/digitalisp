@@ -41,6 +41,19 @@
 .tvc-z-ticker span { overflow: hidden; text-overflow: ellipsis; }
 .tvc-z-clock, .tvc-z-weather, .tvc-z-queue, .tvc-z-logo, .tvc-z-qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; background: var(--tbg); color: var(--tfg); text-align: center; padding: 4cqh 4cqw; }
 .tvc-z-clock b, .tvc-z-weather b, .tvc-z-queue b { font-size: min(26cqh, 24cqw); line-height: 1; }
+.tvc-z-clock b { font-size: min(36cqh, 25cqw); }
+/* o fundo do relógio no tema escuro (06/12; arte do OpenArt): anéis de luz em azul-noite, com um véu para os números lerem bem */
+.tvc-z:not(.tvc-ov) > .tvc-z-clock:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.25), rgba(2, 6, 23, 0.25)), url(/tvcorp/arte/relogio-quadro.jpg) center / cover no-repeat; color: #fff; text-shadow: 0 2px 12px rgba(0, 0, 0, 0.55); }
+.tvc-z.tvc-largo:not(.tvc-ov) > .tvc-z-clock:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.25), rgba(2, 6, 23, 0.25)), url(/tvcorp/arte/relogio-land.jpg) center / cover no-repeat; }
+.tvc-z-clock:not(.th-light) span { color: rgba(255, 255, 255, 0.85); }
+.tvc-z-clock span { font-size: min(11cqh, 8cqw); }
+.tvc-z-weather b { font-size: min(30cqh, 24cqw); }
+.tvc-largo > .tvc-z-clock b { font-size: min(56cqh, 22cqw); }
+.tvc-largo > .tvc-z-clock span { font-size: min(16cqh, 6cqw); }
+.tvc-largo > .tvc-z-weather { flex-direction: row; gap: 3cqw; }
+.tvc-largo > .tvc-z-weather .tvc-wx-ico { width: min(70cqh, 22cqw); height: min(70cqh, 22cqw); }
+.tvc-largo > .tvc-z-weather b { font-size: min(62cqh, 20cqw); }
+.tvc-largo > .tvc-z-weather span { font-size: min(15cqh, 4.5cqw); max-width: 42cqw; text-align: left; }
 .tvc-z-clock span, .tvc-z-weather span, .tvc-z-queue span, .tvc-z-logo span, .tvc-z-qr span { font-size: min(9cqh, 9cqw); color: var(--tdim); }
 .tvc-z-weather span { line-height: 1.15; }
 .tvc-z-queue b { color: var(--tc); }

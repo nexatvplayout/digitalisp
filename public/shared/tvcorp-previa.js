@@ -455,7 +455,9 @@ export function layoutPreview(layout = {}, opts = {}) {
     // o formato: um clipPath em coordenadas do quadro, ligado ao foreignObject por atributo (sem estilo pelo script)
     const cut = zone.shape ? shapeCommands(zone.shape, w, hh, x, y) : null;
     if (cut) { const id = `tvcclip${++CLIP_SEQ}`; const cp = s('clipPath', { id }); cp.append(s('path', { d: toPathD(cut) })); defs.append(cp); fo.setAttribute('clip-path', `url(#${id})`); }
-    fo.append(h('div', zone.overlay ? `tvc-z tvc-ov tvc-op-${Math.round(Math.max(0, Math.min(100, zone.opacity ?? 60)) / 20) * 20}` : 'tvc-z', zoneContent(zone, opts)));
+    // a zona bem mais larga que alta (uma barra): relógio e clima lado a lado e maiores (tvc-largo)
+    const largo = hh > 0 && w / hh > 2.2 ? ' tvc-largo' : '';
+    fo.append(h('div', (zone.overlay ? `tvc-z tvc-ov tvc-op-${Math.round(Math.max(0, Math.min(100, zone.opacity ?? 60)) / 20) * 20}` : 'tvc-z') + largo, zoneContent(zone, opts)));
     g.append(fo, cut ? s('path', { class: 'tvc-zb', d: toPathD(cut) }) : s('rect', { class: 'tvc-zb', x: (x + 0.3).toFixed(2), y: (y + 0.3).toFixed(2), width: Math.max(0, w - 0.6).toFixed(2), height: Math.max(0, hh - 0.6).toFixed(2), rx: 0.8 }));
     // o filete: largura em % da altura da tela
     if (cut && zone.edge) g.append(s('path', { class: 'tvc-edge', d: toPathD(edgeCommands(zone.shape, w, hh, x, y)), stroke: zone.edge.color, 'stroke-width': ((Number(zone.edge.width) || 1) / 100 * fr.h).toFixed(2) }));

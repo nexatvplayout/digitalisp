@@ -62,9 +62,9 @@ test('parceiros: estimado × potencial × confirmado × repassado', () => {
 
 test('parceiros: o estado do controle da demonstração', () => {
   const a = C.limparEstadoDemo({});
-  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', faixa: true, desenho: 'auto', v: 1 });
+  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', faixa: true, faixaNoticias: false, youtube: '', desenho: 'auto', v: 1 });
   const b = C.limparEstadoDemo({ modo: 'fixo', layoutId: 7, cliente: '  Padaria\nPão  Quente ' }, a);
-  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', faixa: true, desenho: 'auto', v: 2 });
+  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', faixa: true, faixaNoticias: false, youtube: '', desenho: 'auto', v: 2 });
   const c = C.limparEstadoDemo({ seconds: 2 }, b); // o intervalo é sempre 1 minuto: o pedido não muda nada além da versão
   assert.equal(c.modo, 'fixo'); assert.equal(c.layoutId, 7); assert.equal(c.seconds, 60); assert.equal(c.v, 3);
   assert.equal(C.limparEstadoDemo({ seconds: 99999 }).seconds, 60);
@@ -76,5 +76,11 @@ test('parceiros: o estado do controle da demonstração', () => {
   assert.equal(C.limparEstadoDemo({ desenho: '<script>' }).desenho, 'auto');
   // a faixa rolante: desligada fica desligada até ligar de novo
   const f = C.limparEstadoDemo({ faixa: false }, d);
+  // as notícias na faixa e o vídeo do YouTube: ficam até mudar; link que não é vídeo ou canal do YouTube não entra
+  const n = C.limparEstadoDemo({ faixaNoticias: true, youtube: 'https://www.youtube.com/watch?v=MxAiTjj993g' }, d);
+  assert.equal(n.faixaNoticias, true); assert.equal(n.youtube, 'https://www.youtube.com/watch?v=MxAiTjj993g');
+  assert.equal(C.limparEstadoDemo({ cliente: 'Z' }, n).youtube, n.youtube);
+  for (const ruim of ['https://evil.test/?youtube.com', 'http://www.youtube.com/watch?v=x', 'https://www.youtube.com/@canal', 'javascript:alert(1)']) assert.equal(C.linkYoutube(ruim), '', ruim);
+  assert.equal(C.limparEstadoDemo({ youtube: '' }, n).youtube, '');
   assert.equal(f.faixa, false); assert.equal(C.limparEstadoDemo({ cliente: 'Y' }, f).faixa, false); assert.equal(C.limparEstadoDemo({ faixa: true }, f).faixa, true);
 });

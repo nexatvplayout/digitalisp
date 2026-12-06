@@ -42,12 +42,18 @@ const DESENHOS = {
   mosaico: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 50, h: 44 }, { id: 'top', kind: 'playlist', x: 50, y: 0, w: 50, h: 44 },
     { id: 'bottom', kind: 'playlist', x: 0, y: 44, w: 50, h: 44 }, { id: 'clock', kind: 'clock', x: 50, y: 44, w: 25, h: 44 },
     { id: 'weather', kind: 'weather', x: 75, y: 44, w: 25, h: 44 }, FAIXA],
+  // o vídeo do YouTube grande (o link do controle, ou o canal da conta) e, ao lado, a hora, o clima e o QR Code
+  youtube: [{ id: 'video', kind: 'video', x: 0, y: 0, w: 74, h: 88 }, { id: 'clock', kind: 'clock', x: 74, y: 0, w: 26, h: 29 },
+    { id: 'weather', kind: 'weather', x: 74, y: 29, w: 26, h: 29 }, { id: 'qr', kind: 'qr', x: 74, y: 58, w: 26, h: 30 }, FAIXA],
+  // a arte e, ao lado, as manchetes do dia e a hora
+  noticias: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 62, h: 88 }, { id: 'side', kind: 'playlist', x: 62, y: 0, w: 38, h: 62 },
+    { id: 'clock', kind: 'clock', x: 62, y: 62, w: 38, h: 26 }, FAIXA],
 };
 /** O nome de cada desenho (o controle do celular mostra e deixa escolher um para todas as cenas). */
 export const DESENHO_NOMES = {
   vitrine: 'Vitrine com hora, clima e QR', senha: 'Senha chamando', tv: 'TV ao vivo', ofertas: 'Três quadros de ofertas',
   cotacoes: 'Cotações', contagem: 'Contagem regressiva', cheia: 'Tela cheia', lateral: 'Coluna lateral', topo: 'Barra de cima',
-  dupla: 'Duas artes', mosaico: 'Mosaico',
+  dupla: 'Duas artes', mosaico: 'Mosaico', youtube: 'Vídeo do YouTube', noticias: 'Notícias',
 };
 export const DESENHOS_IDS = Object.keys(DESENHO_NOMES);
 
@@ -214,11 +220,19 @@ const CENAS = [
     faixa: ['Pacotes para o Nordeste em até 10 vezes', 'Passagens aéreas com as melhores tarifas', 'Cruzeiros com cabine dupla', 'Lua de mel inesquecível'] },
   { id: 9072, name: 'Material elétrico e energia solar', desenho: 'ofertas', main: ['298', '296', '297', '299', '300'], top: ['185', '298'], bottom: ['300', '188'],
     faixa: ['Energia solar: economize até 95% na conta de luz', 'Iluminação LED com desconto', 'Fios, cabos e disjuntores', 'Indicamos eletricistas parceiros'] },
+  // (06/12) a sala de espera com as notícias do dia e a TV com o vídeo do YouTube
+  { id: 9073, name: 'Sala de espera com notícias', desenho: 'noticias', main: ['189', '190', '194', '197', '192'],
+    faixa: ['Seja bem-vindo: em instantes você será atendido', 'Wi-Fi grátis: peça a senha na recepção', 'Mantenha o celular no silencioso', 'Avalie o nosso atendimento'] },
+  { id: 9074, name: 'TV com vídeo do YouTube', desenho: 'youtube', semVideo: 'vitrine', main: ['181', '188', '194', '193'], qr: 'Siga nosso canal',
+    faixa: ['Assista aos nossos vídeos enquanto espera', 'Inscreva-se no nosso canal', 'Novidades toda semana', 'Peça pelo WhatsApp'] },
 ];
 
 // o quadro lateral de cotações ou de contagem quando o desenho é escolhido no controle e o negócio não tem um próprio
 const COTACOES_PADRAO = cotacoes('Indicadores', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Euro', value: 5.87, change: -0.12 }, { label: 'Selic (% ano)', value: 10.75, change: 0, prefix: '' }, { label: 'IPCA (% ano)', value: 4.12, change: 0.05, prefix: '' }]);
 const CONTAGEM_PADRAO = contagem('Ofertas de hoje terminam em', 'fim', 'Aproveite');
+// sem a internet das notícias: manchetes de exemplo, para o quadro não ficar vazio
+const NOTICIAS_RESERVA = [{ title: 'Previsão indica fim de semana de sol na maior parte do país', source: 'DIGITAL ISP' },
+  { title: 'Comércio local prepara ofertas para o fim de ano', source: 'DIGITAL ISP' }, { title: 'Campanha de vacinação segue nos postos de saúde', source: 'DIGITAL ISP' }];
 /** Os itens de um quadro de artes: os da cena, se ela tem para esse quadro; senão, as artes dela começando em outro ponto. */
 function listaDaZona(c, id, desenho) {
   if (id === 'side') {
@@ -234,7 +248,10 @@ function listaDaZona(c, id, desenho) {
  * As cenas prontas para a página (o mesmo formato dos layouts da demonstração: zones e itens por zona).
  * modelos: a lista de modelos-slides/modelos.json; canal: o vídeo ao vivo da conta (ou null); agora: o relógio do servidor.
  */
-export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true } = {}) {
+export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true, noticias = [], faixaNoticias = false } = {}) {
+  // noticias: as manchetes de agora [{ title, source, at }] (o quadro de notícias e, com faixaNoticias, o texto rolante)
+  const manchetes = (noticias || []).filter((n) => n && n.title).slice(0, 12);
+  const quadroNoticias = { kind: 'news', seconds: 60, title: 'Notícias', source: manchetes[0]?.source || 'Agência Brasil', items: manchetes.length ? manchetes : NOTICIAS_RESERVA };
   // desenho: 'auto' (cada negócio no dele, variando) ou um de DESENHOS para todas as cenas (escolhido no controle)
   const forcado = DESENHOS[desenho] ? desenho : null;
   const porId = new Map((modelos || []).map((m) => [String(m.id), m]));
@@ -253,7 +270,7 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
   const out = [];
   for (const c of CENAS) {
     const pedido = forcado || c.desenho;
-    const desenho = pedido === 'tv' && !canal ? (forcado ? 'vitrine' : c.semVideo) : pedido;
+    const desenho = (pedido === 'tv' || pedido === 'youtube') && !canal ? (forcado ? 'vitrine' : c.semVideo || 'vitrine') : pedido;
     // faixa desligada no controle: sem o texto rolante, os quadros esticam até embaixo (88% da altura vira 100%)
     const zones = DESENHOS[desenho].filter((z) => faixa || z.kind !== 'ticker')
       .map((z) => (faixa ? { ...z } : { ...z, y: Math.round((z.y * 100 / 88) * 100) / 100, h: Math.round((z.h * 100 / 88) * 100) / 100 }));
@@ -261,11 +278,11 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
     const itens = {};
     for (const z of zones.filter((x) => x.kind === 'playlist')) {
       // sem vídeo, a cena de TV passa as artes também nos quadros de cima e de baixo
-      const lista = listaDaZona(c, z.id, desenho).map(item).filter(Boolean);
+      const lista = (desenho === 'noticias' && z.id === 'side' ? [quadroNoticias] : listaDaZona(c, z.id, desenho)).map(item).filter(Boolean);
       if (lista.length) itens[z.id] = lista;
     }
-    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' ? { canal } : {}),
-      faixa: c.faixa, simular: true, senha: c.senha || null });
+    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' || desenho === 'youtube' ? { canal } : {}),
+      faixa: faixaNoticias && manchetes.length ? manchetes.map((n) => n.title) : c.faixa, simular: true, senha: c.senha || null });
   }
   return out;
 }

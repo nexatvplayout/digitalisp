@@ -18,7 +18,11 @@ async function mandar(mud) {
     const r = await fetch(API, { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ...D.estado, ...mud }), credentials: 'omit' });
     const j = await r.json().catch(() => ({}));
     if (!r.ok) throw new Error(j.error || 'Não deu para mandar.');
-    D.estado = j.estado; pintar(); aviso('Enviado para a tela.');
+    D.estado = j.estado;
+    if (mud.youtube && !j.estado.youtube) { pintar(); aviso('Este link não é de um vídeo do YouTube. Copie o link do vídeo (youtube.com/watch?v=… ou youtu.be/…).'); return; }
+    // o layout ou o vídeo mudou: a lista dos tipos de negócio mostra os layouts de agora
+    if ('desenho' in mud || 'youtube' in mud) { await carregar(); aviso('Enviado para a tela.'); return; }
+    pintar(); aviso('Enviado para a tela.');
   } catch (ex) { aviso(ex.message); }
 }
 
@@ -29,6 +33,7 @@ function pintar() {
   // o desenho das telas: Variado (cada negócio no seu) ou um só para todas
   const ds = D.desenhos || []; const nomeDesenho = (k) => (ds.find((d) => d.id === k) || {}).nome || '';
   const desenhoAtual = e.desenho || 'auto';
+  const youtube = el('input', { value: e.youtube || '', placeholder: 'https://www.youtube.com/watch?v=…', inputmode: 'url', maxlength: '200' });
   const cliente = el('input', { value: e.cliente || '', placeholder: 'Ex.: Padaria Pão Quente', maxlength: '80' });
   box.replaceChildren(...[
     el('h1', { text: 'Controle da demonstração' }),
@@ -41,9 +46,19 @@ function pintar() {
     el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
       el('label', {}, 'Nome do cliente na faixa da tela', cliente),
       el('button', { class: 'pc-primario', type: 'button', text: 'Mostrar o nome', onclick: () => mandar({ cliente: cliente.value }) })),
+    el('h3', { text: 'Faixa rolante' }),
     el('div', { class: 'ct-layouts ct-desenhos' },
       el('button', { type: 'button', 'aria-pressed': String(e.faixa !== false), onclick: () => mandar({ faixa: e.faixa === false }) },
-        el('span', { text: e.faixa !== false ? 'Faixa rolante: ligada' : 'Faixa rolante: desligada' }))),
+        el('span', { text: e.faixa !== false ? 'Ligada' : 'Desligada' })),
+      el('button', { type: 'button', 'aria-pressed': String(!e.faixaNoticias), onclick: () => mandar({ faixa: true, faixaNoticias: false }) },
+        el('span', { text: 'Avisos do negócio' })),
+      el('button', { type: 'button', 'aria-pressed': String(Boolean(e.faixaNoticias)), onclick: () => mandar({ faixa: true, faixaNoticias: true }) },
+        el('span', { text: 'Notícias do dia' }))),
+    el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
+      el('label', {}, 'Vídeo do YouTube na tela (cole o link)', youtube),
+      el('div', { class: 'ct-grande', style: 'grid-template-columns:2fr 1fr' },
+        el('button', { class: 'pc-primario', type: 'button', text: 'Usar este vídeo', onclick: () => mandar({ youtube: youtube.value, desenho: 'youtube' }) }),
+        el('button', { type: 'button', text: 'Tirar', onclick: () => { youtube.value = ''; mandar({ youtube: '' }); } }))),
     ds.length ? el('h3', { text: 'Layout das telas' }) : null,
     ds.length ? el('p', { class: 'pc-dim', text: 'Variado: cada tipo de negócio no layout dele. Ou escolha um layout para todos.' }) : null,
     ds.length ? el('div', { class: 'ct-layouts ct-desenhos' }, ...[{ id: 'auto', nome: 'Variado' }, ...ds].map((d) => el('button', {

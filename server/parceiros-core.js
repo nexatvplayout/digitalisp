@@ -4,6 +4,8 @@
 // O sistema não cobra o cliente nem paga o parceiro: o dono registra quando o cliente pagou (vira "confirmado") e quando
 // repassou a comissão ao parceiro ("repassado"). Aqui ficam os cálculos, iguais no servidor, no painel e nos testes.
 
+import { ehYoutube, youtubeDe } from '../public/shared/youtube.js';
+
 export const STATUS_NEGOCIO = {
   lead: 'Indicado',
   negociacao: 'Em negociação',
@@ -100,6 +102,12 @@ export function resumoParceiro(negocios = [], lancamentos = []) {
 export const DEMO_SEG = 60;
 export const DEMO_SEG_MIN = 8;
 export const DEMO_SEG_MAX = 600;
+/** Um link do YouTube aceito (vídeo, ao vivo ou canal), limpo; o resto vira ''. */
+export function linkYoutube(v) {
+  const s = String(v ?? '').trim().slice(0, 200);
+  const y = /^https:\/\//.test(s) && ehYoutube(s) ? youtubeDe(s) : null;
+  return y && (y.v || y.c) ? s : ''; // o @nome do canal não toca no quadro: só vídeo (v) ou canal (UC…)
+}
 export function limparEstadoDemo(v = {}, antes = {}) {
   const lid = Number(v.layoutId ?? antes.layoutId);
   const cliente = String(v.cliente ?? antes.cliente ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -110,6 +118,9 @@ export function limparEstadoDemo(v = {}, antes = {}) {
     cliente,
     // o desenho das telas: 'auto' (cada negócio no seu) ou um só para todas (as chaves de server/parceiros-cenas.js DESENHOS)
     faixa: (v.faixa ?? antes.faixa) !== false, // o texto rolante embaixo: ligado, a não ser que o controle desligue
+    faixaNoticias: Boolean(v.faixaNoticias ?? antes.faixaNoticias), // a faixa passa as manchetes do dia no lugar dos avisos
+    // o vídeo do YouTube da demonstração (o link que o parceiro cola no controle); vazio = o canal da conta da demonstração
+    youtube: linkYoutube(v.youtube ?? antes.youtube),
     desenho: /^[a-z]{3,12}$/.test(String(v.desenho ?? antes.desenho ?? '')) ? String(v.desenho ?? antes.desenho) : 'auto',
     v: (Number(antes.v) || 0) + 1,
   };

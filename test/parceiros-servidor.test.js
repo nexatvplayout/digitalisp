@@ -245,7 +245,7 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   const auto = cenasDemo(ms, {});
   assert.ok(new Set(auto.map((c) => c.desenho)).size >= 8, 'Variado: os negócios em desenhos diferentes');
   for (const d of DESENHOS_IDS) {
-    const cs = cenasDemo(ms, { desenho: d, canal: 'https://x.test/v.m3u8' });
+    const cs = cenasDemo(ms, { desenho: d, canal: 'https://x.test/v.m3u8', noticias: [{ title: 'Uma', source: 'X' }] });
     assert.equal(cs.length, auto.length);
     for (const c of cs) {
       assert.equal(c.desenho, d, `${c.name} no desenho ${d}`);
@@ -253,6 +253,18 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
     }
   }
   assert.ok(cenasDemo(ms, { desenho: 'tv' }).every((c) => c.desenho === 'vitrine'), 'TV ao vivo sem o canal: a vitrine');
+  assert.ok(cenasDemo(ms, { desenho: 'youtube' }).every((c) => c.desenho === 'vitrine'), 'YouTube sem o vídeo: a vitrine');
+  // notícias: o quadro com as manchetes e, com faixaNoticias, a faixa passa as manchetes; sem manchete, as de reserva
+  const manchetes = [{ title: 'Manchete um', source: 'Agência Brasil' }, { title: 'Manchete dois', source: 'Agência Brasil' }];
+  const comNot = cenasDemo(ms, { desenho: 'noticias', noticias: manchetes, faixaNoticias: true });
+  assert.equal(comNot[0].itens.side[0].kind, 'news'); assert.equal(comNot[0].itens.side[0].items[0].title, 'Manchete um');
+  assert.deepEqual(comNot[0].faixa, ['Manchete um', 'Manchete dois']);
+  assert.ok(cenasDemo(ms, { desenho: 'noticias' })[0].itens.side[0].items.length > 0, 'sem internet: as manchetes de reserva');
+  assert.notDeepEqual(cenasDemo(ms, { noticias: manchetes })[0].faixa, ['Manchete um', 'Manchete dois'], 'sem faixaNoticias: os avisos do negócio');
+  // YouTube: o vídeo vai na cena; sem vídeo, a cena do YouTube vira vitrine
+  const yt = cenasDemo(ms, { canal: 'https://www.youtube.com/watch?v=MxAiTjj993g' }).find((c) => c.name === 'TV com vídeo do YouTube');
+  assert.equal(yt.desenho, 'youtube'); assert.equal(yt.canal, 'https://www.youtube.com/watch?v=MxAiTjj993g');
+  assert.equal(cenasDemo(ms, {}).find((c) => c.name === 'TV com vídeo do YouTube').desenho, 'vitrine');
   // sem a faixa rolante: nenhum quadro de texto rolante e os quadros chegam até embaixo
   for (const c of cenasDemo(ms, { faixa: false })) {
     assert.ok(!c.zones.some((z) => z.kind === 'ticker'), c.name);
