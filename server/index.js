@@ -417,6 +417,7 @@ const longCache = { maxAge: '30d', immutable: true };
 app.use(`/_v/${ASSET_VER}/admin`, express.static(pub('admin'), longCache));
 app.use(`/_v/${ASSET_VER}/shared`, express.static(pub('shared'), longCache));
 app.use(`/_v/${ASSET_VER}/demo`, express.static(pub('demo'), { ...longCache, index: false }));
+app.use(`/_v/${ASSET_VER}/parceiro`, express.static(pub('parceiro'), { ...longCache, index: false })); // o painel do parceiro e o controle
 // O painel em POUCOS arquivos: os ~50 módulos juntados na subida (esbuild-wasm, puro JS) em ~8 pedaços, em
 // DATA_DIR/painel/<versão>/. Pelo túnel, muitos pedidos ao mesmo tempo travavam alguns por segundos (22/11: 40 arquivos
 // chegaram a 11 s); com 8, não. Se a junção falhar, o painel segue com os módulos soltos, todos pedidos de uma vez.
@@ -478,7 +479,6 @@ app.get(['/redefinir-senha', '/redefinir-senha/', '/redefinir-senha/:token', '/r
 app.use('/senha', express.static(pub('senha'), { setHeaders: noCache, index: false }));
 // o painel do parceiro e o controle com os arquivos pela versão (/_v/<versão>/parceiro/…), pelo mesmo motivo da demonstração:
 // a Cloudflare guardava os .js por 4 h e o parceiro seguia com a tela velha depois de publicar (06/12)
-app.use(`/_v/${ASSET_VER}/parceiro`, express.static(pub('parceiro'), { ...longCache, index: false }));
 const versionar = (html) => html
   .replace(/(href|src)="(?:\/revenda\/)?((?:parceiro|controle)\.(?:css|js))"/g, `$1="/_v/${ASSET_VER}/parceiro/$2"`);
 const controleHtml = versionar(fs.readFileSync(pub('parceiro/controle.html'), 'utf8'));
@@ -486,7 +486,10 @@ const parceiroHtml = versionar(fs.readFileSync(pub('parceiro/index.html'), 'utf8
 for (const raiz of ['/revenda', '/parceiro']) {
   app.get([`${raiz}/demo/:token`, `${raiz}/demo/:token/`], sendDemo);
   app.get([`${raiz}/controle/:token`, `${raiz}/controle/:token/`], (_req, res) => res.set({ ...demoHeaders, 'Content-Type': 'text/html; charset=utf-8' }).send(controleHtml));
-  app.get([`${raiz}/`, `${raiz}/index.html`], (_req, res) => res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'text/html; charset=utf-8' }).send(parceiroHtml));
+  app.get([`${raiz}/`, `${raiz}/index.html`], (req, res) => {
+    if (!req.originalUrl.split('?')[0].endsWith('/') && !req.path.endsWith('.html')) return res.redirect(301, `${raiz}/`); // /revenda -> /revenda/
+    res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'text/html; charset=utf-8' }).send(parceiroHtml);
+  });
   app.use(raiz, express.static(pub('parceiro'), { setHeaders: noCache, index: 'index.html' }));
 }
 // o site de vendas ao cliente final (site-final/): na raiz dos endereços de SITE_FINAL_HOSTS e, como prévia fora das buscas, em

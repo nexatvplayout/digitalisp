@@ -16,6 +16,19 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   const anon = api(s.base);
   const ok = async (call, st = 200) => { const r = await call; assert.equal(r.status, st, JSON.stringify(r.data)); return r.data; };
 
+  // as páginas do parceiro e da demonstração levam os arquivos pela versão (/_v/<versão>/…): todos têm de abrir (06/12: o
+  // /_v/<versão>/parceiro ficou atrás do 404 das versões antigas e o controle não carregou)
+  for (const pg of ['/revenda/', '/parceiro/', '/revenda/controle/x', '/revenda/demo/x', '/demo/x']) {
+    const html = await (await fetch(s.base + pg)).text();
+    const urls = [...html.matchAll(/(?:src|href)="(\/_v\/[^"]+)"/g)].map((m) => m[1]);
+    assert.ok(urls.length >= 2, `${pg}: os arquivos pela versão`);
+    for (const u of urls) {
+      const r = await fetch(s.base + u);
+      assert.equal(r.status, 200, `${pg} -> ${u}`);
+      assert.match(r.headers.get('content-type') || '', u.endsWith('.css') ? /text\/css/ : /javascript/, u);
+    }
+  }
+
   // a conta que alimenta a demonstração: uma revenda com dois layouts no rodízio
   await ok(P('POST', '/api/platform/plans', { code: 'p-parc', name: 'Parc', priceCents: 0, features: { tvcorp: true } }), 201);
   const R = await newTenant(P, s.base, { slug: 'rev-parc', name: 'Provedor Parceiro', planCode: 'p-parc', status: 'active' });
