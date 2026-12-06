@@ -231,8 +231,10 @@ export function itemPreview(it = {}, opts = {}) {
         const x = (it.items || [])[0] || {};
         const src = typeof it.image === 'string' ? it.image : it.image?.url || null;
         const img = src ? h('img', 'tvc-news-img') : null; if (img) { img.alt = ''; img.referrerPolicy = 'no-referrer'; img.src = src; }
+        // a mesma foto desfocada atrás: numa caixa de outro formato a foto aparece inteira (sem cortar) e o resto não fica vazio
+        const fundo = src ? h('img', 'tvc-news-fundo') : null; if (fundo) { fundo.alt = ''; fundo.referrerPolicy = 'no-referrer'; fundo.src = src; }
         const hora = x.at ? new Date(x.at).toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit' }) : '';
-        return box(`tvc-it-newsone${src ? '' : ' tvc-news-semfoto'}`, img,
+        return box(`tvc-it-newsone${src ? '' : ' tvc-news-semfoto'}`, fundo, img,
           h('div', 'tvc-news-band', h('div', 'tvc-news-kicker', it.title || 'Notícias'), h('div', 'tvc-news-head', x.title || 'Sem manchete ainda'),
             h('div', 'tvc-news-src', [x.source || it.source, hora].filter(Boolean).join(' · '))));
       }
