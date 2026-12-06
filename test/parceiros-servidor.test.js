@@ -258,13 +258,12 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   const manchetes = [{ title: 'Manchete um', source: 'Agência Brasil' }, { title: 'Manchete dois', source: 'Agência Brasil' }];
   const comNot = cenasDemo(ms, { desenho: 'noticias', noticias: manchetes, faixaNoticias: true });
   assert.equal(comNot[0].itens.side[0].kind, 'news'); assert.equal(comNot[0].itens.side[0].items[0].title, 'Manchete um');
-  assert.deepEqual(comNot[0].faixa, ['Manchete um', 'Manchete dois']);
-  assert.equal(comNot[0].fonteFaixa.nome, 'Agência Brasil'); assert.match(comNot[0].fonteFaixa.icone, /^https:\/\//);
-  assert.equal(cenasDemo(ms, { noticias: manchetes })[0].fonteFaixa, undefined, 'avisos do negócio: sem a fonte');
+  // cada manchete na faixa com a fonte dela (o ícone vem junto quando a fonte tem)
+  assert.deepEqual(comNot[0].faixa, [{ text: 'Manchete um', fonte: 'Agência Brasil', icone: null }, { text: 'Manchete dois', fonte: 'Agência Brasil', icone: null }]);
   assert.ok(cenasDemo(ms, { desenho: 'noticias' })[0].itens.side[0].items.length > 0, 'sem internet: as manchetes de reserva');
   const sete = Array.from({ length: 7 }, (_, i) => ({ title: `Manchete ${i + 1}`, source: 'Agência Brasil' }));
   assert.deepEqual(cenasDemo(ms, { desenho: 'noticias', noticias: sete })[0].itens.side.map((q) => q.items.length), [3, 3, 1], '3 manchetes por quadro');
-  assert.notDeepEqual(cenasDemo(ms, { noticias: manchetes })[0].faixa, ['Manchete um', 'Manchete dois'], 'sem faixaNoticias: os avisos do negócio');
+  assert.ok(cenasDemo(ms, { noticias: manchetes })[0].faixa.every((x) => typeof x === 'string'), 'sem faixaNoticias: os avisos do negócio');
   // YouTube: o vídeo vai na cena; sem vídeo, a cena do YouTube vira vitrine
   const yt = cenasDemo(ms, { canal: 'https://www.youtube.com/watch?v=MxAiTjj993g' }).find((c) => c.name === 'TV com vídeo do YouTube');
   assert.equal(yt.desenho, 'youtube'); assert.equal(yt.canal, 'https://www.youtube.com/watch?v=MxAiTjj993g');

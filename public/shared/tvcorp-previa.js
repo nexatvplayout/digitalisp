@@ -411,7 +411,21 @@ function zoneContent(zone, opts) {
         if (/^https:\/\//.test(fonte.icone || '')) { const ic = h('img', 'tvc-tk-ico'); ic.alt = ''; ic.referrerPolicy = 'no-referrer'; ic.src = fonte.icone; etiqueta.append(ic); }
         etiqueta.append(document.createTextNode(fonte.nome));
       }
-      return h('div', `tvc-z-ticker ${th}${s?.bold === false ? ' tvc-tk-leve' : ''}${s?.italic ? ' tvc-tk-it' : ''}`, etiqueta, h('span', '', t.length ? t.join(sep ? `  ${sep}  ` : '   ') : 'Texto rolante'));
+      // os itens com a fonte (as notícias): o ícone e o nome do site na frente de cada manchete, rolando junto
+      const ricos = (opts.ticker || []).some((x) => x && typeof x === 'object' && (x.fonte || x.icone));
+      let corpo;
+      if (ricos) {
+        corpo = h('span', 'tvc-tk-ricos');
+        (opts.ticker || []).forEach((x, i) => {
+          const item = typeof x === 'string' ? { text: x } : x || {};
+          if (!item.text) return;
+          if (i && sep) corpo.append(document.createTextNode(`   ${sep}   `));
+          if (/^https:\/\//.test(item.icone || '')) { const ic = h('img', 'tvc-tk-ico'); ic.alt = ''; ic.referrerPolicy = 'no-referrer'; ic.src = item.icone; corpo.append(ic); }
+          if (item.fonte) corpo.append(h('b', 'tvc-tk-src', `${item.fonte}:`));
+          corpo.append(document.createTextNode(` ${item.text}`));
+        });
+      } else corpo = h('span', '', t.length ? t.join(sep ? `  ${sep}  ` : '   ') : 'Texto rolante');
+      return h('div', `tvc-z-ticker ${th}${s?.bold === false ? ' tvc-tk-leve' : ''}${s?.italic ? ' tvc-tk-it' : ''}`, etiqueta, corpo);
     }
     case 'clock': return h('div', `tvc-z-clock ${th}`, h('b', '', opts.clock || nowClock()), h('span', '', opts.date || new Date().toLocaleDateString('pt-BR', { weekday: 'long', day: 'numeric', month: 'long' })));
     case 'weather': {

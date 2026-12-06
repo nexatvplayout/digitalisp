@@ -40,6 +40,8 @@
 .tvc-z-ticker b { background: rgba(0, 0, 0, 0.25); padding: 0 1cqw; }
 .tvc-z-ticker b.tvc-tk-fonte { display: flex; align-items: center; align-self: stretch; background: #fff; color: #0f172a; padding: 0 1.4cqw; }
 .tvc-tk-ico { height: 0.95em; width: 0.95em; margin-right: 0.35em; object-fit: contain; }
+.tvc-tk-ricos .tvc-tk-ico { height: 1.1em; width: 1.1em; vertical-align: -0.2em; background: #fff; border-radius: 0.2em; padding: 0.06em; margin: 0 0.3em 0 0.2em; }
+.tvc-z-ticker .tvc-tk-ricos b.tvc-tk-src { background: none; padding: 0; font-weight: 800; }
 .tvc-z-ticker span { overflow: hidden; text-overflow: ellipsis; }
 .tvc-z-clock, .tvc-z-weather, .tvc-z-queue, .tvc-z-logo, .tvc-z-qr { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2cqh; background: var(--tbg); color: var(--tfg); text-align: center; padding: 4cqh 4cqw; }
 .tvc-z-clock b, .tvc-z-weather b, .tvc-z-queue b { font-size: min(26cqh, 24cqw); line-height: 1; }

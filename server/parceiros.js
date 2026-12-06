@@ -521,14 +521,24 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
   };
   const SEM_LINK = 'Este link não existe ou foi trocado. Peça o link novo a quem mandou.';
   // as manchetes de agora (Agência Brasil, licença CC BY), para o quadro e a faixa de notícias da demonstração; 15 min em memória
+  const FONTES_DEMO = [
+    { key: 'agencia-brasil', nome: 'Agência Brasil', icone: 'https://agenciabrasil.ebc.com.br/sites/default/themes/agenciabrasil_v3/favicon.ico' },
+    { key: 'agencia-senado', nome: 'Agência Senado', icone: 'https://www12.senado.leg.br/noticias/++plone++senado_noticias/favicon/apple-touch-icon.png?v=697oma3x8q' },
+    { key: 'agencia-camara', nome: 'Agência Câmara', icone: 'https://www.camara.leg.br/tema/apple-touch-icon.png' },
+    { key: 'gov-br', nome: 'gov.br', icone: 'https://www.gov.br/++theme++padrao_govbr/favicons/apple-touch-icon.png' },
+  ];
   let noticiasCache = { at: 0, itens: [] };
   let noticiasBuscando = null;
   async function noticiasDemo() {
     if (now() - noticiasCache.at < 15 * 60_000) return noticiasCache.itens;
     noticiasBuscando ||= (async () => {
       try {
-        const f = await fetchFeed({ kind: 'rss', config: { source: 'agencia-brasil' } });
-        const itens = (f.items || []).filter((i) => i.title).slice(0, 12).map((i) => ({ title: i.title, source: 'Agência Brasil', at: i.at || null }));
+        // as quatro fontes públicas do catálogo, cada manchete com o nome e o ícone do site; misturadas uma de cada
+        const r = await Promise.allSettled(FONTES_DEMO.map((fo) => fetchFeed({ kind: 'rss', config: { source: fo.key } })
+          .then((f) => (f.items || []).filter((i) => i.title).slice(0, 6).map((i) => ({ title: i.title, source: fo.nome, icone: fo.icone, at: i.at || null })))));
+        const listas = r.map((x) => (x.status === 'fulfilled' ? x.value : []));
+        const itens = [];
+        for (let i = 0; i < 6; i++) for (const l of listas) if (l[i]) itens.push(l[i]);
         noticiasCache = { at: now(), itens: itens.length ? itens : noticiasCache.itens };
       } catch { noticiasCache = { at: now() - 10 * 60_000, itens: noticiasCache.itens }; } // sem internet: tenta de novo em 5 min
       finally { noticiasBuscando = null; }
