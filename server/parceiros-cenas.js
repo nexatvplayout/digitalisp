@@ -46,8 +46,8 @@ const DESENHOS = {
   youtube: [{ id: 'video', kind: 'video', x: 0, y: 0, w: 74, h: 88 }, { id: 'clock', kind: 'clock', x: 74, y: 0, w: 26, h: 29 },
     { id: 'weather', kind: 'weather', x: 74, y: 29, w: 26, h: 29 }, { id: 'qr', kind: 'qr', x: 74, y: 58, w: 26, h: 30 }, FAIXA],
   // a arte e, ao lado, as manchetes do dia e a hora
-  noticias: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 62, h: 88 }, { id: 'side', kind: 'playlist', x: 62, y: 0, w: 38, h: 62 },
-    { id: 'clock', kind: 'clock', x: 62, y: 62, w: 38, h: 26 }, FAIXA],
+  noticias: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 58, h: 88 }, { id: 'side', kind: 'playlist', x: 58, y: 0, w: 42, h: 64 },
+    { id: 'clock', kind: 'clock', x: 58, y: 64, w: 42, h: 24 }, FAIXA],
 };
 /** O nome de cada desenho (o controle do celular mostra e deixa escolher um para todas as cenas). */
 export const DESENHO_NOMES = {
@@ -251,7 +251,10 @@ function listaDaZona(c, id, desenho) {
 export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true, noticias = [], faixaNoticias = false } = {}) {
   // noticias: as manchetes de agora [{ title, source, at }] (o quadro de notícias e, com faixaNoticias, o texto rolante)
   const manchetes = (noticias || []).filter((n) => n && n.title).slice(0, 12);
-  const quadroNoticias = { kind: 'news', seconds: 60, title: 'Notícias', source: manchetes[0]?.source || 'Agência Brasil', items: manchetes.length ? manchetes : NOTICIAS_RESERVA };
+  // o quadro de notícias: 3 manchetes por vez (cabem com letra grande), trocando a cada 15 s
+  const todas = manchetes.length ? manchetes : NOTICIAS_RESERVA;
+  const quadrosNoticias = [];
+  for (let i = 0; i < todas.length; i += 3) quadrosNoticias.push({ kind: 'news', seconds: 15, title: 'Notícias', source: todas[0].source || 'Agência Brasil', items: todas.slice(i, i + 3) });
   // desenho: 'auto' (cada negócio no dele, variando) ou um de DESENHOS para todas as cenas (escolhido no controle)
   const forcado = DESENHOS[desenho] ? desenho : null;
   const porId = new Map((modelos || []).map((m) => [String(m.id), m]));
@@ -278,7 +281,7 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
     const itens = {};
     for (const z of zones.filter((x) => x.kind === 'playlist')) {
       // sem vídeo, a cena de TV passa as artes também nos quadros de cima e de baixo
-      const lista = (desenho === 'noticias' && z.id === 'side' ? [quadroNoticias] : listaDaZona(c, z.id, desenho)).map(item).filter(Boolean);
+      const lista = (desenho === 'noticias' && z.id === 'side' ? quadrosNoticias : listaDaZona(c, z.id, desenho)).map(item).filter(Boolean);
       if (lista.length) itens[z.id] = lista;
     }
     out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' || desenho === 'youtube' ? { canal } : {}),
