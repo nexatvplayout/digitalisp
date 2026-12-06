@@ -62,9 +62,9 @@ test('parceiros: estimado × potencial × confirmado × repassado', () => {
 
 test('parceiros: o estado do controle da demonstração', () => {
   const a = C.limparEstadoDemo({});
-  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, youtube: '', desenho: 'auto', v: 1 });
+  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, porNegocio: {}, youtube: '', desenho: 'auto', v: 1 });
   const b = C.limparEstadoDemo({ modo: 'fixo', layoutId: 7, cliente: '  Padaria\nPão  Quente ' }, a);
-  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, youtube: '', desenho: 'auto', v: 2 });
+  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, porNegocio: {}, youtube: '', desenho: 'auto', v: 2 });
   const c = C.limparEstadoDemo({ seconds: 2 }, b); // o intervalo é sempre 1 minuto: o pedido não muda nada além da versão
   assert.equal(c.modo, 'fixo'); assert.equal(c.layoutId, 7); assert.equal(c.seconds, 60); assert.equal(c.v, 3);
   assert.equal(C.limparEstadoDemo({ seconds: 99999 }).seconds, 60);
@@ -83,6 +83,9 @@ test('parceiros: o estado do controle da demonstração', () => {
   for (const ruim of ['https://evil.test/?youtube.com', 'http://www.youtube.com/watch?v=x', 'https://www.youtube.com/@canal', 'javascript:alert(1)']) assert.equal(C.linkYoutube(ruim), '', ruim);
   assert.equal(C.limparEstadoDemo({ youtube: '' }, n).youtube, '');
   assert.equal(C.limparEstadoDemo({ velocidade: 'lenta' }, n).velocidade, 'lenta'); assert.equal(C.limparEstadoDemo({ velocidade: 'turbo' }).velocidade, 'normal');
+  // o layout de um negócio só: fica até mudar; id ou nome estranho não entra; 'auto' tira
+  const pn = C.limparEstadoDemo({ porNegocio: { 9002: 'videoLado', 1: 'mosaico', 9003: '<x>', 9004: 'auto' } }, n);
+  assert.deepEqual(pn.porNegocio, { 9002: 'videoLado' }); assert.deepEqual(C.limparEstadoDemo({ cliente: 'K' }, pn).porNegocio, { 9002: 'videoLado' });
   const lg = C.limparEstadoDemo({ legenda: true }, n); assert.equal(lg.legenda, true); assert.equal(C.limparEstadoDemo({ cliente: 'W' }, lg).legenda, true); assert.equal(C.limparEstadoDemo({ legenda: false }, lg).legenda, false);
   assert.equal(f.faixa, false); assert.equal(C.limparEstadoDemo({ cliente: 'Y' }, f).faixa, false); assert.equal(C.limparEstadoDemo({ faixa: true }, f).faixa, true);
 });

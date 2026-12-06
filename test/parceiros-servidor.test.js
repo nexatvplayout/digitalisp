@@ -276,6 +276,11 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   assert.ok(yts.every((c) => c.zones.some((z) => z.kind === 'video' && z.w === 70)), 'o vídeo grande em todas');
   assert.deepEqual([...new Set(yts.slice(0, 2).map((c) => c.zones.find((z) => z.kind === 'video').x))], [0, 30], 'o vídeo alterna de lado');
   assert.equal(yts.find((c) => c.name === 'Clínica').zones[1].kind, 'queue', 'clínica: a senha do lado do vídeo');
+  // o layout de um negócio só vale mais que o de todos; o vídeo pequeno ao lado com as artes na parte grande
+  const pc = cenasDemo(ms, { desenho: 'mosaico', canal: 'https://www.youtube.com/watch?v=MxAiTjj993g', porCena: { 9001: 'videoLado' } });
+  assert.equal(pc[0].desenho, 'videoLado'); assert.equal(pc[1].desenho, 'mosaico');
+  assert.ok(pc[0].itens.main.length > 0 && pc[0].canal, 'as artes na parte grande e o vídeo');
+  assert.equal(cenasDemo(ms, { porCena: { 9001: 'videoLado' } })[0].desenho, 'vitrine', 'sem vídeo: a vitrine');
   // sem a faixa rolante: nenhum quadro de texto rolante e os quadros chegam até embaixo
   for (const c of cenasDemo(ms, { faixa: false })) {
     assert.ok(!c.zones.some((z) => z.kind === 'ticker'), c.name);

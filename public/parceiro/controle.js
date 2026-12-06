@@ -21,7 +21,7 @@ async function mandar(mud) {
     D.estado = j.estado;
     if (mud.youtube && !j.estado.youtube) { pintar(); aviso('Este link não é de um vídeo do YouTube. Copie o link do vídeo (youtube.com/watch?v=… ou youtu.be/…).'); return; }
     // o layout ou o vídeo mudou: a lista dos tipos de negócio mostra os layouts de agora
-    if ('desenho' in mud || 'youtube' in mud) { await carregar(); aviso('Enviado para a tela.'); return; }
+    if ('desenho' in mud || 'youtube' in mud || 'porNegocio' in mud) { await carregar(); aviso('Enviado para a tela.'); return; }
     pintar(); aviso('Enviado para a tela.');
   } catch (ex) { aviso(ex.message); }
 }
@@ -71,9 +71,20 @@ function pintar() {
       type: 'button', 'aria-pressed': String(desenhoAtual === d.id), onclick: () => mandar({ desenho: d.id }),
     }, el('span', { text: d.nome })))) : null,
     el('h3', { text: `Tipos de negócio (${ls.length})` }),
-    el('div', { class: 'ct-layouts' }, ...ls.map((l) => el('button', {
-      type: 'button', 'aria-pressed': String(e.modo === 'fixo' && Number(e.layoutId) === Number(l.id)), onclick: () => mandar({ modo: 'fixo', layoutId: l.id }),
-    }, el('span', { text: l.name }), el('span', { class: 'pc-dim', text: nomeDesenho(l.desenho) || (l.orientation === 'port' ? 'em pé' : 'deitado') })))),
+    el('div', { class: 'ct-layouts' }, ...ls.flatMap((l) => {
+      const aberto = e.modo === 'fixo' && Number(e.layoutId) === Number(l.id);
+      const linha = el('button', { type: 'button', 'aria-pressed': String(aberto), onclick: () => mandar({ modo: 'fixo', layoutId: l.id }) },
+        el('span', { text: l.name }), el('span', { class: 'pc-dim', text: nomeDesenho(l.desenho) || (l.orientation === 'port' ? 'em pé' : 'deitado') }));
+      if (!aberto || !ds.length) return [linha];
+      // o negócio aberto na tela: o layout só dele (Padrão = o do Variado ou o escolhido para todos)
+      const proprio = (e.porNegocio || {})[l.id] || 'auto';
+      const escolher = (k) => { const pn = { ...(e.porNegocio || {}) }; if (k === 'auto') delete pn[l.id]; else pn[l.id] = k; mandar({ porNegocio: pn }); };
+      return [linha, el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
+        el('p', { class: 'pc-dim', text: `Layout de ${l.name}:` }),
+        el('div', { class: 'ct-layouts ct-desenhos' }, ...[{ id: 'auto', nome: 'Padrão' }, ...ds].map((d) => el('button', {
+          type: 'button', 'aria-pressed': String(proprio === d.id), onclick: () => escolher(d.id),
+        }, el('span', { text: d.nome })))))];
+    })),
     ls.length ? null : el('p', { class: 'pc-dim', text: 'Nenhum layout na demonstração ainda. Avise a DIGITAL ISP.' }),
     D.demo ? el('div', { class: 'pc-card', style: 'display:grid;gap:10px' },
       el('h2', { text: 'Link da demonstração (para a TV do cliente)' }),

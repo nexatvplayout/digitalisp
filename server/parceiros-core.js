@@ -108,6 +108,13 @@ export function linkYoutube(v) {
   const y = /^https:\/\//.test(s) && ehYoutube(s) ? youtubeDe(s) : null;
   return y && (y.v || y.c) ? s : ''; // o @nome do canal não toca no quadro: só vídeo (v) ou canal (UC…)
 }
+/** O layout escolhido para cada negócio: ids 9000 a 9999, nomes de desenho; 'auto' tira a escolha. */
+export function limparPorNegocio(o) {
+  const out = {};
+  if (!o || typeof o !== 'object' || Array.isArray(o)) return out;
+  for (const [k, d] of Object.entries(o).slice(0, 200)) if (/^9\d{3}$/.test(k) && /^[a-zA-Z]{3,12}$/.test(String(d)) && d !== 'auto') out[k] = String(d);
+  return out;
+}
 export function limparEstadoDemo(v = {}, antes = {}) {
   const lid = Number(v.layoutId ?? antes.layoutId);
   const cliente = String(v.cliente ?? antes.cliente ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, 80);
@@ -120,10 +127,11 @@ export function limparEstadoDemo(v = {}, antes = {}) {
     faixa: (v.faixa ?? antes.faixa) !== false, // o texto rolante embaixo: ligado, a não ser que o controle desligue
     faixaNoticias: Boolean(v.faixaNoticias ?? antes.faixaNoticias),
     velocidade: ['lenta', 'normal', 'rapida'].includes(v.velocidade ?? antes.velocidade) ? (v.velocidade ?? antes.velocidade) : 'normal', // da faixa rolante
-    legenda: Boolean(v.legenda ?? antes.legenda), // a legenda do vídeo do YouTube: desligada, a não ser que o controle ligue // a faixa passa as manchetes do dia no lugar dos avisos
+    legenda: Boolean(v.legenda ?? antes.legenda),
+    porNegocio: limparPorNegocio(v.porNegocio ?? antes.porNegocio), // o layout de um negócio só: { id da cena: desenho } // a legenda do vídeo do YouTube: desligada, a não ser que o controle ligue // a faixa passa as manchetes do dia no lugar dos avisos
     // o vídeo do YouTube da demonstração (o link que o parceiro cola no controle); vazio = o canal da conta da demonstração
     youtube: linkYoutube(v.youtube ?? antes.youtube),
-    desenho: /^[a-z]{3,12}$/.test(String(v.desenho ?? antes.desenho ?? '')) ? String(v.desenho ?? antes.desenho) : 'auto',
+    desenho: /^[a-zA-Z]{3,12}$/.test(String(v.desenho ?? antes.desenho ?? '')) ? String(v.desenho ?? antes.desenho) : 'auto',
     v: (Number(antes.v) || 0) + 1,
   };
 }

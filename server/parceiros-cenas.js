@@ -46,6 +46,9 @@ const DESENHOS = {
   youtube: [{ id: 'video', kind: 'video', x: 0, y: 0, w: 74, h: 88 }, { id: 'clock', kind: 'clock', x: 74, y: 0, w: 26, h: 29 },
     { id: 'weather', kind: 'weather', x: 74, y: 29, w: 26, h: 29 }, { id: 'qr', kind: 'qr', x: 74, y: 58, w: 26, h: 30 }, FAIXA],
   // a arte e, ao lado, as manchetes do dia e a hora
+  // a arte (ou a lista) na parte grande e o vídeo pequeno numa coluna, com a hora e o clima embaixo dele
+  videoLado: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 68, h: 88 }, { id: 'video', kind: 'video', x: 68, y: 0, w: 32, h: 40 },
+    { id: 'clock', kind: 'clock', x: 68, y: 40, w: 32, h: 24 }, { id: 'weather', kind: 'weather', x: 68, y: 64, w: 32, h: 24 }, FAIXA],
   // a arte na tela inteira, sem faixa e sem nada por cima
   inteira: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 100 }],
   // a arte na tela inteira e, por cima (semitransparentes), a hora e o clima no canto e a faixa embaixo
@@ -61,7 +64,7 @@ const DESENHOS = {
 export const DESENHO_NOMES = {
   vitrine: 'Vitrine com hora, clima e QR', senha: 'Senha chamando', tv: 'TV ao vivo', ofertas: 'Três quadros de ofertas',
   cotacoes: 'Cotações', contagem: 'Contagem regressiva', cheia: 'Tela cheia', lateral: 'Coluna lateral', topo: 'Barra de cima',
-  dupla: 'Duas artes', mosaico: 'Mosaico', youtube: 'Vídeo do YouTube', noticias: 'Notícias', inteira: 'Tela inteira (sem faixa)', sobreposta: 'Tela cheia com hora e clima por cima',
+  dupla: 'Duas artes', mosaico: 'Mosaico', youtube: 'Vídeo do YouTube', noticias: 'Notícias', inteira: 'Tela inteira (sem faixa)', videoLado: 'Vídeo pequeno ao lado', sobreposta: 'Tela cheia com hora e clima por cima',
 };
 export const DESENHOS_IDS = Object.keys(DESENHO_NOMES);
 
@@ -273,7 +276,8 @@ function colunaYoutube(c, idx) {
  * As cenas prontas para a página (o mesmo formato dos layouts da demonstração: zones e itens por zona).
  * modelos: a lista de modelos-slides/modelos.json; canal: o vídeo ao vivo da conta (ou null); agora: o relógio do servidor.
  */
-export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true, noticias = [], faixaNoticias = false } = {}) {
+export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true, noticias = [], faixaNoticias = false, porCena = {} } = {}) {
+  // porCena: { id da cena: desenho } escolhido no controle para um negócio só (vale mais que o desenho de todas)
   // noticias: as manchetes de agora [{ title, source, at }] (o quadro de notícias e, com faixaNoticias, o texto rolante)
   const manchetes = (noticias || []).filter((n) => n && n.title).slice(0, 12);
   // o quadro de notícias: 3 manchetes por vez (cabem com letra grande), trocando a cada 15 s
@@ -297,8 +301,9 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
   };
   const out = [];
   CENAS.forEach((c, idx) => {
-    const pedido = forcado || c.desenho;
-    const desenho = (pedido === 'tv' || pedido === 'youtube') && !canal ? (forcado ? 'vitrine' : c.semVideo || 'vitrine') : pedido;
+    const proprio = DESENHOS[porCena?.[c.id]] ? porCena[c.id] : null;
+    const pedido = proprio || forcado || c.desenho;
+    const desenho = ['tv', 'youtube', 'videoLado'].includes(pedido) && !canal ? (pedido === c.desenho ? c.semVideo || 'vitrine' : 'vitrine') : pedido;
     // faixa desligada no controle: sem o texto rolante, os quadros esticam até embaixo (88% da altura vira 100%)
     // (só nos desenhos com a faixa de baixo de 12%; os sem faixa ou com a faixa por cima não esticam)
     // o YouTube: o vídeo grande e a coluna do lado conforme o negócio (senha, cotações, contagem, notícias, as artes ou hora,
@@ -315,7 +320,7 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
       const lista = (doLado === 'noticias' && z.id === 'side' ? quadrosNoticias : listaDaZona(c, z.id, doLado)).map(item).filter(Boolean);
       if (lista.length) itens[z.id] = lista;
     }
-    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' || desenho === 'youtube' ? { canal } : {}),
+    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(['tv', 'youtube', 'videoLado'].includes(desenho) ? { canal } : {}),
       faixa: faixaNoticias && manchetes.length ? manchetes.map((n) => n.title) : c.faixa,
       ...(faixaNoticias && manchetes.length ? { fonteFaixa: FONTE_NOTICIAS } : {}), simular: true, senha: c.senha || null });
   });

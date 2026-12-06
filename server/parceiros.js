@@ -550,10 +550,11 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     // modelos e os dados que mudam simulados: server/parceiros-cenas.js); da conta da demonstração vêm o clima e o tema. O vídeo:
     // o link do YouTube que o parceiro pôs no controle, ou o canal da conta
     const canal = e.youtube || c.body.canal || null;
-    const precisaNoticias = e.faixaNoticias || (e.desenho || 'auto') === 'auto' || e.desenho === 'noticias' || e.desenho === 'youtube';
+    const precisaNoticias = e.faixaNoticias || (e.desenho || 'auto') === 'auto' || e.desenho === 'noticias' || e.desenho === 'youtube'
+      || Object.values(e.porNegocio || {}).some((d) => d === 'noticias' || d === 'youtube');
     const noticias = precisaNoticias ? await noticiasDemo().catch(() => []) : [];
     let cenas = [];
-    try { cenas = cenasDemo(lerModelos(), { canal, agora: now(), desenho: e.desenho || 'auto', faixa: e.faixa !== false, noticias, faixaNoticias: Boolean(e.faixaNoticias) }); } catch { /* sem os modelos: os layouts da conta */ }
+    try { cenas = cenasDemo(lerModelos(), { canal, agora: now(), desenho: e.desenho || 'auto', faixa: e.faixa !== false, noticias, faixaNoticias: Boolean(e.faixaNoticias), porCena: e.porNegocio || {} }); } catch { /* sem os modelos: os layouts da conta */ }
     return { ...c.body, canal, ...(cenas.length ? { layouts: cenas } : {}) };
   }
   // a faixa da demonstração com avisos de verdade, como uma empresa usaria (nada de "aqui passa o texto"); com o nome do cliente, a abertura é para ele
@@ -589,7 +590,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     res.json({
       parceiro: p.fantasia || p.nome, estado: e, demo: links(p, req).demo,
       layouts: (body.layouts || []).map((l) => ({ id: l.id, name: l.name, orientation: l.orientation, desenho: l.desenho || null })),
-      desenhos: DESENHOS_IDS.filter((k) => (k !== 'tv' && k !== 'youtube') || body.canal).map((k) => ({ id: k, nome: DESENHO_NOMES[k] })), agora: now(), // TV ao vivo só com o canal
+      desenhos: DESENHOS_IDS.filter((k) => !['tv', 'youtube', 'videoLado'].includes(k) || body.canal).map((k) => ({ id: k, nome: DESENHO_NOMES[k] })), agora: now(), // TV ao vivo só com o canal
     });
   }));
   app.put('/api/parceiro-controle/:token', ah(async (req, res) => {
@@ -599,6 +600,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const antes = estadoDe(p);
     const e = { ...C.limparEstadoDemo(req.body || {}, antes), em: now() };
     if (e.desenho !== 'auto' && !DESENHOS_IDS.includes(e.desenho)) e.desenho = 'auto';
+    for (const k of Object.keys(e.porNegocio)) if (!DESENHOS_IDS.includes(e.porNegocio[k])) delete e.porNegocio[k];
     await db.run('UPDATE isp_parceiro SET demo_estado = ? WHERE id = ?', [JSON.stringify(e), p.id]);
     res.json({ estado: e, agora: now() });
   }));
