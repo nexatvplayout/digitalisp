@@ -1,7 +1,7 @@
 // DIGITAL ISP · o LINK PÚBLICO da demonstração (/demo/<token>): lê /api/demo-publica/<token> e passa os layouts no mesmo
 // relógio do rodízio das TVs (startedAt e seconds, com a hora do servidor): pessoas diferentes veem o mesmo layout ao mesmo
 // tempo. Recarrega os dados a cada minuto. O desenho e os vídeos vêm do núcleo da prévia ao vivo (public/shared/tvcorp-palco.js).
-import { montarPalco } from '/shared/tvcorp-palco.js';
+import { montarPalco } from '../shared/tvcorp-palco.js'; // relativo: vale em /demo-arquivos/ e em /_v/<versão>/demo/
 
 // /demo/<token> (o link público da conta) ou /revenda/demo/<token> (antes /parceiro/demo/; o link do PARCEIRO COMERCIAL, que o celular dele controla
 // pelo link de controle: rodízio automático ou um layout fixo, e o nome do cliente na faixa; server/parceiros.js)

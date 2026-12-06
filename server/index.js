@@ -416,6 +416,7 @@ const ASSET_VER = Date.now().toString(36);
 const longCache = { maxAge: '30d', immutable: true };
 app.use(`/_v/${ASSET_VER}/admin`, express.static(pub('admin'), longCache));
 app.use(`/_v/${ASSET_VER}/shared`, express.static(pub('shared'), longCache));
+app.use(`/_v/${ASSET_VER}/demo`, express.static(pub('demo'), { ...longCache, index: false }));
 // O painel em POUCOS arquivos: os ~50 módulos juntados na subida (esbuild-wasm, puro JS) em ~8 pedaços, em
 // DATA_DIR/painel/<versão>/. Pelo túnel, muitos pedidos ao mesmo tempo travavam alguns por segundos (22/11: 40 arquivos
 // chegaram a 11 s); com 8, não. Se a junção falhar, o painel segue com os módulos soltos, todos pedidos de uma vez.
@@ -461,7 +462,13 @@ app.use('/tvcorp', express.static(pub('tvcorp'), { maxAge: cacheAge }));
 // o LINK PÚBLICO da demonstração: a página (sem o painel) lê /api/demo-publica/<token> (server/tvcorp.js). Sem cache, fora das
 // buscas e sem mandar o endereço (com o token) para os sites das mídias
 const demoHeaders = { 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' };
-app.get(['/demo/:token', '/demo/:token/'], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
+// a página da demonstração com os arquivos pela versão (/_v/<versão>/…): a Cloudflare guarda os .js no navegador por 4 h, e a
+// TV da demonstração ficava com o código velho depois de publicar (06/12)
+const demoHtml = fs.readFileSync(pub('demo/index.html'), 'utf8')
+  .replace(/(href|src)="\/shared\//g, `$1="/_v/${ASSET_VER}/shared/`)
+  .replace(/(href|src)="\/demo-arquivos\//g, `$1="/_v/${ASSET_VER}/demo/`);
+const sendDemo = (_req, res) => res.set({ ...demoHeaders, 'Content-Type': 'text/html; charset=utf-8' }).send(demoHtml);
+app.get(['/demo/:token', '/demo/:token/'], sendDemo);
 app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
 // PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em www.digitalisp.com.br/revenda/ (pedido do dono; /parceiro/
 // segue valendo), a demonstração dele (a mesma página do link público, lendo /api/parceiro-demo/<token>) e o controle no celular.
@@ -470,7 +477,7 @@ app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, ind
 app.get(['/redefinir-senha', '/redefinir-senha/', '/redefinir-senha/:token', '/redefinir-senha/:token/'], (_req, res) => res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).sendFile(pub('senha/index.html')));
 app.use('/senha', express.static(pub('senha'), { setHeaders: noCache, index: false }));
 for (const raiz of ['/revenda', '/parceiro']) {
-  app.get([`${raiz}/demo/:token`, `${raiz}/demo/:token/`], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
+  app.get([`${raiz}/demo/:token`, `${raiz}/demo/:token/`], sendDemo);
   app.get([`${raiz}/controle/:token`, `${raiz}/controle/:token/`], (_req, res) => res.set(demoHeaders).sendFile(pub('parceiro/controle.html')));
   app.use(raiz, express.static(pub('parceiro'), { setHeaders: noCache, index: 'index.html' }));
 }
