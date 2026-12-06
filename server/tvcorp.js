@@ -34,7 +34,7 @@ import {
 } from '../public/shared/tvcorp-tipos.js';
 import { deviceStatus } from '../public/shared/telas-tipos.js';
 import * as K from './tvcorp-core.js';
-import { prepareMediaImage, prepareLogo } from './tvcorp-midia.js';
+import { prepareMediaImage, prepareLogo, logoClara } from './tvcorp-midia.js';
 import { VIDEO, convertVideo, receiveUpload, enqueue } from './tvcorp-video.js';
 import { cleanPage } from '../public/shared/pagina.js';
 import { intercalar, zonaDaPermuta } from './tvcorp-permuta.js';
@@ -137,6 +137,27 @@ export function createTvcorp({
     changed(tenantId);
   }
   const tzOf = (settings) => settings?.tz || K.DEFAULT_TZ;
+
+  /**
+   * A versão clara da logomarca (as partes escuras clareadas, server/tvcorp-midia.js logoClara), para as telas de tema
+   * escuro: guardada em settings.logo.light { file, sha256, bytes }; `light: null` = conferida e não precisa. A logomarca
+   * enviada antes disso (sem a chave) ganha a dela na primeira vez que alguém pede.
+   */
+  async function comClara(tenantId, settings) {
+    const lg = settings?.logo;
+    if (!lg || lg.light !== undefined || !LOGO_RE.test(String(lg.file || ''))) return settings;
+    let light = null;
+    try {
+      const png = await readFile(lg.file);
+      const b = await logoClara(png, { ffmpeg });
+      if (b) { const name = `${LOGO_PREFIX}${randomUUID()}.png`; await keepFile(name, b); light = { file: name, sha256: sha256(b), bytes: b.length }; }
+    } catch { return settings; } // o arquivo não leu: tenta de novo na próxima
+    const cur = await settingsOf(tenantId);
+    if (cur.logo?.file !== lg.file) { if (light) await dropFile(light.file); return cur; } // trocaram a logo no meio
+    const next = { ...cur, logo: { ...cur.logo, light } };
+    await saveSettings(tenantId, next);
+    return next;
+  }
 
   /* ================================================================ DTOs */
   function mediaDto(r) {
@@ -474,7 +495,11 @@ export function createTvcorp({
     await comPropaganda(tid, at, out, req);
     K.applyCaps(out);
     const st = K.settingsDto(data.settings);
-    const logo = data.settings.logo && LOGO_RE.test(String(data.settings.logo.file || '')) ? K.fileContract(fileUrl(data.settings.logo.file, req), data.settings.logo.sha256, data.settings.logo.bytes, L.logoBytes) : null;
+    // tema escuro: a versão clara da logomarca (as partes escuras clareadas), quando ela precisa de uma
+    if (data.settings.logo && data.settings.logo.light === undefined) data.settings = await comClara(tid, data.settings);
+    const lgs = data.settings.logo;
+    const lgf = lgs && st.theme.mode === 'dark' && lgs.light && LOGO_RE.test(String(lgs.light.file || '')) ? lgs.light : lgs;
+    const logo = lgf && LOGO_RE.test(String(lgf.file || '')) ? K.fileContract(fileUrl(lgf.file, req), lgf.sha256, lgf.bytes, L.logoBytes) : null;
     // a tela num conjunto (cardápio por tela ou videowall): a posição dela e as contas comuns (o app antigo ignora)
     const wall = data.walls.map((w) => K.wallFor(w, at.deviceId)).find(Boolean) || null;
     const signage = { tz, brand: { logo, color: st.theme.color, mode: st.theme.mode }, blocks: out, fallback: fb ? fb.id : null, ...(wall ? { wall } : {}) };
@@ -646,7 +671,7 @@ export function createTvcorp({
     try {
       const used = new Set((await db.all('SELECT file FROM tvcorp_media WHERE file IS NOT NULL')).map((r) => r.file));
       for (const r of await db.all("SELECT fields FROM tvcorp_media WHERE kind = 'video'")) { const p = j(r.fields, {}).poster; if (p) used.add(p); }
-      for (const s of await db.all('SELECT data FROM tvcorp_settings')) { const f = j(s.data, {}).logo?.file; if (f) used.add(f); }
+      for (const s of await db.all('SELECT data FROM tvcorp_settings')) { const lg = j(s.data, {}).logo; if (lg?.file) used.add(lg.file); if (lg?.light?.file) used.add(lg.light.file); }
       for (const f of await storage.list()) {
         if ((MEDIA_RE.test(f.name) || LOGO_RE.test(f.name)) && !used.has(f.name) && (!f.mtime || t - f.mtime > 3600_000)) await dropFile(f.name);
       }
@@ -714,8 +739,10 @@ export function createTvcorp({
       noStore(res).json({ settings: K.settingsDto(next) });
     }));
     app.get(`${B}/settings/logo`, M, ah(async (req, res) => {
-      const f = (await settingsOf(req.tenantId)).logo?.file;
-      if (!f) throw fail(404, 'A empresa ainda não tem logomarca.');
+      // ?claro=1: a versão para fundo escuro (a original, quando a logo não precisa de uma)
+      const lg = (await comClara(req.tenantId, await settingsOf(req.tenantId))).logo;
+      if (!lg?.file) throw fail(404, 'A empresa ainda não tem logomarca.');
+      const f = req.query.claro && lg.light?.file ? lg.light.file : lg.file;
       sendFile(res, await readFile(f), 'image/png');
     }));
     app.put(`${B}/settings/logo`, M, rawBody(L.logoUploadBytes), tooBig, ah(async (req, res) => {
@@ -723,18 +750,24 @@ export function createTvcorp({
       const name = `${LOGO_PREFIX}${randomUUID()}.png`;
       await keepFile(name, png);
       const cur = await settingsOf(req.tenantId);
-      const prev = cur.logo?.file;
-      try { await saveSettings(req.tenantId, { ...cur, logo: { file: name, sha256: sha256(png), bytes: png.length, at: now() } }); } catch (err) { await dropFile(name); throw err; }
+      const prev = cur.logo?.file, prevLight = cur.logo?.light?.file;
+      const clara = await logoClara(png, { ffmpeg });
+      const lightName = clara ? `${LOGO_PREFIX}${randomUUID()}.png` : null;
+      if (clara) await keepFile(lightName, clara);
+      const light = clara ? { file: lightName, sha256: sha256(clara), bytes: clara.length } : null;
+      try { await saveSettings(req.tenantId, { ...cur, logo: { file: name, sha256: sha256(png), bytes: png.length, at: now(), light } }); } catch (err) { await dropFile(name); if (lightName) await dropFile(lightName); throw err; }
       if (prev && prev !== name) await dropFile(prev);
+      if (prevLight) await dropFile(prevLight);
       res.locals.audit = `tv corporativa: logomarca enviada (${Math.round(png.length / 1024)} KB)`;
       noStore(res).json({ settings: K.settingsDto(await settingsOf(req.tenantId)) });
     }));
     app.delete(`${B}/settings/logo`, M, ah(async (req, res) => {
       const cur = await settingsOf(req.tenantId);
       if (!cur.logo) throw fail(404, 'A empresa ainda não tem logomarca.');
-      const prev = cur.logo.file; delete cur.logo;
+      const prev = cur.logo.file, prevLight = cur.logo.light?.file; delete cur.logo;
       await saveSettings(req.tenantId, cur);
       await dropFile(prev);
+      if (prevLight) await dropFile(prevLight);
       res.locals.audit = 'tv corporativa: logomarca removida';
       res.json({ ok: true });
     }));

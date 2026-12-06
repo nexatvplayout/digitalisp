@@ -140,6 +140,7 @@ tr.tc-sel td { background: var(--c-panel-3); }
 .tc-steps { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 10px; }
 .tc-apk { display: flex; flex-direction: column; gap: 8px; }
 .tc-logo { max-width: 200px; max-height: 120px; background: repeating-conic-gradient(#2a313d 0 25%, #1a1f28 0 50%) 0 0 / 16px 16px; border-radius: 6px; padding: 6px; }
+.tc-logo.escuro { background: #0b1220; }
 .tc-theme-pv { max-width: 420px; }
 .tc-total td { font-weight: 700; border-top: 1px solid var(--c-line-strong); }
 

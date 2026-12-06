@@ -94,3 +94,77 @@ export async function prepareLogo(buf, { ffmpeg, checkImage = null } = {}) {
     throw fail(400, 'Não foi possível preparar esta logomarca dentro de 512 KB. Tente uma imagem mais simples.');
   });
 }
+
+/**
+ * A logomarca para fundo escuro (06/12): as partes escuras (preto, cinza-escuro, azul-marinho…) viram claras, com o mesmo
+ * tom (a luminosidade do HSL é espelhada: preto vira quase branco, marinho vira azul-claro); as partes já claras e as
+ * coloridas vivas ficam como estão. `px`: RGBA cru. Devolve { buf, escuros, visiveis, opacos }.
+ */
+export const ESCURO = 0.42;
+export function clarearRgba(px) {
+  const out = Buffer.from(px);
+  let escuros = 0, visiveis = 0, opacos = 0;
+  for (let i = 0; i + 3 < out.length; i += 4) {
+    const a = out[i + 3];
+    if (a < 16) continue;
+    visiveis++;
+    if (a >= 250) opacos++;
+    const r = out[i] / 255, g = out[i + 1] / 255, b = out[i + 2] / 255;
+    const mx = Math.max(r, g, b), mn = Math.min(r, g, b), l = (mx + mn) / 2;
+    if (l >= ESCURO) continue;
+    escuros++;
+    const d = mx - mn;
+    const s = d === 0 ? 0 : d / (1 - Math.abs(2 * l - 1));
+    let h = 0;
+    if (d) h = mx === r ? ((g - b) / d) % 6 : mx === g ? (b - r) / d + 2 : (r - g) / d + 4;
+    h = (h * 60 + 360) % 360;
+    // 0 (preto) -> 0,95; ESCURO -> 0,62: a ordem se inverte, os detalhes escuros continuam distinguíveis
+    const l2 = 0.95 - (l / ESCURO) * 0.33;
+    const c = (1 - Math.abs(2 * l2 - 1)) * s, x = c * (1 - Math.abs(((h / 60) % 2) - 1)), m = l2 - c / 2;
+    const [r1, g1, b1] = h < 60 ? [c, x, 0] : h < 120 ? [x, c, 0] : h < 180 ? [0, c, x] : h < 240 ? [0, x, c] : h < 300 ? [x, 0, c] : [c, 0, x];
+    out[i] = Math.round((r1 + m) * 255); out[i + 1] = Math.round((g1 + m) * 255); out[i + 2] = Math.round((b1 + m) * 255);
+  }
+  return { buf: out, escuros, visiveis, opacos };
+}
+
+/** Decide se a versão clara vale: a logo tem fundo transparente (não é um quadro cheio) e partes escuras de verdade. */
+export function precisaClara({ escuros, visiveis, opacos }, total) {
+  if (!visiveis) return false;
+  if (visiveis / total > 0.97 && opacos / total > 0.97) return false; // a logo tem o próprio fundo: fica como está
+  return escuros / visiveis >= 0.02;
+}
+
+function rodar(ffmpeg, args) {
+  return new Promise((resolve, reject) => {
+    const p = spawn(ffmpeg, ['-hide_banner', '-nostats', '-v', 'error', '-y', '-threads', '1', ...args], { stdio: ['ignore', 'ignore', 'pipe'], windowsHide: true });
+    let err = '';
+    p.stderr.on('data', (d) => { err = (err + d).slice(-600); });
+    const t = setTimeout(() => { try { p.kill('SIGKILL'); } catch { /* já saiu */ } }, FFMPEG_MS);
+    p.on('error', (e) => { clearTimeout(t); reject(e); });
+    p.on('close', (code) => { clearTimeout(t); if (code === 0) resolve(); else reject(new Error(err.trim().split('\n').pop() || `ffmpeg saiu com ${code}`)); });
+  });
+}
+
+/**
+ * A versão clara da logomarca já preparada (PNG de prepareLogo), para as telas de fundo escuro. Devolve o PNG ou null
+ * quando não precisa (sem partes escuras, ou a logo tem o próprio fundo). Erro do FFmpeg: null (fica a original).
+ */
+export async function logoClara(png, { ffmpeg } = {}) {
+  if (!ffmpeg || !isPng(png)) return null;
+  const w = png.readUInt32BE(16), h = png.readUInt32BE(20);
+  if (!w || !h || w * h > MAX_PIXELS) return null;
+  try {
+    return await withTemp(png, async (input, dir) => {
+      const raw = path.join(dir, 'px.raw'), raw2 = path.join(dir, 'px2.raw'), out = path.join(dir, 'clara.png');
+      await rodar(ffmpeg, ['-f', 'png_pipe', '-i', input, '-frames:v', '1', '-f', 'rawvideo', '-pix_fmt', 'rgba', raw]);
+      const px = await fs.promises.readFile(raw);
+      if (px.length !== w * h * 4) return null;
+      const r = clarearRgba(px);
+      if (!precisaClara(r, w * h)) return null;
+      await fs.promises.writeFile(raw2, r.buf);
+      await rodar(ffmpeg, ['-f', 'rawvideo', '-pix_fmt', 'rgba', '-s', `${w}x${h}`, '-i', raw2, '-frames:v', '1', '-c:v', 'png', '-compression_level', '9', '-f', 'image2', out]);
+      const b = await fs.promises.readFile(out);
+      return isPng(b) && b.length <= L.logoBytes ? b : null;
+    });
+  } catch { return null; }
+}

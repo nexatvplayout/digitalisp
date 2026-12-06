@@ -19,6 +19,11 @@ export default async function paintConfig(box, ctx) {
   /* logomarca */
   const logoImg = el('img', { class: 'tc-logo', alt: 'Logomarca da empresa', hidden: true });
   if (s.logo) tblob('/api/tvcorp/settings/logo').then((u) => { if (u) { logoImg.src = u; logoImg.hidden = false; } }, () => {});
+  // a versão para fundo escuro: as partes escuras da logo clareadas sozinhas (o servidor gera no envio)
+  const logoClaraImg = el('img', { class: 'tc-logo escuro', alt: 'Logomarca nos fundos escuros', hidden: true });
+  const logoClaraBox = el('div', { hidden: true }, label('Nos fundos escuros'), logoClaraImg,
+    note('As partes escuras da logo ficam claras sozinhas nas telas de tema escuro e no painel, para não sumirem no fundo. O resto continua igual.'));
+  if (s.logo?.light) tblob('/api/tvcorp/settings/logo?claro=1').then((u) => { if (u) { logoClaraImg.src = u; logoClaraImg.hidden = false; logoClaraBox.hidden = false; } }, () => {});
   const logoFile = el('input', { type: 'file', accept: 'image/png', hidden: true, 'aria-label': 'Escolher a logomarca' });
   logoFile.addEventListener('change', guard(async () => {
     const fl = logoFile.files?.[0]; if (!fl) return;
@@ -71,6 +76,7 @@ export default async function paintConfig(box, ctx) {
       el('div', { class: 'tc-two' },
         el('div', { class: 'pf-grid' },
           el('div', {}, label('Logomarca'), logoImg, note(s.logo ? 'Logomarca enviada.' : 'Sem logomarca ainda. PNG com fundo transparente, até 512×512.'),
+            logoClaraBox,
             // a marca própria (o plano ou o superadmin): a logomarca vale também no painel, no lugar do logo da DIGITAL ISP
             note(state.me?.planFeatures?.marcaPropria
               ? 'Com a marca própria ligada, esta logomarca também aparece no cabeçalho e no menu do painel (o seu e o dos seus clientes finais) e na entrada pelo seu domínio, no lugar do logo da DIGITAL ISP. Depois de trocar, recarregue a página.'

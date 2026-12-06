@@ -406,7 +406,7 @@ export function settingsDto(data) {
     theme: { color: d.theme?.color ?? null, mode: d.theme?.mode === 'light' ? 'light' : 'dark' },
     tz: d.tz || DEFAULT_TZ, approval: Boolean(d.approval), fullNames: Boolean(d.fullNames), defaultSchedule: d.defaultSchedule ?? null,
     categories: Array.isArray(d.categories) ? d.categories : [...TVC_POST_CATEGORY_KEYS], dates: Array.isArray(d.dates) ? d.dates : [],
-    logo: d.logo ? { bytes: Number(d.logo.bytes) || 0, sha256: d.logo.sha256, at: d.logo.at ?? null } : null,
+    logo: d.logo ? { bytes: Number(d.logo.bytes) || 0, sha256: d.logo.sha256, at: d.logo.at ?? null, light: Boolean(d.logo.light) } : null,
   };
 }
 /** Opções da imagem enviada: orientação, cobrir ou encaixar e a cor do fundo do encaixe. */

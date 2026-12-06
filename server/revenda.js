@@ -515,7 +515,9 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
 /** O nome e a logo da revenda (a logomarca enviada em Telas e conteúdo → Configurações). */
 export async function marcaDe(rev) {
   const s = await db.get('SELECT data FROM tvcorp_settings WHERE tenant_id = ?', [rev.id]);
-  const file = j(s?.data, {}).logo?.file;
+  // o painel e a entrada são de fundo escuro: a versão clara da logomarca (partes escuras clareadas), quando existe
+  const lg = j(s?.data, {}).logo;
+  const file = lg?.light?.file || lg?.file;
   const x = await loadExtras(rev.id);
   let logo = null;
   if (file) { const u = storage.url('graphics', file); logo = !u ? null : isUrl(u) ? u : u; }

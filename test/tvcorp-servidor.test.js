@@ -301,7 +301,31 @@ async function roteiro(db, label) {
     assert.equal((await signage(S.dFab)).brand.logo.url, `https://cdn.exemplo.test/graphics/${logoFile}`);
     await ok('PUT', '/api/tvcorp/settings/logo', { raw: logoPng, type: 'image/png' });
     assert.ok(removed.includes(logoFile) && !fs.existsSync(path.join(dir, logoFile)), 'trocar apaga a anterior');
+    assert.equal(JSON.parse((await db.get('SELECT data FROM tvcorp_settings WHERE tenant_id = 1')).data).logo.light, null, 'logo com o próprio fundo: sem versão clara');
+    // logo de fundo transparente com letras pretas: ganha a versão clara, que vai às telas no tema escuro
+    const escuraPng = path.join(imgDir, 'escura.png');
+    const rr = spawnSync(FFMPEG, ['-hide_banner', '-v', 'error', '-y', '-f', 'lavfi', '-i', 'color=c=black@0.0:s=400x200,format=rgba', '-f', 'lavfi', '-i', 'color=c=black:s=320x80,format=rgba', '-filter_complex', '[0][1]overlay=40:60:format=auto', '-frames:v', '1', escuraPng], { encoding: 'utf8' });
+    assert.equal(rr.status, 0, rr.stderr);
+    const lg2 = await ok('PUT', '/api/tvcorp/settings/logo', { raw: fs.readFileSync(escuraPng), type: 'image/png' });
+    assert.equal(lg2.settings.logo.light, true);
+    const lgData = JSON.parse((await db.get('SELECT data FROM tvcorp_settings WHERE tenant_id = 1')).data).logo;
+    assert.match(lgData.light.file, LOGO_RE);
+    assert.equal((await signage(S.dFab)).brand.mode, 'dark');
+    assert.equal((await signage(S.dFab)).brand.logo.url, `https://cdn.exemplo.test/graphics/${lgData.light.file}`, 'tema escuro: a versão clara');
+    assert.equal((await signage(S.dFab)).brand.logo.sha256, lgData.light.sha256);
+    const claraRes = await call('GET', '/api/tvcorp/settings/logo?claro=1');
+    assert.equal(claraRes.status, 200);
+    // a logo enviada antes da versão clara (sem a chave light) ganha a dela no primeiro pedido
+    const semLight = JSON.parse((await db.get('SELECT data FROM tvcorp_settings WHERE tenant_id = 1')).data);
+    const lightAntiga = semLight.logo.light.file; delete semLight.logo.light;
+    await db.run('UPDATE tvcorp_settings SET data = ? WHERE tenant_id = 1', [JSON.stringify(semLight)]);
+    assert.equal((await call('GET', '/api/tvcorp/settings/logo?claro=1')).status, 200); // (o contrato também gera, depois do cache de 30 s)
+    const sg3 = await signage(S.dFab);
+    const lgData3 = JSON.parse((await db.get('SELECT data FROM tvcorp_settings WHERE tenant_id = 1')).data).logo;
+    assert.ok(lgData3.light && lgData3.light.file !== lightAntiga, 'gerou a versão clara da logo antiga');
+    assert.equal(sg3.brand.logo.sha256, lgData3.light.sha256);
     await ok('DELETE', '/api/tvcorp/settings/logo');
+    assert.ok(removed.includes(lgData3.light.file), 'tirar a logo apaga a versão clara');
     assert.equal((await signage(S.dFab)).brand.logo, null);
     assert.equal((await call('GET', '/api/tvcorp/settings/logo')).status, 404);
 
