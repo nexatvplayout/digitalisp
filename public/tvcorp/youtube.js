@@ -20,6 +20,7 @@
   // pelo próprio YouTube. O app troca na hora por telasLegenda(on, lang) ou postMessage({ telasLegenda: on, lang }).
   var LANG = /^[a-z]{2}(-[A-Za-z]{2})?$/;
   var cc = q.get('cc') === '1';
+  var semLegenda = q.get('cc') === '0'; // cc=0: tira a legenda mesmo que o navegador tenha ligado no YouTube
   var ccLang = LANG.test(q.get('cclang') || '') ? q.get('cclang') : null;
   var legendaTimers = [];
   var base = function (code) { return String(code || '').split('-')[0].toLowerCase(); };
@@ -42,7 +43,7 @@
     legendaTimers.forEach(clearTimeout);
     legendaTimers = [500, 2500, 6000, 15000].map(function (ms) { return setTimeout(aplicarLegenda, ms); });
   }
-  window.telasLegenda = function (on, lang) { cc = !!on; ccLang = LANG.test(lang || '') ? lang : null; legendaLogo(); };
+  window.telasLegenda = function (on, lang) { cc = !!on; semLegenda = !on; ccLang = LANG.test(lang || '') ? lang : null; legendaLogo(); };
   window.addEventListener('message', function (e) { var d = e.data; if (d && typeof d === 'object' && 'telasVolume' in d) window.telasVolume(d.telasVolume, d.mudo); });
   window.addEventListener('message', function (e) { var d = e.data; if (d && typeof d === 'object' && 'telasLegenda' in d) window.telasLegenda(d.telasLegenda, d.lang); });
   function deNovo(ms) { clearTimeout(tentativa); tentativa = setTimeout(function () { location.reload(); }, ms); }
@@ -55,9 +56,9 @@
       width: '100%', height: '100%', videoId: c ? 'live_stream' : v, playerVars: vars,
       events: {
         onReady: function (e) { avisar(''); aplicarVolume(); try { e.target.playVideo(); } catch (x) { /* nada */ } },
-        onApiChange: function () { if (cc) aplicarLegenda(); }, // o módulo da legenda carregou
+        onApiChange: function () { if (cc || semLegenda) aplicarLegenda(); }, // o módulo da legenda carregou
         onStateChange: function (e) {
-          if (e.data === 1) { avisar(''); if (cc) legendaLogo(); } // tocando: a lista de legendas já pode vir
+          if (e.data === 1) { avisar(''); if (cc || semLegenda) legendaLogo(); } // tocando: a lista de legendas já pode vir
           if (e.data === 0) { try { e.target.playVideo(); } catch (x) { deNovo(5000); } } // acabou: de novo (o vídeo gravado vira laço)
         },
         onError: function (e) {

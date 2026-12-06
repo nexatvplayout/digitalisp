@@ -18,21 +18,44 @@ const tag = (nome, attrs = {}) => {
 };
 
 /** O iframe do vídeo ao vivo do YouTube: a mesma página que a TV abre (/tvcorp/youtube.html), sem som por padrão. */
-export function iframeYoutube(url, { mudo = true, classe = '' } = {}) {
+export function iframeYoutube(url, { mudo = true, classe = '', legenda = null } = {}) {
   const y = youtubeDe(url);
   const q = y && !y.handle ? youtubeQuery(y) : '';
+  // legenda: true liga, false desliga (mesmo que o navegador tenha a legenda ligada no YouTube); null deixa como está
+  const cc = legenda === true ? '&cc=1&cclang=pt' : legenda === false ? '&cc=0' : '';
   return tag('iframe', {
-    class: `tc-yt${classe ? ` ${classe}` : ''}`, src: `/tvcorp/youtube.html?${q}&mute=${mudo ? 1 : 0}`, title: 'Vídeo ao vivo do YouTube',
+    class: `tc-yt${classe ? ` ${classe}` : ''}`, src: `/tvcorp/youtube.html?${q}&mute=${mudo ? 1 : 0}${cc}`, title: 'Vídeo ao vivo do YouTube',
     allow: 'autoplay; encrypted-media', referrerpolicy: 'strict-origin-when-cross-origin', loading: 'lazy',
   });
 }
 
 const dizer = (aviso, texto) => { if (aviso) aviso.textContent = texto; };
 
+/**
+ * O palco é um SVG desenhado pequeno e ampliado: o player do YouTube dentro dele saía ampliado junto (o botão, o logo e a
+ * legenda gigantes). Aqui o iframe ganha o tamanho de verdade da tela (k vezes maior) e é reduzido de volta pela escala:
+ * o player se desenha na medida certa. O mouse não chega nele (pointer-events: none no CSS), então os botões não aparecem.
+ */
+function tamanhoReal(f) {
+  const svg = f.closest?.('svg');
+  const vb = svg?.viewBox?.baseVal;
+  if (!svg || !vb || !vb.width) return;
+  const k = svg.getBoundingClientRect().width / vb.width;
+  if (!(k > 1.05)) { f.style.removeProperty('width'); f.style.removeProperty('height'); f.style.removeProperty('transform'); return; }
+  f.style.width = `${(100 * k).toFixed(3)}%`; f.style.height = `${(100 * k).toFixed(3)}%`;
+  f.style.transformOrigin = '0 0'; f.style.transform = `scale(${(1 / k).toFixed(5)})`;
+}
+
 /** Toca o canal num <video> (sem som de início: o navegador só deixa tocar sozinho assim). Devolve o "parar". */
-export async function tocarCanal(video, url, aviso = null) {
-  // o vídeo ao vivo do YouTube: a mesma página que a TV abre
-  if (url && ehYoutube(url)) { const f = iframeYoutube(url, { classe: video.className }); video.replaceWith(f); return () => f.remove(); }
+export async function tocarCanal(video, url, aviso = null, { legenda = null } = {}) {
+  // o vídeo ao vivo do YouTube: a mesma página que a TV abre, no tamanho de verdade da tela (tamanhoReal)
+  if (url && ehYoutube(url)) {
+    const f = iframeYoutube(url, { classe: `${video.className} tc-yt-palco`, legenda }); video.replaceWith(f);
+    const ajustar = () => tamanhoReal(f);
+    requestAnimationFrame(() => requestAnimationFrame(ajustar));
+    window.addEventListener('resize', ajustar);
+    return () => { window.removeEventListener('resize', ajustar); f.remove(); };
+  }
   video.muted = true;
   if (!url) { dizer(aviso, 'Nenhum canal ao vivo cadastrado (aba Ao vivo).'); return () => {}; }
   if (video.canPlayType('application/vnd.apple.mpegurl')) { video.src = url; video.play().catch(() => {}); return () => { video.pause(); video.removeAttribute('src'); }; }
@@ -181,7 +204,7 @@ export async function montarPalco(palco, layout, opts = {}) {
     if (!canalUrl) { dizer(aviso, 'Nenhum canal ao vivo cadastrado (aba Ao vivo).'); continue; }
     const video = tag('video', { class: `tc-live-video${z.fit === 'cover' ? ' cobrir' : ''}`, playsinline: true, autoplay: true, muted: true });
     box.replaceChildren(video);
-    paradas.push(await tocarCanal(video, canalUrl, aviso));
+    paradas.push(await tocarCanal(video, canalUrl, aviso, { legenda: opts.legenda ?? null }));
   }
   // a rádio de fundo do layout (sem vídeo), como a TV toca
   if (audio?.url) {

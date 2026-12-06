@@ -118,7 +118,8 @@ export function limparEstadoDemo(v = {}, antes = {}) {
     cliente,
     // o desenho das telas: 'auto' (cada negócio no seu) ou um só para todas (as chaves de server/parceiros-cenas.js DESENHOS)
     faixa: (v.faixa ?? antes.faixa) !== false, // o texto rolante embaixo: ligado, a não ser que o controle desligue
-    faixaNoticias: Boolean(v.faixaNoticias ?? antes.faixaNoticias), // a faixa passa as manchetes do dia no lugar dos avisos
+    faixaNoticias: Boolean(v.faixaNoticias ?? antes.faixaNoticias),
+    legenda: Boolean(v.legenda ?? antes.legenda), // a legenda do vídeo do YouTube: desligada, a não ser que o controle ligue // a faixa passa as manchetes do dia no lugar dos avisos
     // o vídeo do YouTube da demonstração (o link que o parceiro cola no controle); vazio = o canal da conta da demonstração
     youtube: linkYoutube(v.youtube ?? antes.youtube),
     desenho: /^[a-z]{3,12}$/.test(String(v.desenho ?? antes.desenho ?? '')) ? String(v.desenho ?? antes.desenho) : 'auto',

@@ -58,7 +58,9 @@ function pintar() {
       el('label', {}, 'Vídeo do YouTube na tela (cole o link)', youtube),
       el('div', { class: 'ct-grande', style: 'grid-template-columns:2fr 1fr' },
         el('button', { class: 'pc-primario', type: 'button', text: 'Usar este vídeo', onclick: () => mandar({ youtube: youtube.value, desenho: 'youtube' }) }),
-        el('button', { type: 'button', text: 'Tirar', onclick: () => { youtube.value = ''; mandar({ youtube: '' }); } }))),
+        el('button', { type: 'button', text: 'Tirar', onclick: () => { youtube.value = ''; mandar({ youtube: '' }); } })),
+      el('button', { type: 'button', 'aria-pressed': String(Boolean(e.legenda)), onclick: () => mandar({ legenda: !e.legenda }),
+        text: e.legenda ? 'Legenda do vídeo: ligada' : 'Legenda do vídeo: desligada' })),
     ds.length ? el('h3', { text: 'Layout das telas' }) : null,
     ds.length ? el('p', { class: 'pc-dim', text: 'Variado: cada tipo de negócio no layout dele. Ou escolha um layout para todos.' }) : null,
     ds.length ? el('div', { class: 'ct-layouts ct-desenhos' }, ...[{ id: 'auto', nome: 'Variado' }, ...ds].map((d) => el('button', {
