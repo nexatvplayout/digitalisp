@@ -128,6 +128,7 @@ export function limparEstadoDemo(v = {}, antes = {}) {
     faixaNoticias: Boolean(v.faixaNoticias ?? antes.faixaNoticias),
     velocidade: ['lenta', 'normal', 'rapida'].includes(v.velocidade ?? antes.velocidade) ? (v.velocidade ?? antes.velocidade) : 'normal', // da faixa rolante
     legenda: Boolean(v.legenda ?? antes.legenda),
+    radio: /^[0-9a-z]{4,24}$/i.test(String(v.radio ?? antes.radio ?? '')) ? String(v.radio ?? antes.radio) : '', // a rádio dos layouts sem vídeo (id da lista)
     porNegocio: limparPorNegocio(v.porNegocio ?? antes.porNegocio), // o layout de um negócio só: { id da cena: desenho } // a legenda do vídeo do YouTube: desligada, a não ser que o controle ligue // a faixa passa as manchetes do dia no lugar dos avisos
     // o vídeo do YouTube da demonstração (o link que o parceiro cola no controle); vazio = o canal da conta da demonstração
     youtube: linkYoutube(v.youtube ?? antes.youtube),

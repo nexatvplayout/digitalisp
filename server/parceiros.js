@@ -23,6 +23,7 @@ import { createLimiter } from './ratelimit.js';
 import * as C from './parceiros-core.js';
 import { cenasDemo, DESENHOS_IDS, DESENHO_NOMES } from './parceiros-cenas.js';
 import { fetchFeed } from './tvcorp-fontes.js';
+import { stationOf, RADIOS_FILE } from './radios.js';
 import { enviar, emailDeAcesso } from './email.js';
 
 const { fail } = T;
@@ -535,6 +536,18 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     await noticiasBuscando;
     return noticiasCache.itens;
   }
+  /** A rádio escolhida no controle, no formato do áudio do layout (só stream https: a página é https). */
+  const radioDe = (id) => { const s = id ? stationOf(id) : null; return s && /^https:\/\//i.test(s.u || '') ? { kind: 'radio', id: String(s.id), name: s.n, url: s.u, volume: 100 } : null; };
+  // a lista para o controle escolher: só as de stream https, compacta (nome, gêneros, UF), lida uma vez
+  let radiosLista = null;
+  const radiosControle = () => {
+    if (radiosLista) return radiosLista;
+    try {
+      const j = JSON.parse(fs.readFileSync(RADIOS_FILE, 'utf8'));
+      radiosLista = { generos: (j.genres || []).map((g) => ({ id: g.id, nome: g.name })), radios: (j.stations || []).filter((s) => /^https:\/\//i.test(s.u || '')).map((s) => ({ id: s.id, n: s.n, g: s.g || [], uf: s.uf || null })) };
+    } catch { radiosLista = { generos: [], radios: [] }; }
+    return radiosLista;
+  };
   /** O corpo da demonstração do parceiro: o da conta (clima, canal, tema; 15 s em memória) com as CENAS do estado do controle. */
   async function corpoDemo(req, e = {}) {
     const tid = await contaDemo();
@@ -554,7 +567,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
       || Object.values(e.porNegocio || {}).some((d) => d === 'noticias' || d === 'youtube');
     const noticias = precisaNoticias ? await noticiasDemo().catch(() => []) : [];
     let cenas = [];
-    try { cenas = cenasDemo(lerModelos(), { canal, agora: now(), desenho: e.desenho || 'auto', faixa: e.faixa !== false, noticias, faixaNoticias: Boolean(e.faixaNoticias), porCena: e.porNegocio || {} }); } catch { /* sem os modelos: os layouts da conta */ }
+    try { cenas = cenasDemo(lerModelos(), { canal, agora: now(), desenho: e.desenho || 'auto', faixa: e.faixa !== false, noticias, faixaNoticias: Boolean(e.faixaNoticias), porCena: e.porNegocio || {}, radio: radioDe(e.radio) }); } catch { /* sem os modelos: os layouts da conta */ }
     return { ...c.body, canal, ...(cenas.length ? { layouts: cenas } : {}) };
   }
   // a faixa da demonstração com avisos de verdade, como uma empresa usaria (nada de "aqui passa o texto"); com o nome do cliente, a abertura é para ele
@@ -588,10 +601,17 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const e = estadoDe(p);
     const body = await corpoDemo(req, e);
     res.json({
-      parceiro: p.fantasia || p.nome, estado: e, demo: links(p, req).demo,
+      parceiro: p.fantasia || p.nome, estado: e, demo: links(p, req).demo, radioNome: radioDe(e.radio)?.name || null,
       layouts: (body.layouts || []).map((l) => ({ id: l.id, name: l.name, orientation: l.orientation, desenho: l.desenho || null })),
       desenhos: DESENHOS_IDS.filter((k) => !['tv', 'youtube', 'videoLado'].includes(k) || body.canal).map((k) => ({ id: k, nome: DESENHO_NOMES[k] })), agora: now(), // TV ao vivo só com o canal
     });
+  }));
+  // as rádios para o controle escolher (as de stream https)
+  app.get('/api/parceiro-controle/:token/radios', ah(async (req, res) => {
+    if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
+    const p = await porToken('controle_token', req.params.token);
+    if (!p) return res.status(404).json({ error: SEM_LINK });
+    res.set('Cache-Control', 'private, max-age=3600').json(radiosControle());
   }));
   app.put('/api/parceiro-controle/:token', ah(async (req, res) => {
     if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
@@ -601,6 +621,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const e = { ...C.limparEstadoDemo(req.body || {}, antes), em: now() };
     if (e.desenho !== 'auto' && !DESENHOS_IDS.includes(e.desenho)) e.desenho = 'auto';
     for (const k of Object.keys(e.porNegocio)) if (!DESENHOS_IDS.includes(e.porNegocio[k])) delete e.porNegocio[k];
+    if (e.radio && !radioDe(e.radio)) e.radio = ''; // rádio que não está na lista (ou sem stream https): fica sem
     await db.run('UPDATE isp_parceiro SET demo_estado = ? WHERE id = ?', [JSON.stringify(e), p.id]);
     res.json({ estado: e, agora: now() });
   }));

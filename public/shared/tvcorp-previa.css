@@ -335,6 +335,14 @@
 .tvc-alto .tvc-cd-u b { font-size: 15cqw; }
 .tvc-alto .tvc-cd-u span { font-size: 4.4cqw; }
 .tvc-alto .tvc-it-count .tvc-it-x { font-size: 6.5cqw; }
+/* as cotações e as notícias numa coluna estreita: letra grande, uma linha por item, com respiro */
+.tvc-alto .tvc-it-quotes .tvc-it-t, .tvc-alto .tvc-it-news .tvc-it-t { font-size: 8cqw; }
+.tvc-alto .tvc-it-quotes .tvc-it-list { font-size: 7.4cqw; line-height: 1.25; padding-left: 0; list-style: none; }
+.tvc-alto .tvc-it-quotes .tvc-it-list li { margin-bottom: 0.45em; }
+.tvc-alto .tvc-it-quotes .tvc-it-list li b { display: block; font-size: 0.8em; }
+.tvc-alto .tvc-it-news .tvc-it-list { font-size: 6cqw; line-height: 1.25; }
+.tvc-alto .tvc-it-news .tvc-it-list li { margin-bottom: 0.5em; }
+.tvc-alto .tvc-it-credit { font-size: 3.6cqw; }
 
 /* DIGITAL ISP · os gadgets novos (clima, relógio, agenda, avaliações, painel de indicadores, como chegar, página) */
 .tvc-it-wx .tvc-wx-now { display: flex; flex-wrap: wrap; align-items: center; }

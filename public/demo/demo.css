@@ -11,6 +11,8 @@ body.d-quieto { cursor: none; }
 iframe.tc-yt { display: block; width: 100%; height: 100%; border: 0; background: #000; }
 /* o vídeo do YouTube na tela da demonstração: o mouse não chega nele (sem os botões e o logo do YouTube por cima) */
 iframe.tc-yt-palco { pointer-events: none; }
+/* na tela de verdade, sem as bordas das zonas (as tracejadas amarelas são do editor, para achar a zona por cima) */
+.tvc-zone .tvc-zb, .tvc-zone.ov .tvc-zb { display: none; }
 .d-msg { position: fixed; inset: 0; margin: 0; display: flex; align-items: center; justify-content: center; padding: 8%; text-align: center; font-size: clamp(16px, 3vmin, 26px); color: #cfd8e3; }
 .d-msg[hidden] { display: none; }
 .d-barra { position: fixed; right: max(14px, env(safe-area-inset-right)); bottom: max(14px, env(safe-area-inset-bottom)); display: flex; gap: 8px; transition: opacity .4s ease; z-index: 5; }

@@ -281,6 +281,11 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   assert.equal(pc[0].desenho, 'videoLado'); assert.equal(pc[1].desenho, 'mosaico');
   assert.ok(pc[0].itens.main.length > 0 && pc[0].canal, 'as artes na parte grande e o vídeo');
   assert.equal(cenasDemo(ms, { porCena: { 9001: 'videoLado' } })[0].desenho, 'vitrine', 'sem vídeo: a vitrine');
+  // a rádio toca só nas cenas sem vídeo
+  const radio = { kind: 'radio', name: 'Rádio Teste', url: 'https://radio.test/stream', volume: 100 };
+  const cr = cenasDemo(ms, { canal: 'https://www.youtube.com/watch?v=MxAiTjj993g', radio });
+  assert.ok(cr.filter((c) => !c.zones.some((z) => z.kind === 'video')).every((c) => c.audio?.url === radio.url), 'sem vídeo: a rádio');
+  assert.ok(cr.filter((c) => c.zones.some((z) => z.kind === 'video')).every((c) => c.audio === null), 'com vídeo: sem rádio');
   // sem a faixa rolante: nenhum quadro de texto rolante e os quadros chegam até embaixo
   for (const c of cenasDemo(ms, { faixa: false })) {
     assert.ok(!c.zones.some((z) => z.kind === 'ticker'), c.name);

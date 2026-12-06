@@ -62,9 +62,9 @@ test('parceiros: estimado × potencial × confirmado × repassado', () => {
 
 test('parceiros: o estado do controle da demonstração', () => {
   const a = C.limparEstadoDemo({});
-  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, porNegocio: {}, youtube: '', desenho: 'auto', v: 1 });
+  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, radio: '', porNegocio: {}, youtube: '', desenho: 'auto', v: 1 });
   const b = C.limparEstadoDemo({ modo: 'fixo', layoutId: 7, cliente: '  Padaria\nPão  Quente ' }, a);
-  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, porNegocio: {}, youtube: '', desenho: 'auto', v: 2 });
+  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', faixa: true, faixaNoticias: false, velocidade: 'normal', legenda: false, radio: '', porNegocio: {}, youtube: '', desenho: 'auto', v: 2 });
   const c = C.limparEstadoDemo({ seconds: 2 }, b); // o intervalo é sempre 1 minuto: o pedido não muda nada além da versão
   assert.equal(c.modo, 'fixo'); assert.equal(c.layoutId, 7); assert.equal(c.seconds, 60); assert.equal(c.v, 3);
   assert.equal(C.limparEstadoDemo({ seconds: 99999 }).seconds, 60);

@@ -52,7 +52,8 @@ const DESENHOS = {
   // a arte na tela inteira, sem faixa e sem nada por cima
   inteira: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 100 }],
   // a arte na tela inteira e, por cima (semitransparentes), a hora e o clima no canto e a faixa embaixo
-  sobreposta: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 100 },
+  // (com a faixa ligada a arte vai até 90%, para a faixa não cobrir o rodapé dela; desligada, 100%)
+  sobreposta: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 90 },
     { id: 'clock', kind: 'clock', x: 77, y: 4, w: 20, h: 15, overlay: true, opacity: 60 },
     { id: 'weather', kind: 'weather', x: 77, y: 20, w: 20, h: 15, overlay: true, opacity: 60 },
     // a faixa como zona comum, desenhada depois da arte (fica por cima); a de sobreposição (overlay) tem o recuo de 3% e some numa faixa fina
@@ -276,7 +277,8 @@ function colunaYoutube(c, idx) {
  * As cenas prontas para a página (o mesmo formato dos layouts da demonstração: zones e itens por zona).
  * modelos: a lista de modelos-slides/modelos.json; canal: o vídeo ao vivo da conta (ou null); agora: o relógio do servidor.
  */
-export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true, noticias = [], faixaNoticias = false, porCena = {} } = {}) {
+export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true, noticias = [], faixaNoticias = false, porCena = {}, radio = null } = {}) {
+  // radio: { kind: 'radio', name, url, volume } tocando nas cenas sem vídeo (escolhida no controle)
   // porCena: { id da cena: desenho } escolhido no controle para um negócio só (vale mais que o desenho de todas)
   // noticias: as manchetes de agora [{ title, source, at }] (o quadro de notícias e, com faixaNoticias, o texto rolante)
   const manchetes = (noticias || []).filter((n) => n && n.title).slice(0, 12);
@@ -311,6 +313,7 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
     const base = desenho === 'youtube' ? colunaYoutube(c, idx) : DESENHOS[desenho];
     const estica = !faixa && base.includes(FAIXA);
     const zones = base.filter((z) => faixa || z.kind !== 'ticker')
+      .map((z) => (!faixa && desenho === 'sobreposta' && z.id === 'main' ? { ...z, h: 100 } : z))
       .map((z) => (estica ? { ...z, y: Math.round((z.y * 100 / 88) * 100) / 100, h: Math.round((z.h * 100 / 88) * 100) / 100 } : { ...z }));
     for (const z of zones) if (z.kind === 'qr') { z.qr = SITE; z.title = c.qr || 'Aponte a câmera'; }
     const itens = {};
@@ -320,7 +323,8 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
       const lista = (doLado === 'noticias' && z.id === 'side' ? quadrosNoticias : listaDaZona(c, z.id, doLado)).map(item).filter(Boolean);
       if (lista.length) itens[z.id] = lista;
     }
-    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(['tv', 'youtube', 'videoLado'].includes(desenho) ? { canal } : {}),
+    const semVideo = !zones.some((z) => z.kind === 'video');
+    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: semVideo && radio ? radio : null, ...(['tv', 'youtube', 'videoLado'].includes(desenho) ? { canal } : {}),
       faixa: faixaNoticias && manchetes.length ? manchetes.map((n) => n.title) : c.faixa,
       ...(faixaNoticias && manchetes.length ? { fonteFaixa: FONTE_NOTICIAS } : {}), simular: true, senha: c.senha || null });
   });

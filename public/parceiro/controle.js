@@ -21,9 +21,31 @@ async function mandar(mud) {
     D.estado = j.estado;
     if (mud.youtube && !j.estado.youtube) { pintar(); aviso('Este link não é de um vídeo do YouTube. Copie o link do vídeo (youtube.com/watch?v=… ou youtu.be/…).'); return; }
     // o layout ou o vídeo mudou: a lista dos tipos de negócio mostra os layouts de agora
-    if ('desenho' in mud || 'youtube' in mud || 'porNegocio' in mud) { await carregar(); aviso('Enviado para a tela.'); return; }
+    if ('desenho' in mud || 'youtube' in mud || 'porNegocio' in mud || 'radio' in mud) { await carregar(); aviso('Enviado para a tela.'); return; }
     pintar(); aviso('Enviado para a tela.');
   } catch (ex) { aviso(ex.message); }
+}
+
+// a rádio: a lista (só as de stream https) vem na primeira busca; mostra até 30 que batem com o texto (nome, cidade ou gênero)
+let RADIOS = null;
+function painelRadio(e) {
+  const atual = el('p', { class: 'pc-dim', text: e.radio ? `Tocando: ${D.radioNome || 'rádio escolhida'} (o som sai na tela depois de "Ligar o som")` : 'Sem rádio.' });
+  const busca = el('input', { placeholder: 'Procure: nome da rádio, cidade ou estilo (ex.: sertanejo, gospel, notícias)', maxlength: '60' });
+  const lista = el('div', { class: 'ct-layouts' });
+  const sem = (t) => String(t || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
+  const filtrar = async () => {
+    if (!RADIOS) { try { RADIOS = await (await fetch(`${API}/radios`, { credentials: 'omit' })).json(); } catch { RADIOS = { radios: [], generos: [] }; } }
+    const q = sem(busca.value.trim());
+    if (q.length < 2) { lista.replaceChildren(); return; }
+    const gen = new Map((RADIOS.generos || []).map((g) => [g.id, sem(g.nome)]));
+    const achou = (RADIOS.radios || []).filter((r) => sem(r.n).includes(q) || sem(r.uf).includes(q) || (r.g || []).some((g) => g.includes(q) || (gen.get(g) || '').includes(q))).slice(0, 30);
+    lista.replaceChildren(...(achou.length ? achou.map((r) => el('button', { type: 'button', 'aria-pressed': String(e.radio === r.id), onclick: () => mandar({ radio: r.id }) },
+      el('span', { text: r.n }), el('span', { class: 'pc-dim', text: r.uf || '' }))) : [el('p', { class: 'pc-dim', text: 'Nenhuma rádio com esse nome.' })]));
+  };
+  let t = null;
+  busca.addEventListener('input', () => { clearTimeout(t); t = setTimeout(filtrar, 250); });
+  return el('div', { class: 'pc-card', style: 'display:grid;gap:8px' }, atual, busca, lista,
+    e.radio ? el('button', { type: 'button', text: 'Tirar a rádio', onclick: () => mandar({ radio: '' }) }) : null);
 }
 
 function pintar() {
@@ -65,6 +87,8 @@ function pintar() {
         el('button', { type: 'button', text: 'Tirar', onclick: () => { youtube.value = ''; mandar({ youtube: '' }); } })),
       el('button', { type: 'button', 'aria-pressed': String(Boolean(e.legenda)), onclick: () => mandar({ legenda: !e.legenda }),
         text: e.legenda ? 'Legenda do vídeo: ligada' : 'Legenda do vídeo: desligada' })),
+    el('h3', { text: 'Rádio nos layouts sem vídeo' }),
+    painelRadio(e),
     ds.length ? el('h3', { text: 'Layout das telas' }) : null,
     ds.length ? el('p', { class: 'pc-dim', text: 'Variado: cada tipo de negócio no layout dele. Ou escolha um layout para todos.' }) : null,
     ds.length ? el('div', { class: 'ct-layouts ct-desenhos' }, ...[{ id: 'auto', nome: 'Variado' }, ...ds].map((d) => el('button', {
