@@ -34,6 +34,7 @@ function pintar() {
   const ds = D.desenhos || []; const nomeDesenho = (k) => (ds.find((d) => d.id === k) || {}).nome || '';
   const desenhoAtual = e.desenho || 'auto';
   const youtube = el('input', { value: e.youtube || '', placeholder: 'https://www.youtube.com/watch?v=…', inputmode: 'url', maxlength: '200' });
+  youtube.addEventListener('keydown', (ev) => { if (ev.key === 'Enter') mandar({ youtube: youtube.value, desenho: 'youtube' }); }); // Enter também manda
   const cliente = el('input', { value: e.cliente || '', placeholder: 'Ex.: Padaria Pão Quente', maxlength: '80' });
   box.replaceChildren(...[
     el('h1', { text: 'Controle da demonstração' }),

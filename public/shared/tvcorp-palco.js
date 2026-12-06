@@ -103,7 +103,7 @@ function rolarFaixas(raiz, fator = 1) {
       if (!texto || typeof texto.animate !== 'function') continue;
       faixa.style.overflow = 'hidden'; faixa.style.position = 'relative';
       const rotulo = faixa.querySelector(':scope > b');
-      if (rotulo) { rotulo.style.position = 'relative'; rotulo.style.zIndex = '1'; rotulo.style.background = 'inherit'; rotulo.style.flexShrink = '0'; }
+      if (rotulo) { rotulo.style.position = 'relative'; rotulo.style.zIndex = '1'; if (!rotulo.classList.contains('tvc-tk-fonte')) rotulo.style.background = 'inherit'; rotulo.style.flexShrink = '0'; } // a fonte das notícias fica no fundo branco dela
       Object.assign(texto.style, { overflow: 'visible', textOverflow: 'clip', flexShrink: '0', whiteSpace: 'nowrap', willChange: 'transform' });
       const largura = faixa.clientWidth; const tamanho = texto.scrollWidth;
       if (!largura || !tamanho) continue;

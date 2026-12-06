@@ -71,3 +71,4 @@ button { cursor: pointer; }
 .ct-grande { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 8px; }
 .ct-grande button { padding: 14px 8px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel2); font-weight: 700; }
 .ct-grande button[aria-pressed="true"] { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.ct-grande button.pc-primario { background: var(--accent); color: var(--on-accent); border-color: var(--accent); } /* o botão principal dentro da grade (Usar este vídeo) */
