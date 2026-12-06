@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <meta name="theme-color" content="#0b0d12">
+  <title>DIGITAL ISP · Criar a senha nova</title>
+  <!-- DIGITAL ISP · a página do LINK DE REDEFINIÇÃO de senha (/redefinir-senha/<token>, server/senha-reset.js): vale 1 hora
+       e uma vez só. Serve o parceiro comercial (/revenda) e quem entra no painel (/admin). -->
+  <link rel="icon" href="/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/revenda/parceiro.css">
+</head>
+<body>
+  <main class="pc-entrar">
+    <form id="fNova" class="pc-card pc-login" autocomplete="on">
+      <img src="/marca/svg/logo-horizontal-branco.svg" alt="DIGITAL ISP" class="pc-logo">
+      <h1>Criar a senha nova</h1>
+      <p class="pc-dim" id="quem">Conferindo o link…</p>
+      <input name="login" autocomplete="username" hidden>
+      <label id="lNova" hidden>Senha nova<input name="nova" type="password" autocomplete="new-password" required minlength="8"></label>
+      <label id="lRepete" hidden>Repita a senha nova<input name="repete" type="password" autocomplete="new-password" required minlength="8"></label>
+      <button class="pc-primario" type="submit" id="salvar" hidden>Salvar a senha nova</button>
+      <p class="pc-erro" id="erro" hidden></p>
+      <p id="pronto" hidden></p>
+    </form>
+  </main>
+  <script type="module" src="/senha/senha.js"></script>
+</body>
+</html>

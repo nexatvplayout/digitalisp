@@ -47,6 +47,7 @@ const DOMINIO_PROPRIO = !/(^|\.)digitalisp\.com\.br$|^localhost$|\.localhost$|^[
 function showLogin(msg = '') {
   $('#app').hidden = true;
   $('#login').hidden = false;
+  $('#loginForm').hidden = false; $('#esqueciForm').hidden = true;
   const err = $('#loginErr');
   err.hidden = !msg; err.textContent = msg;
   const f = $('#loginForm');
@@ -56,6 +57,24 @@ function showLogin(msg = '') {
   $('#fldUser').firstChild.textContent = KIND === 'plataforma' ? 'Usuário' : 'E-mail';
   (f.username.value ? f.password : f.username).focus();
 }
+// esqueci a senha (revenda, cliente e equipe deles; não a equipe da plataforma): o link de redefinição vai por e-mail
+$('#esqueciBtn').hidden = KIND === 'plataforma';
+const esqueci = (abrir) => {
+  $('#loginForm').hidden = abrir; $('#esqueciForm').hidden = !abrir;
+  $('#esqueciErr').hidden = true; $('#esqueciOk').hidden = true;
+  if (abrir) { const f = $('#esqueciForm'); f.login.value = $('#loginForm').username.value.trim(); f.login.focus(); }
+};
+$('#esqueciBtn').addEventListener('click', () => esqueci(true));
+$('#esqueciVoltar').addEventListener('click', () => esqueci(false));
+$('#esqueciForm').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const f = e.currentTarget; const btn = f.querySelector('[type=submit]'); btn.disabled = true;
+  $('#esqueciErr').hidden = true; $('#esqueciOk').hidden = true;
+  try {
+    const r = await api('/api/senha/esqueci', { method: 'POST', body: { tipo: 'painel', login: f.login.value.trim() } });
+    $('#esqueciOk').textContent = r.mensagem; $('#esqueciOk').hidden = false;
+  } catch (err) { $('#esqueciErr').textContent = err.message; $('#esqueciErr').hidden = false; } finally { btn.disabled = false; }
+});
 $('#loginForm').addEventListener('submit', async (e) => {
   e.preventDefault();
   const f = e.currentTarget;

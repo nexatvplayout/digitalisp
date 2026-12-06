@@ -138,6 +138,15 @@ async function detalhe(id, refresh) {
       if (!confirm(`Gerar uma senha nova para ${p.nome}? A atual deixa de valer.`)) return;
       try { const x = await api(`/api/platform/parceiros/${p.id}/senha`, { method: 'POST' }); document.getElementById('pcAcesso')?.replaceChildren(cartaoAcesso('Senha nova do parceiro', p.fantasia || p.nome, p.telefone, { ...x, link: x.link || PAINEL })); } catch (e) { toast(e.message, true); }
     } }),
+    // o link de redefinição por e-mail (1 hora, uso único): o parceiro cria a senha dele, a atual vale até lá
+    el('button', { type: 'button', text: 'Redefinir senha (link por e-mail)', onclick: async () => {
+      if (!p.email) { toast('O parceiro não tem e-mail no cadastro. Preencha o e-mail ou use "Gerar nova senha".', true); return; }
+      if (!confirm(`Mandar para ${p.email} um link para ${p.nome} criar a senha nova? O link vale 1 hora.`)) return;
+      try {
+        const x = await api(`/api/platform/parceiros/${p.id}/redefinir`, { method: 'POST' });
+        if (x.email.enviado) toast(`Link de redefinição enviado para ${x.email.para}.`); else toast(`E-mail não enviado: ${x.email.motivo}.`, true);
+      } catch (e) { toast(e.message, true); }
+    } }),
     el('button', { type: 'button', class: 'primary', text: 'Entrar como o parceiro (sem senha)', onclick: () => entrarComo(p) }),
     el('button', { type: 'button', text: 'Copiar endereço do painel', onclick: () => copyText(PAINEL) }));
   const linkLinha = (t, u) => el('p', {}, el('b', { text: `${t}: ` }), u ? el('a', { href: u, target: '_blank', rel: 'noopener', text: u }) : '—', ' ', u ? el('button', { type: 'button', class: 'small', text: 'Copiar', onclick: () => copyText(u) }) : null);

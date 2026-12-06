@@ -134,6 +134,13 @@ function revendaForm(t, plans, done, tipo = 'revenda') {
           el('p', {}, 'Entrada: ', el('b', { text: `${location.origin}/admin/` }), ' com o e-mail ', el('b', { text: r.login }), '.'),
           el('p', { class: 'hint', text: 'Senha nova (mostrada só agora; a revenda troca no primeiro acesso):' }), el('p', { class: 'rv-secret', text: r.senha }), avisoEmail(r.email)));
       }) }) : null,
+      // o link de redefinição por e-mail para o administrador da conta (1 hora, uso único)
+      editing ? el('button', { type: 'button', text: 'Redefinir senha (link por e-mail)', onclick: guard(async () => {
+        if (!confirm('Mandar por e-mail ao administrador desta conta um link para ele criar a senha nova? O link vale 1 hora e a senha atual continua valendo até lá.')) return;
+        const r = await api(`/api/platform/tenants/${t.id}/redefinir`, { method: 'POST', body: {} });
+        f.querySelector('.rv-out').replaceChildren(el('div', { class: 'card' }, el('h3', { text: 'Redefinir senha' }),
+          el('p', { class: r.email.enviado ? 'ok' : 'hint', text: r.email.enviado ? `Link enviado para ${r.email.para} (login ${r.login}). Vale ${r.validadeMin / 60} hora e uma vez só.` : `E-mail não enviado: ${r.email.motivo}. Use "Nova senha de acesso".` })));
+      }) }) : null,
       // entrar no painel da conta sem a senha dela (sessão de 1 hora, auditada; abre noutra aba)
       editing ? el('button', { type: 'button', text: 'Entrar no painel (sem senha)', onclick: guard(async () => {
         const r = await api(`/api/platform/tenants/${t.id}/impersonate`, { method: 'POST', body: {} });

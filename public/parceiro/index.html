@@ -21,7 +21,20 @@
       <label>Senha<input name="senha" type="password" autocomplete="current-password" required></label>
       <button class="pc-primario" type="submit">Entrar</button>
       <p class="pc-erro" id="loginErro" hidden></p>
+      <button class="pc-link" type="button" id="esqueciAbrir">Esqueci minha senha</button>
       <p class="pc-dim">Ainda não é parceiro? Fale com a DIGITAL ISP.</p>
+    </form>
+  </main>
+
+  <main id="esqueci" class="pc-entrar" hidden>
+    <form id="fEsqueci" class="pc-card pc-login">
+      <h1>Esqueci minha senha</h1>
+      <p class="pc-dim">Informe o seu login. Mandamos para o e-mail do seu cadastro um link para criar a senha nova (vale 1 hora).</p>
+      <label>Login<input name="login" autocomplete="username" required autocapitalize="none" spellcheck="false"></label>
+      <button class="pc-primario" type="submit">Mandar o link</button>
+      <p class="pc-erro" id="esqueciErro" hidden></p>
+      <p id="esqueciOk" hidden></p>
+      <button class="pc-link" type="button" id="esqueciVoltar">Voltar para o login</button>
     </form>
   </main>
 

@@ -253,5 +253,18 @@ CREATE TABLE IF NOT EXISTS isp_parceiro_lancamento (
   created_by       TEXT NOT NULL DEFAULT ''
 );
 CREATE INDEX IF NOT EXISTS isp_parceiro_lanc_p ON isp_parceiro_lancamento(parceiro_id);
+-- os links de REDEFINIR A SENHA (server/senha-reset.js): uso único, 1 hora; só o SHA-256 do token fica guardado.
+-- tipo 'parceiro' (alvo_id = isp_parceiro.id) ou 'painel' (alvo_id = users.id)
+CREATE TABLE IF NOT EXISTS isp_senha_reset (
+  id          ${id},
+  tipo        TEXT NOT NULL,
+  alvo_id     ${big} NOT NULL,
+  token_hash  TEXT NOT NULL UNIQUE,
+  criado_em   ${big} NOT NULL,
+  expira_em   ${big} NOT NULL,
+  usado_em    ${big},
+  ip          TEXT NOT NULL DEFAULT ''
+);
+CREATE INDEX IF NOT EXISTS isp_senha_reset_alvo ON isp_senha_reset(tipo, alvo_id);
 `;
 }

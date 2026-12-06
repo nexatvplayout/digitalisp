@@ -105,6 +105,21 @@ ${dados.length ? `<table style="border-collapse:collapse;margin:10px 0">${dados.
   return { assunto, texto, html };
 }
 
+/** O e-mail com o LINK DE REDEFINIÇÃO de senha (uso único, vale por `minutos`). Devolve { assunto, texto, html }. */
+export function emailDeRedefinicao({ nome, link, login, minutos = 60 }) {
+  const assunto = 'Redefinir sua senha · DIGITAL ISP';
+  const validade = minutos >= 60 && minutos % 60 === 0 ? `${minutos / 60} hora${minutos > 60 ? 's' : ''}` : `${minutos} minutos`;
+  const texto = [`Olá, ${nome}!`, '', `Recebemos um pedido para redefinir a senha do login ${login}.`, '', `Para criar a senha nova, abra: ${link}`, '',
+    `O link vale por ${validade} e só pode ser usado uma vez.`, 'Se não foi você que pediu, ignore este e-mail: a senha atual continua valendo.', '', 'DIGITAL ISP · www.digitalisp.com.br'].join('\n');
+  const html = `<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#111;max-width:560px">
+<p>Olá, <b>${esc(nome)}</b>!</p><p>Recebemos um pedido para redefinir a senha do login <b>${esc(login)}</b>.</p>
+<p><a href="${esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:600">Criar a senha nova</a></p>
+<p style="color:#555">O link vale por ${esc(validade)} e só pode ser usado uma vez. Se não foi você que pediu, ignore este e-mail: a senha atual continua valendo.</p>
+<p style="color:#888;font-size:12px;word-break:break-all">Se o botão não abrir, copie no navegador: ${esc(link)}</p>
+<p style="color:#888;font-size:13px">DIGITAL ISP · www.digitalisp.com.br</p></div>`;
+  return { assunto, texto, html };
+}
+
 export function mountEmail(app, { needsPlatform }) {
   const r = express.Router();
   r.get('/', needsPlatform('platform.view'), async (_req, res, next) => { try { res.set('Cache-Control', 'no-store').json(await emailConfig()); } catch (e) { next(e); } });

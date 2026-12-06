@@ -32,6 +32,20 @@
       </label>
       <button class="primary" type="submit">Entrar</button>
       <p class="err" id="loginErr" role="alert" hidden></p>
+      <button type="button" class="login-esqueci" id="esqueciBtn">Esqueci minha senha</button>
+    </form>
+    <!-- esqueci a senha: o link de redefinição vai por e-mail (server/senha-reset.js); a equipe da plataforma não usa -->
+    <form class="login-card" id="esqueciForm" hidden>
+      <img class="login-logo" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="DIGITAL ISP" width="220" height="56">
+      <p class="login-kind">Esqueci minha senha</p>
+      <p class="hint">Informe o e-mail com que você entra. Mandamos um link para criar a senha nova (vale 1 hora).</p>
+      <label class="fld">E-mail
+        <input name="login" autocomplete="username" inputmode="email" required>
+      </label>
+      <button class="primary" type="submit">Mandar o link</button>
+      <p class="err" id="esqueciErr" role="alert" hidden></p>
+      <p class="ok" id="esqueciOk" hidden></p>
+      <button type="button" class="login-esqueci" id="esqueciVoltar">Voltar para o login</button>
     </form>
   </div>
 

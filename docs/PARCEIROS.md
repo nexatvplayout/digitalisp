@@ -22,6 +22,12 @@ O contrato e a cobrança ficam com o dono: o sistema só registra e calcula.
 - O parceiro só vê os negócios dele (o de outro dá 404) e não vê a observação interna nem a conta vinculada.
 - Desativar o parceiro derruba as sessões e para os dois links.
 
+## Senha esquecida
+
+- No login do `/revenda` (e do `/admin`) há "Esqueci minha senha": um link de uso único, válido por 1 hora, vai para o e-mail do cadastro (`server/senha-reset.js`, página `/redefinir-senha/<token>`). A resposta é a mesma para login que existe ou não; no máximo 3 e-mails por conta a cada 15 minutos.
+- No superadmin, "Redefinir senha (link por e-mail)" manda o mesmo link para o parceiro ou para o administrador da revenda. "Gerar nova senha" continua existindo (senha provisória mostrada na tela).
+- A equipe da plataforma (superadmin) não usa o link.
+
 ## Próximas etapas sugeridas
 
 1. Link/QR de indicação com rastreio (o cliente se cadastra pelo site e o lead cai no parceiro).

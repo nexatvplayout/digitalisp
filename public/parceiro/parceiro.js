@@ -32,7 +32,7 @@ async function api(url, { method = 'GET', body } = {}) {
   if (!r.ok) throw Object.assign(new Error(j.error || `Erro ${r.status}`), { status: r.status });
   return j;
 }
-function mostrar(qual) { for (const id of ['entrar', 'trocar', 'app']) $(`#${id}`).hidden = id !== qual; }
+function mostrar(qual) { for (const id of ['entrar', 'esqueci', 'trocar', 'app']) $(`#${id}`).hidden = id !== qual; }
 function sair(avisar = true) { S.token = ''; if (daAba()) sessionStorage.removeItem(KEY); else localStorage.removeItem(KEY); S.painel = null; mostrar('entrar'); if (avisar) aviso('Você saiu.'); }
 const guardar = (j) => { S.token = j.token; if (daAba()) sessionStorage.setItem(KEY, j.token); else localStorage.setItem(KEY, j.token); };
 
@@ -52,6 +52,21 @@ $('#fTrocar').addEventListener('submit', async (e) => {
   try { guardar(await api('/api/parceiro/me/senha', { method: 'POST', body: { atual: f.get('atual'), nova: f.get('nova') } })); e.target.reset(); await abrir(); } catch (ex) { err.textContent = ex.message; err.hidden = false; }
 });
 $('#sair').addEventListener('click', () => sair());
+// esqueci a senha: o link de redefinição vai para o e-mail do cadastro (server/senha-reset.js)
+$('#esqueciAbrir').addEventListener('click', () => {
+  $('#fEsqueci [name=login]').value = $('#fLogin [name=login]').value.trim();
+  $('#esqueciErro').hidden = true; $('#esqueciOk').hidden = true; mostrar('esqueci'); $('#fEsqueci [name=login]').focus();
+});
+$('#esqueciVoltar').addEventListener('click', () => mostrar('entrar'));
+$('#fEsqueci').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const err = $('#esqueciErro'); const ok = $('#esqueciOk'); err.hidden = true; ok.hidden = true;
+  const btn = e.currentTarget.querySelector('[type=submit]'); btn.disabled = true;
+  try {
+    const j = await api('/api/senha/esqueci', { method: 'POST', body: { tipo: 'parceiro', login: new FormData(e.currentTarget).get('login') } });
+    ok.textContent = j.mensagem; ok.hidden = false;
+  } catch (ex) { err.textContent = ex.message; err.hidden = false; } finally { btn.disabled = false; }
+});
 $('#abas').addEventListener('click', (e) => { const b = e.target.closest('[data-aba]'); if (b) irPara(b.dataset.aba); });
 window.addEventListener('hashchange', () => irPara(location.hash.slice(1) || 'inicio', false));
 

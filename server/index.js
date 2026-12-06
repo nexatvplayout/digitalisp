@@ -26,6 +26,7 @@ import { mountRevenda } from './revenda.js';
 import { mountIntegracoes } from './integracoes.js';
 import { mountAsaas } from './asaas.js'; // boleto, Pix e cartão pelo Asaas nas faturas da plataforma (chave em Integrações) e o webhook
 import { mountEmail } from './email.js'; // o envio de e-mail (SMTP configurado em Integrações): acesso de parceiros e revendas
+import { mountSenhaReset } from './senha-reset.js'; // "Esqueci minha senha": o link de redefinição por e-mail (1 hora, uso único)
 import { mountDominios, entradaDoDominio, urlPrincipal, abrirCaddyAsk } from './dominios.js';
 import { montarSiteFinal } from './site-final.js'; // o site de vendas ao cliente final (SITE_FINAL_HOSTS e /cliente-final/)
 import { mountQrcodes } from './qrcodes.js';
@@ -168,6 +169,7 @@ app.post('/api/me/logout', ah(async (req, res) => {
   res.json({ ok: true, revoked: user ? await access.revokeRequestToken(req) : false });
 }));
 
+mountSenhaReset(app, { needsPlatform }); // antes da plataforma e dos parceiros: /api/platform/{tenants,parceiros}/:id/redefinir
 mountPlataforma(app);
 mountIntegracoes(app, { needsPlatform });
 mountEmail(app, { needsPlatform });
@@ -464,6 +466,9 @@ app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, ind
 // PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em www.digitalisp.com.br/revenda/ (pedido do dono; /parceiro/
 // segue valendo), a demonstração dele (a mesma página do link público, lendo /api/parceiro-demo/<token>) e o controle no celular.
 // /revenda (sem /api) não era usado: o site só tem a âncora #revenda e a API da revenda fica em /api/revenda
+// a página do link de redefinição de senha (o token vai no caminho; a página lê e chama /api/senha/redefinir)
+app.get(['/redefinir-senha', '/redefinir-senha/', '/redefinir-senha/:token', '/redefinir-senha/:token/'], (_req, res) => res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer' }).sendFile(pub('senha/index.html')));
+app.use('/senha', express.static(pub('senha'), { setHeaders: noCache, index: false }));
 for (const raiz of ['/revenda', '/parceiro']) {
   app.get([`${raiz}/demo/:token`, `${raiz}/demo/:token/`], (_req, res) => res.set(demoHeaders).sendFile(pub('demo/index.html')));
   app.get([`${raiz}/controle/:token`, `${raiz}/controle/:token/`], (_req, res) => res.set(demoHeaders).sendFile(pub('parceiro/controle.html')));
