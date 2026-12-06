@@ -456,7 +456,8 @@ export function layoutPreview(layout = {}, opts = {}) {
     const cut = zone.shape ? shapeCommands(zone.shape, w, hh, x, y) : null;
     if (cut) { const id = `tvcclip${++CLIP_SEQ}`; const cp = s('clipPath', { id }); cp.append(s('path', { d: toPathD(cut) })); defs.append(cp); fo.setAttribute('clip-path', `url(#${id})`); }
     // a zona bem mais larga que alta (uma barra): relógio e clima lado a lado e maiores (tvc-largo)
-    const largo = hh > 0 && w / hh > 2.2 ? ' tvc-largo' : '';
+    // e a zona estreita e alta (uma coluna): a contagem regressiva ocupa a largura toda (tvc-alto)
+    const largo = hh > 0 && w / hh > 2.2 ? ' tvc-largo' : hh > 0 && w / hh < 1.3 ? ' tvc-alto' : '';
     fo.append(h('div', (zone.overlay ? `tvc-z tvc-ov tvc-op-${Math.round(Math.max(0, Math.min(100, zone.opacity ?? 60)) / 20) * 20}` : 'tvc-z') + largo, zoneContent(zone, opts)));
     g.append(fo, cut ? s('path', { class: 'tvc-zb', d: toPathD(cut) }) : s('rect', { class: 'tvc-zb', x: (x + 0.3).toFixed(2), y: (y + 0.3).toFixed(2), width: Math.max(0, w - 0.6).toFixed(2), height: Math.max(0, hh - 0.6).toFixed(2), rx: 0.8 }));
     // o filete: largura em % da altura da tela
