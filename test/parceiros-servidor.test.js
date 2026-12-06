@@ -259,6 +259,8 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
   const comNot = cenasDemo(ms, { desenho: 'noticias', noticias: manchetes, faixaNoticias: true });
   assert.equal(comNot[0].itens.side[0].kind, 'news'); assert.equal(comNot[0].itens.side[0].items[0].title, 'Manchete um');
   assert.deepEqual(comNot[0].faixa, ['Manchete um', 'Manchete dois']);
+  assert.equal(comNot[0].fonteFaixa.nome, 'Agência Brasil'); assert.match(comNot[0].fonteFaixa.icone, /^https:\/\//);
+  assert.equal(cenasDemo(ms, { noticias: manchetes })[0].fonteFaixa, undefined, 'avisos do negócio: sem a fonte');
   assert.ok(cenasDemo(ms, { desenho: 'noticias' })[0].itens.side[0].items.length > 0, 'sem internet: as manchetes de reserva');
   const sete = Array.from({ length: 7 }, (_, i) => ({ title: `Manchete ${i + 1}`, source: 'Agência Brasil' }));
   assert.deepEqual(cenasDemo(ms, { desenho: 'noticias', noticias: sete })[0].itens.side.map((q) => q.items.length), [3, 3, 1], '3 manchetes por quadro');

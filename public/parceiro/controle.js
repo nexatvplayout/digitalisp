@@ -54,6 +54,9 @@ function pintar() {
         el('span', { text: 'Avisos do negócio' })),
       el('button', { type: 'button', 'aria-pressed': String(Boolean(e.faixaNoticias)), onclick: () => mandar({ faixa: true, faixaNoticias: true }) },
         el('span', { text: 'Notícias do dia' }))),
+    el('div', { class: 'ct-layouts ct-desenhos' }, ...[['lenta', 'Devagar'], ['normal', 'Normal'], ['rapida', 'Rápida']].map(([k, t]) => el('button', {
+      type: 'button', 'aria-pressed': String((e.velocidade || 'normal') === k), onclick: () => mandar({ velocidade: k }),
+    }, el('span', { text: `Velocidade: ${t}` })))),
     el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
       el('label', {}, 'Vídeo do YouTube na tela (cole o link)', youtube),
       el('div', { class: 'ct-grande', style: 'grid-template-columns:2fr 1fr' },

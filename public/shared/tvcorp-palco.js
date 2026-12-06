@@ -94,7 +94,7 @@ function acertarRelogios(raiz, d = new Date()) {
  * faixa (atravessa a largura em cerca de 9 s) e é refeita quando a tela muda de tamanho (tela cheia, girar o celular).
  * Devolve a função que para tudo.
  */
-function rolarFaixas(raiz) {
+function rolarFaixas(raiz, fator = 1) {
   const animacoes = [];
   const montar = () => {
     while (animacoes.length) animacoes.pop().cancel();
@@ -113,7 +113,7 @@ function rolarFaixas(raiz) {
       // faixas de telejornal; antes era a largura em 9 s, rápido demais numa TV grande (06/12)
       const letra = parseFloat(getComputedStyle(texto).fontSize) || 24;
       // tudo na medida do desenho (o palco pode ser desenhado pequeno e ampliado): sem piso em px fixos
-      const velocidade = Math.max(letra, Math.min(letra * 2.6, largura / 14));
+      const velocidade = Math.max(letra, Math.min(letra * 2.6, largura / 14)) * (Number(fator) > 0 ? Number(fator) : 1); // fator: a velocidade escolhida (0,6 lenta a 1,6 rápida)
       animacoes.push(texto.animate([{ transform: `translateX(${inicio}px)` }, { transform: `translateX(${fim}px)` }],
         { duration: ((inicio - fim) / velocidade) * 1000, iterations: Infinity, easing: 'linear' }));
     }
@@ -185,7 +185,7 @@ export async function montarPalco(palco, layout, opts = {}) {
     palco.querySelectorAll('video, audio').forEach((m) => { m.muted = !ligado; if (ligado) m.play?.().catch(() => {}); });
     palco.querySelectorAll('iframe.tc-yt').forEach((f) => { try { f.contentWindow.postMessage({ telasVolume: 100, mudo: !ligado }, location.origin); } catch { /* ainda carregando */ } });
   };
-  const pv = layoutPreview(layout, { theme: { ...theme, mode: layout.background === '#eef2f7' ? 'light' : theme.mode }, labels: false, ticker, weather: clima });
+  const pv = layoutPreview(layout, { theme: { ...theme, mode: layout.background === '#eef2f7' ? 'light' : theme.mode }, labels: false, ticker, weather: clima, tickerFonte: opts.tickerFonte || null });
   palco.replaceChildren(pv);
   // os relógios e contadores andam sozinhos, como na TV (a zona Relógio também: a hora e o dia de agora, a cada segundo)
   const andar = () => { tickWidgets(pv); acertarRelogios(pv); };
@@ -193,7 +193,7 @@ export async function montarPalco(palco, layout, opts = {}) {
   const relogio = setInterval(andar, 1000);
   paradas.push(() => clearInterval(relogio));
   // o texto rolante corre da direita para a esquerda, sem parar, como na TV
-  paradas.push(rolarFaixas(pv));
+  paradas.push(rolarFaixas(pv, opts.velocidadeFaixa || 1));
   // a demonstração: os dados que mudam numa tela de verdade (a senha chamando, as cotações oscilando)
   if (simular) paradas.push(simularDados(pv, simular));
   const zonaEl = (id) => pv.querySelector?.(`[data-zone="${id}"] .tvc-z`);

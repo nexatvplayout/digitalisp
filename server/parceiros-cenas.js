@@ -239,6 +239,8 @@ const CENAS = [
 const COTACOES_PADRAO = cotacoes('Indicadores', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Euro', value: 5.87, change: -0.12 }, { label: 'Selic (% ano)', value: 10.75, change: 0, prefix: '' }, { label: 'IPCA (% ano)', value: 4.12, change: 0.05, prefix: '' }]);
 const CONTAGEM_PADRAO = contagem('Ofertas de hoje terminam em', 'fim', 'Aproveite');
 // sem a internet das notícias: manchetes de exemplo, para o quadro não ficar vazio
+// a fonte das manchetes na faixa: o nome e o ícone do site (o TV carrega do próprio site)
+const FONTE_NOTICIAS = { nome: 'Agência Brasil', icone: 'https://agenciabrasil.ebc.com.br/sites/default/themes/agenciabrasil_v3/favicon.ico' };
 const NOTICIAS_RESERVA = [{ title: 'Previsão indica fim de semana de sol na maior parte do país', source: 'DIGITAL ISP' },
   { title: 'Comércio local prepara ofertas para o fim de ano', source: 'DIGITAL ISP' }, { title: 'Campanha de vacinação segue nos postos de saúde', source: 'DIGITAL ISP' }];
 /** Os itens de um quadro de artes: os da cena, se ela tem para esse quadro; senão, as artes dela começando em outro ponto. */
@@ -295,7 +297,8 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
       if (lista.length) itens[z.id] = lista;
     }
     out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' || desenho === 'youtube' ? { canal } : {}),
-      faixa: faixaNoticias && manchetes.length ? manchetes.map((n) => n.title) : c.faixa, simular: true, senha: c.senha || null });
+      faixa: faixaNoticias && manchetes.length ? manchetes.map((n) => n.title) : c.faixa,
+      ...(faixaNoticias && manchetes.length ? { fonteFaixa: FONTE_NOTICIAS } : {}), simular: true, senha: c.senha || null });
   }
   return out;
 }
