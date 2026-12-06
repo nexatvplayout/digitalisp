@@ -224,3 +224,20 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   const ns = await ok(P('POST', `/api/platform/parceiros/${c1.parceiro.id}/senha`, {}));
   assert.equal((await ok(anon('POST', '/api/parceiro/login', { login: 'ana.vendas', senha: ns.senha }))).parceiro.mustChange, true);
 });
+
+test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas, sem quadro vazio', async () => {
+  const { cenasDemo, DESENHOS_IDS } = await import('../server/parceiros-cenas.js');
+  const fs = await import('node:fs');
+  const ms = JSON.parse(fs.readFileSync(new URL('../modelos-slides/modelos.json', import.meta.url), 'utf8'));
+  const auto = cenasDemo(ms, {});
+  assert.ok(new Set(auto.map((c) => c.desenho)).size >= 8, 'Variado: os negócios em desenhos diferentes');
+  for (const d of DESENHOS_IDS) {
+    const cs = cenasDemo(ms, { desenho: d, canal: 'https://x.test/v.m3u8' });
+    assert.equal(cs.length, auto.length);
+    for (const c of cs) {
+      assert.equal(c.desenho, d, `${c.name} no desenho ${d}`);
+      for (const z of c.zones) if (z.kind === 'playlist') assert.ok((c.itens[z.id] || []).length, `${c.name}: o quadro ${z.id} de ${d} tem itens`);
+    }
+  }
+  assert.ok(cenasDemo(ms, { desenho: 'tv' }).every((c) => c.desenho === 'vitrine'), 'TV ao vivo sem o canal: a vitrine');
+});

@@ -1,5 +1,5 @@
 // DIGITAL ISP · o que o painel do parceiro e o controle da demonstração usam juntos: criar elementos, aviso, valores, QR Code.
-import { encodeQr } from '/shared/qr.js';
+import { encodeQr } from '../shared/qr.js'; // relativo: vale em /revenda/ e em /_v/<versão>/parceiro/
 
 /** el('div', { class, text, onclick, ... }, ...filhos) */
 export function el(tag, attrs = {}, ...kids) {

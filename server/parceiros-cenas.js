@@ -28,7 +28,28 @@ const DESENHOS = {
   // a arte grande, a contagem regressiva e a hora
   contagem: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 68, h: 88 }, { id: 'side', kind: 'playlist', x: 68, y: 0, w: 32, h: 58 },
     { id: 'clock', kind: 'clock', x: 68, y: 58, w: 32, h: 30 }, FAIXA],
+  // (06/12) a arte ocupando a tela toda, só com o texto rolante
+  cheia: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 88 }, FAIXA],
+  // a hora, o clima e o QR Code numa coluna à esquerda e a arte à direita
+  lateral: [{ id: 'clock', kind: 'clock', x: 0, y: 0, w: 24, h: 29 }, { id: 'weather', kind: 'weather', x: 0, y: 29, w: 24, h: 29 },
+    { id: 'qr', kind: 'qr', x: 0, y: 58, w: 24, h: 30 }, { id: 'main', kind: 'playlist', x: 24, y: 0, w: 76, h: 88 }, FAIXA],
+  // a hora e o clima numa barra em cima e a arte embaixo
+  topo: [{ id: 'clock', kind: 'clock', x: 0, y: 0, w: 50, h: 18 }, { id: 'weather', kind: 'weather', x: 50, y: 0, w: 50, h: 18 },
+    { id: 'main', kind: 'playlist', x: 0, y: 18, w: 100, h: 70 }, FAIXA],
+  // duas artes lado a lado
+  dupla: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 50, h: 88 }, { id: 'top', kind: 'playlist', x: 50, y: 0, w: 50, h: 88 }, FAIXA],
+  // quatro quadros: três artes, a hora e o clima
+  mosaico: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 50, h: 44 }, { id: 'top', kind: 'playlist', x: 50, y: 0, w: 50, h: 44 },
+    { id: 'bottom', kind: 'playlist', x: 0, y: 44, w: 50, h: 44 }, { id: 'clock', kind: 'clock', x: 50, y: 44, w: 25, h: 44 },
+    { id: 'weather', kind: 'weather', x: 75, y: 44, w: 25, h: 44 }, FAIXA],
 };
+/** O nome de cada desenho (o controle do celular mostra e deixa escolher um para todas as cenas). */
+export const DESENHO_NOMES = {
+  vitrine: 'Vitrine com hora, clima e QR', senha: 'Senha chamando', tv: 'TV ao vivo', ofertas: 'Três quadros de ofertas',
+  cotacoes: 'Cotações', contagem: 'Contagem regressiva', cheia: 'Tela cheia', lateral: 'Coluna lateral', topo: 'Barra de cima',
+  dupla: 'Duas artes', mosaico: 'Mosaico',
+};
+export const DESENHOS_IDS = Object.keys(DESENHO_NOMES);
 
 /** A próxima hora cheia (ou meia hora) a partir de agora, para a contagem regressiva sempre ter o que contar. */
 const proxima = (agora, minutos) => { const d = new Date(agora); d.setSeconds(0, 0); const m = d.getMinutes(); d.setMinutes(m - (m % minutos) + minutos); return d.getTime(); };
@@ -55,9 +76,9 @@ const CENAS = [
   { id: 9007, name: 'Academia', desenho: 'contagem', main: ['L023', '124', 'L024', '125', 'L025', '126', '127', '128'],
     side: [contagem('Próxima aula', 'hora', 'Spinning na sala 2')],
     faixa: ['Matrículas abertas: primeira semana grátis', 'Hidrate-se durante o treino', 'Avaliação física toda segunda-feira', 'Devolva os pesos ao lugar depois de usar'] },
-  { id: 9008, name: 'Pet shop', desenho: 'vitrine', main: ['L034', '134', 'L035', '135', '136', '192'], qr: 'Agende o banho e tosa',
+  { id: 9008, name: 'Pet shop', desenho: 'lateral', main: ['L034', '134', 'L035', '135', '136', '192'], qr: 'Agende o banho e tosa',
     faixa: ['Banho e tosa com hora marcada', 'Vacinação com veterinário aos sábados', 'Ração em promoção nesta semana', 'Busca e entrega do seu pet'] },
-  { id: 9009, name: 'Salão de beleza', desenho: 'vitrine', main: ['L037', '129', 'L038', '130', 'L036', '131', '132', '133'], qr: 'Agende seu horário',
+  { id: 9009, name: 'Salão de beleza', desenho: 'mosaico', main: ['L037', '129', 'L038', '130', 'L036', '131', '132', '133'], qr: 'Agende seu horário',
     faixa: ['Agende seu horário pelo WhatsApp', 'Pacote dia da noiva com desconto', 'Manicure e pedicure sem espera', 'Cartão fidelidade: o 10º corte é grátis'] },
   { id: 9010, name: 'Consultório odontológico', desenho: 'senha', senha: 'D', main: ['L004', '246', '247', '248', '249', '250', '189'],
     faixa: ['Aguarde, você será chamado pelo número da sua senha', 'Limpeza a cada 6 meses evita problemas', 'Parcelamos seu tratamento', 'Atendemos convênios odontológicos'] },
@@ -65,7 +86,7 @@ const CENAS = [
     faixa: ['Retire sua senha e aguarde ser chamado', 'Resultados pela internet em até 24 horas', 'Coleta domiciliar com hora marcada', 'Jejum: confira na recepção o tempo do seu exame'] },
   { id: 9012, name: 'Hospital', desenho: 'senha', senha: 'P', main: ['L003', '276', '277', '279', '280', '190'],
     faixa: ['Pronto-atendimento 24 horas', 'Horário de visitas: das 14h às 16h e das 19h às 20h', 'Higienize as mãos ao entrar e ao sair', 'A classificação de risco define a ordem do atendimento'] },
-  { id: 9013, name: 'Ótica', desenho: 'vitrine', main: ['L039', '241', '242', '243', '244', '245'], qr: 'Marque seu exame',
+  { id: 9013, name: 'Ótica', desenho: 'dupla', main: ['L039', '241', '242', '243', '244', '245'], qr: 'Marque seu exame',
     faixa: ['Exame de vista grátis na compra dos óculos', 'Óculos de sol com proteção UV', 'Lentes prontas em até 7 dias', 'Parcelamos em até 10 vezes sem juros'] },
   { id: 9014, name: 'Imobiliária', desenho: 'cotacoes', main: ['L047', '226', '227', '228', '229', '230'],
     side: [cotacoes('Indicadores', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Euro', value: 5.87, change: -0.12 }, { label: 'IGP-M (% ano)', value: 3.95, change: 0.08, prefix: '' }, { label: 'Selic (% ano)', value: 10.75, change: 0, prefix: '' }])],
@@ -75,13 +96,13 @@ const CENAS = [
   { id: 9016, name: 'Escola', desenho: 'contagem', main: ['L049', '159', 'L050', '160', 'L051', '161', '162'],
     side: [contagem('Próximo intervalo', 'meia', 'Lanche no pátio')],
     faixa: ['Matrículas abertas para o próximo ano', 'Reunião de pais na sexta-feira, às 19h', 'Reforço escolar no contraturno', 'Feira de ciências no dia 20'] },
-  { id: 9017, name: 'Igreja', desenho: 'vitrine', main: ['L054', '163', 'L055', '164', 'L056', '165'], qr: 'Faça sua oferta',
+  { id: 9017, name: 'Igreja', desenho: 'cheia', main: ['L054', '163', 'L055', '164', 'L056', '165'], qr: 'Faça sua oferta',
     faixa: ['Culto da família aos domingos, às 18h', 'Estudo bíblico às quartas, às 19h30', 'Campanha do agasalho: traga sua doação', 'Seja bem-vindo à nossa casa'] },
   { id: 9018, name: 'Bar e choperia', desenho: 'tv', semVideo: 'ofertas', main: ['231', '232', '233', '234', '235'], top: ['110', '111'], bottom: ['115', '234'],
     faixa: ['Futebol ao vivo no telão', 'Chope em dobro no happy hour, das 17h às 20h', 'Música ao vivo sexta e sábado', 'Porção caprichada para dividir'] },
-  { id: 9019, name: 'Hotel e pousada', desenho: 'vitrine', main: ['L048', '201', '202', '203', '204', '205'], qr: 'Wi-Fi dos hóspedes',
+  { id: 9019, name: 'Hotel e pousada', desenho: 'topo', main: ['L048', '201', '202', '203', '204', '205'], qr: 'Wi-Fi dos hóspedes',
     faixa: ['Café da manhã das 6h30 às 10h', 'Check-out até o meio-dia', 'Piscina aquecida aberta das 8h às 22h', 'Peça o serviço de quarto pelo ramal 9'] },
-  { id: 9020, name: 'Condomínio', desenho: 'vitrine', main: ['206', '207', '208', '209', '210'], qr: 'Reserve o salão de festas',
+  { id: 9020, name: 'Condomínio', desenho: 'topo', main: ['206', '207', '208', '209', '210'], qr: 'Reserve o salão de festas',
     faixa: ['Assembleia geral no dia 15, às 19h, no salão de festas', 'Horário de silêncio das 22h às 8h', 'Separe o lixo reciclável', 'Manutenção dos elevadores na terça-feira'] },
   { id: 9021, name: 'Oficina e autopeças', desenho: 'vitrine', main: ['L044', '271', 'L045', '272', '273', '274', '275'], qr: 'Agende sua revisão',
     faixa: ['Revisão completa com hora marcada', 'Peças originais com garantia', 'Troca de óleo em 30 minutos', 'Orçamento sem compromisso'] },
@@ -91,11 +112,11 @@ const CENAS = [
   // mais 50 tipos de negócio (06/12), com as artes limpas do segmento (101 a 300)
   { id: 9023, name: 'Pastelaria', desenho: 'ofertas', main: ['101', '102', '114', '106'], top: ['186', '193'], bottom: ['114', '184'],
     faixa: ['Pastel de feira na hora, com caldo de cana', 'Mais de 20 sabores, doces e salgados', 'Peça pelo delivery', 'Terça é dia de pastel em dobro'] },
-  { id: 9024, name: 'Sorveteria e açaí', desenho: 'vitrine', main: ['104', '114', '184', '186'], qr: 'Monte seu açaí',
+  { id: 9024, name: 'Sorveteria e açaí', desenho: 'mosaico', main: ['104', '114', '184', '186'], qr: 'Monte seu açaí',
     faixa: ['Sorvete artesanal feito aqui', 'Açaí no copo com acompanhamentos à vontade', 'Picolé a partir de R$ 3', 'Aberto todos os dias até as 22h'] },
   { id: 9025, name: 'Pizzaria e massas', desenho: 'vitrine', main: ['108', '193', '111', '186', '185'], qr: 'Peça sua pizza',
     faixa: ['Rodízio de pizzas e massas de quinta a domingo', 'Pizza grande com refrigerante no combo', 'Delivery em até 40 minutos', 'Borda recheada sem custo nas terças'] },
-  { id: 9026, name: 'Cafeteria', desenho: 'vitrine', main: ['113', '105', '112', '114', '197'], qr: 'Wi-Fi para clientes',
+  { id: 9026, name: 'Cafeteria', desenho: 'lateral', main: ['113', '105', '112', '114', '197'], qr: 'Wi-Fi para clientes',
     faixa: ['Café especial moído na hora', 'Cappuccino cremoso com canela', 'Tapiocas e bolos caseiros', 'Wi-Fi grátis: peça a senha no caixa'] },
   { id: 9027, name: 'Doceria e confeitaria', desenho: 'contagem', main: ['112', '104', '113', '141', '185'], side: [contagem('Bolos do dia', 'fim', 'Encomendas até as 22h')],
     faixa: ['Bolos e doces para festas', 'Encomende com 48 horas de antecedência', 'Brigadeiro gourmet em 12 sabores', 'Entregamos no local da festa'] },
@@ -103,13 +124,13 @@ const CENAS = [
     faixa: ['Espetinho na brasa a partir das 18h', 'Rodízio completo com buffet de saladas', 'Domingo tem frango assado', 'Reserve sua mesa para aniversários'] },
   { id: 9029, name: 'Bar de drinks', desenho: 'tv', semVideo: 'ofertas', main: ['234', '111', '115', '233', '231'],
     faixa: ['Drinks autorais com frutas da estação', 'Noite mexicana às quintas', 'Música ao vivo no fim de semana', 'Beba com moderação'] },
-  { id: 9030, name: 'Adega e vinhos', desenho: 'vitrine', main: ['115', '234', '184', '186', '188'], qr: 'Clube do vinho',
+  { id: 9030, name: 'Adega e vinhos', desenho: 'dupla', main: ['115', '234', '184', '186', '188'], qr: 'Clube do vinho',
     faixa: ['Vinhos nacionais e importados', 'Degustação todo sábado, às 17h', 'Compre 6 garrafas e ganhe 10% de desconto', 'Kits para presente'] },
   { id: 9031, name: 'Clínica de fisioterapia', desenho: 'senha', senha: 'F', main: ['116', '124', '123', '194', '189', '190'],
     faixa: ['Aguarde, você será chamado pelo número da sua senha', 'Fisioterapia ortopédica e esportiva', 'RPG e pilates terapêutico', 'Atendemos os principais convênios'] },
   { id: 9032, name: 'Nutricionista', desenho: 'vitrine', main: ['117', '123', '194', '125'], qr: 'Agende sua consulta',
     faixa: ['Plano alimentar feito para você', 'Bioimpedância na primeira consulta', 'Retorno em 30 dias incluso', 'Atendimento on-line e presencial'] },
-  { id: 9033, name: 'Psicologia', desenho: 'vitrine', main: ['118', '122', '194', '123'], qr: 'Agende sua sessão',
+  { id: 9033, name: 'Psicologia', desenho: 'cheia', main: ['118', '122', '194', '123'], qr: 'Agende sua sessão',
     faixa: ['Terapia para adultos, casais e adolescentes', 'Cuidar da mente é cuidar da vida', 'Sessões presenciais e on-line', 'Setembro Amarelo: falar é a melhor solução'] },
   { id: 9034, name: 'Clínica pediátrica', desenho: 'senha', senha: 'K', main: ['119', '249', '123', '189', '190'],
     faixa: ['Aguarde, seu filho será chamado pela senha', 'Vacinação em dia protege a família', 'Puericultura com hora marcada', 'Brinquedoteca aberta na sala de espera'] },
@@ -133,17 +154,17 @@ const CENAS = [
     faixa: ['Smartphones em até 12 vezes sem juros', 'Troca de tela em 1 hora', 'Películas e capinhas com desconto', 'Seu usado vale como entrada'] },
   { id: 9044, name: 'Assistência de informática', desenho: 'vitrine', main: ['144', '143', '174', '199'], qr: 'Peça um orçamento',
     faixa: ['Formatação e limpeza de computadores', 'Conserto de notebooks de todas as marcas', 'Instalação de câmeras de segurança', 'Orçamento sem compromisso'] },
-  { id: 9045, name: 'Floricultura', desenho: 'vitrine', main: ['145', '176', '185', '285'], qr: 'Encomende flores',
+  { id: 9045, name: 'Floricultura', desenho: 'cheia', main: ['145', '176', '185', '285'], qr: 'Encomende flores',
     faixa: ['Buquês e arranjos para todas as ocasiões', 'Entregamos flores no mesmo dia', 'Coroas de flores 24 horas', 'Plantas e vasos para decorar sua casa'] },
   { id: 9046, name: 'Papelaria', desenho: 'ofertas', main: ['146', '149', '160', '184'], top: ['161', '186'], bottom: ['187', '146'],
     faixa: ['Lista de material escolar com desconto', 'Impressões e cópias coloridas', 'Encadernação na hora', 'Presentes e artigos para escritório'] },
-  { id: 9047, name: 'Lavanderia', desenho: 'vitrine', main: ['147', '194', '193'], qr: 'Agende a coleta',
+  { id: 9047, name: 'Lavanderia', desenho: 'topo', main: ['147', '194', '193'], qr: 'Agende a coleta',
     faixa: ['Lavagem e passadoria em 24 horas', 'Buscamos e entregamos na sua casa', 'Lavagem de edredons e tapetes', 'Planos mensais para famílias'] },
-  { id: 9048, name: 'Chaveiro', desenho: 'vitrine', main: ['148', '195', '174'], qr: 'Chame o chaveiro',
+  { id: 9048, name: 'Chaveiro', desenho: 'lateral', main: ['148', '195', '174'], qr: 'Chame o chaveiro',
     faixa: ['Chaveiro 24 horas', 'Cópias de chaves na hora', 'Abertura de portas e carros', 'Instalação de fechaduras digitais'] },
-  { id: 9049, name: 'Gráfica rápida', desenho: 'vitrine', main: ['149', '146', '216'], qr: 'Envie seu arquivo',
+  { id: 9049, name: 'Gráfica rápida', desenho: 'dupla', main: ['149', '146', '216'], qr: 'Envie seu arquivo',
     faixa: ['Cartões de visita em 24 horas', 'Banners, adesivos e panfletos', 'Convites de casamento e aniversário', 'Envie seu arquivo pelo WhatsApp'] },
-  { id: 9050, name: 'Joalheria', desenho: 'vitrine', main: ['150', '285', '188'], qr: 'Veja a coleção',
+  { id: 9050, name: 'Joalheria', desenho: 'dupla', main: ['150', '285', '188'], qr: 'Veja a coleção',
     faixa: ['Alianças de ouro 18k', 'Conserto de relógios e joias', 'Gravação de alianças grátis', 'Parcelamos em até 10 vezes'] },
   { id: 9051, name: 'Loja de brinquedos', desenho: 'ofertas', main: ['151', '184', '187'], top: ['185', '186'], bottom: ['187', '151'],
     faixa: ['Brinquedos para todas as idades', 'Embalamos para presente sem custo', 'Lançamentos toda semana', 'Dia das Crianças com ofertas especiais'] },
@@ -152,14 +173,14 @@ const CENAS = [
   { id: 9053, name: 'Escritório de contabilidade', desenho: 'cotacoes', main: ['153', '263', '262'],
     side: [cotacoes('Indicadores', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Selic (% ano)', value: 10.75, change: 0, prefix: '' }, { label: 'IPCA (% ano)', value: 4.12, change: 0.05, prefix: '' }, { label: 'Ibovespa', value: 131540, change: 0.4, prefix: '' }])],
     faixa: ['Abertura de empresas em até 7 dias', 'Imposto de renda sem dor de cabeça', 'MEI: emitimos suas guias', 'Folha de pagamento e eSocial'] },
-  { id: 9054, name: 'Escritório de advocacia', desenho: 'vitrine', main: ['154', '153', '262'], qr: 'Agende uma conversa',
+  { id: 9054, name: 'Escritório de advocacia', desenho: 'topo', main: ['154', '153', '262'], qr: 'Agende uma conversa',
     faixa: ['Direito trabalhista, civil e de família', 'Primeira consulta sem compromisso', 'Aposentadoria e INSS', 'Atendimento com hora marcada'] },
   { id: 9055, name: 'Corretora de seguros', desenho: 'cotacoes', main: ['155', '226', '195'],
     side: [cotacoes('Indicadores', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Euro', value: 5.87, change: -0.12 }, { label: 'IPCA (% ano)', value: 4.12, change: 0.05, prefix: '' }, { label: 'Selic (% ano)', value: 10.75, change: 0, prefix: '' }])],
     faixa: ['Seguro auto com o melhor preço', 'Seguro residencial a partir de R$ 30 por mês', 'Seguro de vida para toda a família', 'Cotação em 5 minutos'] },
   { id: 9056, name: 'Autoescola', desenho: 'contagem', main: ['156', '155', '159'], side: [contagem('Próxima aula teórica', 'hora', 'Sala 1: legislação de trânsito')],
     faixa: ['Tire sua CNH: categorias A e B', 'Aulas práticas com hora marcada', 'Simulados da prova teórica', 'Parcelamos o seu curso'] },
-  { id: 9057, name: 'Loja de bicicletas', desenho: 'vitrine', main: ['157', '184', '273'], qr: 'Agende a revisão',
+  { id: 9057, name: 'Loja de bicicletas', desenho: 'topo', main: ['157', '184', '273'], qr: 'Agende a revisão',
     faixa: ['Bicicletas urbanas, de trilha e infantis', 'Revisão completa com hora marcada', 'Acessórios e capacetes', 'Grupo de pedal aos domingos'] },
   { id: 9058, name: 'Distribuidora de gás e água', desenho: 'ofertas', main: ['158', '193', '216'], top: ['185', '186'], bottom: ['193', '158'],
     faixa: ['Gás de cozinha entregue em 30 minutos', 'Água mineral de 20 litros', 'Aceitamos Pix e cartão na entrega', 'Peça pelo WhatsApp'] },
@@ -171,7 +192,7 @@ const CENAS = [
     faixa: ['Retire sua senha e aguarde ser chamado', 'Traga sua carteira de trabalho e documento', 'Novas vagas toda semana', 'Cadastre seu currículo gratuitamente'] },
   { id: 9062, name: 'Indústria', desenho: 'contagem', main: ['211', '212', '213', '214', '215'], side: [contagem('Troca de turno', 'hora', 'Registre o ponto na saída')],
     faixa: ['Use os equipamentos de proteção', 'Segurança em primeiro lugar', 'Meta de produção do mês: estamos quase lá', 'Manutenção preventiva evita paradas'] },
-  { id: 9063, name: 'Transportadora', desenho: 'vitrine', main: ['216', '217', '218', '219'], qr: 'Rastreie seu pedido',
+  { id: 9063, name: 'Transportadora', desenho: 'lateral', main: ['216', '217', '218', '219'], qr: 'Rastreie seu pedido',
     faixa: ['Entregas para todo o estado', 'Rastreie sua encomenda pelo site', 'Motorista: descanse a cada 4 horas', 'Coleta agendada na sua empresa'] },
   { id: 9064, name: 'Buffet e eventos', desenho: 'contagem', main: ['236', '237', '238', '239', '240'], side: [contagem('A festa começa em', 'fim', 'Salão principal')],
     faixa: ['Casamentos, 15 anos e formaturas', 'Cardápio personalizado para o seu evento', 'Decoração completa inclusa', 'Visite nosso espaço com hora marcada'] },
@@ -180,11 +201,11 @@ const CENAS = [
   { id: 9066, name: 'Coworking', desenho: 'cotacoes', main: ['261', '262', '263', '264', '265'],
     side: [cotacoes('Mercado hoje', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Euro', value: 5.87, change: -0.12 }, { label: 'Bitcoin (mil)', value: 512.3, change: 1.2 }, { label: 'Ibovespa', value: 131540, change: 0.4, prefix: '' }])],
     faixa: ['Estações de trabalho por dia ou por mês', 'Salas de reunião com hora marcada', 'Café à vontade para os membros', 'Networking toda quinta-feira'] },
-  { id: 9067, name: 'Estúdio de tatuagem', desenho: 'vitrine', main: ['266', '267', '268', '269', '270'], qr: 'Veja o portfólio',
+  { id: 9067, name: 'Estúdio de tatuagem', desenho: 'mosaico', main: ['266', '267', '268', '269', '270'], qr: 'Veja o portfólio',
     faixa: ['Tattoo exclusiva com o seu desenho', 'Piercing com material esterilizado', 'Flash day no último sábado do mês', 'Agende sua sessão pelo WhatsApp'] },
   { id: 9068, name: 'Loja de motos', desenho: 'ofertas', main: ['271', '272', '273', '274'], top: ['275', '185'], bottom: ['273', '188'],
     faixa: ['Revisão de motos com hora marcada', 'Pneus com montagem grátis', 'Capacetes e acessórios', 'Peças originais com garantia'] },
-  { id: 9069, name: 'Spa e massagem', desenho: 'vitrine', main: ['281', '282', '283', '284', '285'], qr: 'Reserve seu horário',
+  { id: 9069, name: 'Spa e massagem', desenho: 'cheia', main: ['281', '282', '283', '284', '285'], qr: 'Reserve seu horário',
     faixa: ['Massagem relaxante de 60 minutos', 'Day spa para casais', 'Terapia com pedras quentes', 'Vale-presente para quem você ama'] },
   { id: 9070, name: 'Clube recreativo', desenho: 'contagem', main: ['286', '287', '288', '289', '290'], side: [contagem('Piscina fecha em', 'fim', 'Aproveite o dia')],
     faixa: ['Associe-se e traga a família', 'Escolinha de futebol para crianças', 'Quadras de beach tennis com reserva', 'Churrasqueiras disponíveis no fim de semana'] },
@@ -195,11 +216,27 @@ const CENAS = [
     faixa: ['Energia solar: economize até 95% na conta de luz', 'Iluminação LED com desconto', 'Fios, cabos e disjuntores', 'Indicamos eletricistas parceiros'] },
 ];
 
+// o quadro lateral de cotações ou de contagem quando o desenho é escolhido no controle e o negócio não tem um próprio
+const COTACOES_PADRAO = cotacoes('Indicadores', [{ label: 'Dólar', value: 5.43, change: 0.21 }, { label: 'Euro', value: 5.87, change: -0.12 }, { label: 'Selic (% ano)', value: 10.75, change: 0, prefix: '' }, { label: 'IPCA (% ano)', value: 4.12, change: 0.05, prefix: '' }]);
+const CONTAGEM_PADRAO = contagem('Ofertas de hoje terminam em', 'fim', 'Aproveite');
+/** Os itens de um quadro de artes: os da cena, se ela tem para esse quadro; senão, as artes dela começando em outro ponto. */
+function listaDaZona(c, id, desenho) {
+  if (id === 'side') {
+    const proprio = (c.side || []).filter((x) => typeof x !== 'string' && x.kind === (desenho === 'cotacoes' ? 'quotes' : 'countdown'));
+    return proprio.length ? proprio : [desenho === 'cotacoes' ? COTACOES_PADRAO : CONTAGEM_PADRAO];
+  }
+  if (c[id]) return c[id];
+  const desloca = { main: 0, top: 1, bottom: 2 }[id] || 0;
+  return [...c.main.slice(desloca), ...c.main.slice(0, desloca)];
+}
+
 /**
  * As cenas prontas para a página (o mesmo formato dos layouts da demonstração: zones e itens por zona).
  * modelos: a lista de modelos-slides/modelos.json; canal: o vídeo ao vivo da conta (ou null); agora: o relógio do servidor.
  */
-export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '' } = {}) {
+export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto' } = {}) {
+  // desenho: 'auto' (cada negócio no dele, variando) ou um de DESENHOS para todas as cenas (escolhido no controle)
+  const forcado = DESENHOS[desenho] ? desenho : null;
   const porId = new Map((modelos || []).map((m) => [String(m.id), m]));
   const item = (x) => {
     if (typeof x !== 'string') {
@@ -215,16 +252,17 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
   };
   const out = [];
   for (const c of CENAS) {
-    const desenho = c.desenho === 'tv' && !canal ? c.semVideo : c.desenho;
+    const pedido = forcado || c.desenho;
+    const desenho = pedido === 'tv' && !canal ? (forcado ? 'vitrine' : c.semVideo) : pedido;
     const zones = DESENHOS[desenho].map((z) => ({ ...z }));
     for (const z of zones) if (z.kind === 'qr') { z.qr = SITE; z.title = c.qr || 'Aponte a câmera'; }
     const itens = {};
     for (const z of zones.filter((x) => x.kind === 'playlist')) {
       // sem vídeo, a cena de TV passa as artes também nos quadros de cima e de baixo
-      const lista = (c[z.id] || (z.id === 'main' ? [] : c.main.slice(z.id === 'top' ? 1 : 2))).map(item).filter(Boolean);
+      const lista = listaDaZona(c, z.id, desenho).map(item).filter(Boolean);
       if (lista.length) itens[z.id] = lista;
     }
-    out.push({ id: c.id, name: c.name, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' ? { canal } : {}),
+    out.push({ id: c.id, name: c.name, desenho, orientation: 'land', background: '#0b1220', zones, itens, audio: null, ...(desenho === 'tv' ? { canal } : {}),
       faixa: c.faixa, simular: true, senha: c.senha || null });
   }
   return out;

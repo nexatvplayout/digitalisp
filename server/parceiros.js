@@ -21,7 +21,7 @@ import * as T from './tenancy.js';
 import { clientIp } from './clientip.js';
 import { createLimiter } from './ratelimit.js';
 import * as C from './parceiros-core.js';
-import { cenasDemo } from './parceiros-cenas.js';
+import { cenasDemo, DESENHOS_IDS, DESENHO_NOMES } from './parceiros-cenas.js';
 import { enviar, emailDeAcesso } from './email.js';
 
 const { fail } = T;
@@ -518,16 +518,16 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     return freio.hit(String(clientIp(req) || ''));
   };
   const SEM_LINK = 'Este link não existe ou foi trocado. Peça o link novo a quem mandou.';
-  async function corpoDemo(req) {
+  async function corpoDemo(req, desenho = 'auto') {
     const tid = await contaDemo();
-    const chave = `${tid}|${req.get('host') || ''}`;
+    const chave = `${tid}|${req.get('host') || ''}|${desenho}`;
     let c = demoCache.get(chave);
     if (!c || now() - c.at > 15_000) {
       const body = (demoPublica ? await demoPublica(tid, req).catch(() => null) : null) || { layouts: [], seconds: 60, startedAt: 0, theme: null, clima: null, canal: null };
       // a demonstração do parceiro passa as CENAS prontas de cada tipo de negócio (padaria, clínica, farmácia…, com as artes dos
       // modelos e os dados que mudam simulados: server/parceiros-cenas.js); da conta da demonstração vêm o clima, o canal ao vivo e o tema
       let cenas = [];
-      try { cenas = cenasDemo(lerModelos(), { canal: body.canal || null, agora: now() }); } catch { /* sem os modelos: os layouts da conta */ }
+      try { cenas = cenasDemo(lerModelos(), { canal: body.canal || null, agora: now(), desenho }); } catch { /* sem os modelos: os layouts da conta */ }
       if (cenas.length) body.layouts = cenas;
       c = { at: now(), body };
       demoCache.set(chave, c);
@@ -546,8 +546,8 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
     const p = await porToken('demo_token', req.params.token);
     if (!p) return res.status(404).json({ error: SEM_LINK });
-    const body = await corpoDemo(req);
     const e = estadoDe(p);
+    const body = await corpoDemo(req, e.desenho || 'auto');
     res.json({ ...body, layouts: comCliente(body.layouts, e), nome: e.cliente || 'DIGITAL ISP', seconds: e.seconds, startedAt: e.em || body.startedAt || 0, ticker: ticker(e), controle: e, agora: now() });
   }));
   // o "sinal" leve que a tela da demonstração consulta a cada 2 s: só o estado do controle
@@ -563,10 +563,12 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const p = await porToken('controle_token', req.params.token);
     if (!p) return res.status(404).json({ error: SEM_LINK });
     await garantirTokens(p);
-    const body = await corpoDemo(req);
+    const e = estadoDe(p);
+    const body = await corpoDemo(req, e.desenho || 'auto');
     res.json({
-      parceiro: p.fantasia || p.nome, estado: estadoDe(p), demo: links(p, req).demo,
-      layouts: (body.layouts || []).map((l) => ({ id: l.id, name: l.name, orientation: l.orientation })), agora: now(),
+      parceiro: p.fantasia || p.nome, estado: e, demo: links(p, req).demo,
+      layouts: (body.layouts || []).map((l) => ({ id: l.id, name: l.name, orientation: l.orientation, desenho: l.desenho || null })),
+      desenhos: DESENHOS_IDS.filter((k) => k !== 'tv' || body.canal).map((k) => ({ id: k, nome: DESENHO_NOMES[k] })), agora: now(), // TV ao vivo só com o canal
     });
   }));
   app.put('/api/parceiro-controle/:token', ah(async (req, res) => {
@@ -575,6 +577,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     if (!p) return res.status(404).json({ error: SEM_LINK });
     const antes = estadoDe(p);
     const e = { ...C.limparEstadoDemo(req.body || {}, antes), em: now() };
+    if (e.desenho !== 'auto' && !DESENHOS_IDS.includes(e.desenho)) e.desenho = 'auto';
     await db.run('UPDATE isp_parceiro SET demo_estado = ? WHERE id = ?', [JSON.stringify(e), p.id]);
     res.json({ estado: e, agora: now() });
   }));

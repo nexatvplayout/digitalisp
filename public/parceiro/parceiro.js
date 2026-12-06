@@ -1,8 +1,8 @@
 // DIGITAL ISP · o painel do PARCEIRO COMERCIAL (/parceiro/): login próprio (server/parceiros.js, /api/parceiro/*).
 // Só os negócios dele: indicar cliente, acompanhar situação e telas, estimado × confirmado, extrato, material e os links.
 import { el, aviso, reais, pctTxt, dataBr, mesBr, qrSvg, copiar, whatsapp } from './comum.js';
-import { ufCidadeSelects } from '/shared/uf-cidade-select.js'; // UF e cidade só por seleção (lista do IBGE)
-import { maskPhone } from '/shared/br-docs.js';
+import { ufCidadeSelects } from '../shared/uf-cidade-select.js'; // UF e cidade só por seleção (lista do IBGE)
+import { maskPhone } from '../shared/br-docs.js';
 
 /** Telefone no padrão (00) 00000-0000, enquanto digita e no que já vem gravado. */
 const fone = (t) => (t ? maskPhone(t) : '');

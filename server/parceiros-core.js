@@ -108,6 +108,8 @@ export function limparEstadoDemo(v = {}, antes = {}) {
     layoutId: Number.isInteger(lid) && lid > 0 ? lid : null,
     seconds: DEMO_SEG, // sempre 1 minuto por tela (pedido do dono); o intervalo não é mais escolhido no controle
     cliente,
+    // o desenho das telas: 'auto' (cada negócio no seu) ou um só para todas (as chaves de server/parceiros-cenas.js DESENHOS)
+    desenho: /^[a-z]{3,12}$/.test(String(v.desenho ?? antes.desenho ?? '')) ? String(v.desenho ?? antes.desenho) : 'auto',
     v: (Number(antes.v) || 0) + 1,
   };
 }

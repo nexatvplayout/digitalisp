@@ -62,12 +62,16 @@ test('parceiros: estimado × potencial × confirmado × repassado', () => {
 
 test('parceiros: o estado do controle da demonstração', () => {
   const a = C.limparEstadoDemo({});
-  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', v: 1 });
+  assert.deepEqual(a, { modo: 'auto', layoutId: null, seconds: 60, cliente: '', desenho: 'auto', v: 1 });
   const b = C.limparEstadoDemo({ modo: 'fixo', layoutId: 7, cliente: '  Padaria\nPão  Quente ' }, a);
-  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', v: 2 });
+  assert.deepEqual(b, { modo: 'fixo', layoutId: 7, seconds: 60, cliente: 'Padaria Pão Quente', desenho: 'auto', v: 2 });
   const c = C.limparEstadoDemo({ seconds: 2 }, b); // o intervalo é sempre 1 minuto: o pedido não muda nada além da versão
   assert.equal(c.modo, 'fixo'); assert.equal(c.layoutId, 7); assert.equal(c.seconds, 60); assert.equal(c.v, 3);
   assert.equal(C.limparEstadoDemo({ seconds: 99999 }).seconds, 60);
   assert.equal(C.limparEstadoDemo({ modo: 'qualquer' }).modo, 'auto');
   assert.equal(C.limparEstadoDemo({ cliente: 'x'.repeat(200) }).cliente.length, 80);
+  // o layout das telas escolhido no controle: fica até mudar; o que não é um nome de desenho volta a Variado
+  const d = C.limparEstadoDemo({ desenho: 'mosaico' }, c);
+  assert.equal(d.desenho, 'mosaico'); assert.equal(C.limparEstadoDemo({ cliente: 'X' }, d).desenho, 'mosaico');
+  assert.equal(C.limparEstadoDemo({ desenho: '<script>' }).desenho, 'auto');
 });

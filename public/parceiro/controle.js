@@ -26,6 +26,9 @@ function pintar() {
   const e = D.estado; const ls = D.layouts || [];
   const atual = ls.findIndex((l) => Number(l.id) === Number(e.layoutId));
   const passo = (d) => { const i = atual < 0 ? 0 : (atual + d + ls.length) % ls.length; if (ls[i]) mandar({ modo: 'fixo', layoutId: ls[i].id }); };
+  // o desenho das telas: Variado (cada negócio no seu) ou um só para todas
+  const ds = D.desenhos || []; const nomeDesenho = (k) => (ds.find((d) => d.id === k) || {}).nome || '';
+  const desenhoAtual = e.desenho || 'auto';
   const cliente = el('input', { value: e.cliente || '', placeholder: 'Ex.: Padaria Pão Quente', maxlength: '80' });
   box.replaceChildren(...[
     el('h1', { text: 'Controle da demonstração' }),
@@ -38,10 +41,15 @@ function pintar() {
     el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
       el('label', {}, 'Nome do cliente na faixa da tela', cliente),
       el('button', { class: 'pc-primario', type: 'button', text: 'Mostrar o nome', onclick: () => mandar({ cliente: cliente.value }) })),
+    ds.length ? el('h3', { text: 'Layout das telas' }) : null,
+    ds.length ? el('p', { class: 'pc-dim', text: 'Variado: cada tipo de negócio no layout dele. Ou escolha um layout para todos.' }) : null,
+    ds.length ? el('div', { class: 'ct-layouts ct-desenhos' }, ...[{ id: 'auto', nome: 'Variado' }, ...ds].map((d) => el('button', {
+      type: 'button', 'aria-pressed': String(desenhoAtual === d.id), onclick: () => mandar({ desenho: d.id }),
+    }, el('span', { text: d.nome })))) : null,
     el('h3', { text: `Tipos de negócio (${ls.length})` }),
     el('div', { class: 'ct-layouts' }, ...ls.map((l) => el('button', {
       type: 'button', 'aria-pressed': String(e.modo === 'fixo' && Number(e.layoutId) === Number(l.id)), onclick: () => mandar({ modo: 'fixo', layoutId: l.id }),
-    }, el('span', { text: l.name }), el('span', { class: 'pc-dim', text: l.orientation === 'port' ? 'em pé' : 'deitado' })))),
+    }, el('span', { text: l.name }), el('span', { class: 'pc-dim', text: nomeDesenho(l.desenho) || (l.orientation === 'port' ? 'em pé' : 'deitado') })))),
     ls.length ? null : el('p', { class: 'pc-dim', text: 'Nenhum layout na demonstração ainda. Avise a DIGITAL ISP.' }),
     D.demo ? el('div', { class: 'pc-card', style: 'display:grid;gap:10px' },
       el('h2', { text: 'Link da demonstração (para a TV do cliente)' }),
