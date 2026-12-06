@@ -7,7 +7,9 @@
  *   comum/previa.css     o mesmo CSS, com as unidades de container trocadas: as TVs de 2018–2020 não têm cqw/cqh,
  *                        min(), gap no flex, inset nem :has(). Cada `Ncqw` vira calc(N * var(--cqw)) e `min(Acqh, Bcqw)`
  *                        vira var(--mI); o app mede cada zona e põe --cqw, --cqh e as --mI nela (TelasPrevia.MINS).
- *   comum/arte/          as artes de fundo da biblioteca (public/tvcorp/arte: .svg e as fotos .jpg), com o url() do CSS apontando para cá.
+ *   comum/arte/          os desenhos de fundo da biblioteca (public/tvcorp/arte: só os .svg/.png/.webp), com o url() do CSS apontando
+ *                        para cá. As FOTOS (.jpg: foto-* dos slides e clima-* do tempo, ~45 MB) NÃO vão no pacote (06/12): a TV
+ *                        baixa do servidor só as que a programação usa (fields.artFile e weather.art/artPort) e guarda.
  *
  * Os painéis de senha em tela cheia (01/12): o tvPreview de public/shared/telas-previa.js (os 14 layouts de senha, os mesmos
  * do painel e do app Android) vai junto no previa.js, e o telas-previa.css entra no fim do previa.css. Esse CSS é de grade
@@ -34,6 +36,8 @@ const COMUM = path.join(APPS, 'comum');
 const SAIDA_JS = path.join(COMUM, 'js', 'previa.js');
 const SAIDA_CSS = path.join(COMUM, 'previa.css');
 const SAIDA_ARTE = path.join(COMUM, 'arte');
+// o que vai no pacote: os desenhos leves; as fotos (.jpg) a TV baixa do servidor quando a programação usa
+const NO_PACOTE = /\.(svg|png|webp)$/i;
 
 // ------------------------------------------------------------------ CSS sem unidades de container
 
@@ -60,6 +64,8 @@ function converterCss(css, op) {
     .replace(/min\(\s*([\d.]+)cq([wh])\s*,\s*([\d.]+)cq([wh])\s*\)/g, (_, a, ua, b, ub) => { mins.push([Number(a), ua, Number(b), ub]); return `var(--m${mins.length - 1})`; })
     // com o sinal: -1.2cqw vira calc(-1.2 * …) ("-calc(…)" não vale no CSS)
     .replace(/(-?)(\d*\.?\d+)cq([wh])/g, (_, s, n, u) => `calc(${s}${n} * var(--cq${u}))`)
+    // a foto (.jpg) não vai no pacote: sai do CSS (fica só o véu; a foto baixada entra por cima, em fundoReserva)
+    .replace(/,\s*url\(\s*["']?\/tvcorp\/arte\/[^)"']+\.jpe?g["']?\s*\)/gi, '')
     // com ou sem aspas: url(/tvcorp/arte/x) e url("/tvcorp/arte/x") viram o caminho dentro do pacote
     .replace(/url\(\s*(["']?)\/tvcorp\/arte\//g, 'url($1arte/');
   const saida = [];
@@ -169,7 +175,7 @@ function gerarJs(mins, conteineres) {
   });
   const codigo = r.outputFiles[0].text;
   // as artes que vão no pacote (arte/): o app não baixa o artFile delas
-  const artes = fs.existsSync(FONTE_ARTE) ? fs.readdirSync(FONTE_ARTE).filter((f) => /\.(svg|jpe?g|png|webp)$/i.test(f)).map((f) => f.replace(/\.[^.]+$/, '')) : [];
+  const artes = fs.existsSync(FONTE_ARTE) ? fs.readdirSync(FONTE_ARTE).filter((f) => NO_PACOTE.test(f)).map((f) => f.replace(/\.[^.]+$/, '')) : [];
   return POLYFILLS + codigo + `TelasPrevia.ARTES = ${JSON.stringify(artes)};
 TelasPrevia.MINS = ${JSON.stringify(mins)};\nTelasPrevia.CONTEINERES = ${JSON.stringify(conteineres.join(', '))};\n`;
 }
@@ -196,9 +202,11 @@ function gerar(op) {
   fs.mkdirSync(SAIDA_ARTE, { recursive: true });
   // só o que mudou (tamanho diferente ou falta): não reescreve o arquivo que outro processo pode estar copiando
   const igual = (a, b) => { try { const x = fs.statSync(a), y = fs.statSync(b); return x.size === y.size && x.mtimeMs <= y.mtimeMs; } catch (e) { return false; } };
+  // as fotos de gerações antigas (quando iam no pacote) saem da pasta
+  for (const f of fs.readdirSync(SAIDA_ARTE)) if (/\.jpe?g$/i.test(f)) { try { fs.unlinkSync(path.join(SAIDA_ARTE, f)); } catch (e) { /* outro processo */ } }
   if (fs.existsSync(FONTE_ARTE)) for (const f of fs.readdirSync(FONTE_ARTE)) {
     const de = path.join(FONTE_ARTE, f), para = path.join(SAIDA_ARTE, f);
-    if (!/\.(svg|jpe?g|png|webp)$/i.test(f) || igual(de, para)) continue;
+    if (!NO_PACOTE.test(f) || igual(de, para)) continue;
     // por um temporário e renomeia; outro processo copiando o mesmo arquivo (os testes em paralelo, na 1ª geração) pode
     // segurar o destino: se ele já ficou igual, tudo bem
     const tmp = `${para}.${process.pid}.tmp`;
