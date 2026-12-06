@@ -118,3 +118,14 @@ else {
   }, 2000);
   setInterval(() => { passo().catch(() => {}); }, 1000);
 }
+
+/* a versão nova do sistema (06/12): a página é aberta pela versão (/_v/<versão>/…) e fica ligada o dia todo na TV; a cada
+   2 minutos confere se a página de agora aponta para outra versão e, se sim, recarrega (senão a TV segue com o código velho) */
+const MINHA_VERSAO = (import.meta.url.match(/\/_v\/([^/]+)\//) || [])[1] || null;
+if (MINHA_VERSAO) setInterval(async () => {
+  try {
+    const html = await (await fetch(location.href, { cache: 'no-store', credentials: 'omit' })).text();
+    const v = (html.match(/\/_v\/([^/"]+)\//) || [])[1];
+    if (v && v !== MINHA_VERSAO) location.reload();
+  } catch { /* sem conexão: confere na próxima */ }
+}, 120_000);
