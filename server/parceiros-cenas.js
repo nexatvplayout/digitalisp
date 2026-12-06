@@ -52,7 +52,8 @@ const DESENHOS = {
   sobreposta: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 100 },
     { id: 'clock', kind: 'clock', x: 77, y: 4, w: 20, h: 15, overlay: true, opacity: 60 },
     { id: 'weather', kind: 'weather', x: 77, y: 20, w: 20, h: 15, overlay: true, opacity: 60 },
-    { id: 'faixa', kind: 'ticker', x: 0, y: 90, w: 100, h: 10, overlay: true, opacity: 80 }],
+    // a faixa como zona comum, desenhada depois da arte (fica por cima); a de sobreposição (overlay) tem o recuo de 3% e some numa faixa fina
+    { id: 'faixa', kind: 'ticker', x: 0, y: 90, w: 100, h: 10 }],
   noticias: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 58, h: 88 }, { id: 'side', kind: 'playlist', x: 58, y: 0, w: 42, h: 64 },
     { id: 'clock', kind: 'clock', x: 58, y: 64, w: 42, h: 24 }, FAIXA],
 };
