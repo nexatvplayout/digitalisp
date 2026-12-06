@@ -46,6 +46,13 @@ const DESENHOS = {
   youtube: [{ id: 'video', kind: 'video', x: 0, y: 0, w: 74, h: 88 }, { id: 'clock', kind: 'clock', x: 74, y: 0, w: 26, h: 29 },
     { id: 'weather', kind: 'weather', x: 74, y: 29, w: 26, h: 29 }, { id: 'qr', kind: 'qr', x: 74, y: 58, w: 26, h: 30 }, FAIXA],
   // a arte e, ao lado, as manchetes do dia e a hora
+  // a arte na tela inteira, sem faixa e sem nada por cima
+  inteira: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 100 }],
+  // a arte na tela inteira e, por cima (semitransparentes), a hora e o clima no canto e a faixa embaixo
+  sobreposta: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 100, h: 100 },
+    { id: 'clock', kind: 'clock', x: 77, y: 4, w: 20, h: 15, overlay: true, opacity: 60 },
+    { id: 'weather', kind: 'weather', x: 77, y: 20, w: 20, h: 15, overlay: true, opacity: 60 },
+    { id: 'faixa', kind: 'ticker', x: 0, y: 90, w: 100, h: 10, overlay: true, opacity: 80 }],
   noticias: [{ id: 'main', kind: 'playlist', x: 0, y: 0, w: 58, h: 88 }, { id: 'side', kind: 'playlist', x: 58, y: 0, w: 42, h: 64 },
     { id: 'clock', kind: 'clock', x: 58, y: 64, w: 42, h: 24 }, FAIXA],
 };
@@ -53,7 +60,7 @@ const DESENHOS = {
 export const DESENHO_NOMES = {
   vitrine: 'Vitrine com hora, clima e QR', senha: 'Senha chamando', tv: 'TV ao vivo', ofertas: 'Três quadros de ofertas',
   cotacoes: 'Cotações', contagem: 'Contagem regressiva', cheia: 'Tela cheia', lateral: 'Coluna lateral', topo: 'Barra de cima',
-  dupla: 'Duas artes', mosaico: 'Mosaico', youtube: 'Vídeo do YouTube', noticias: 'Notícias',
+  dupla: 'Duas artes', mosaico: 'Mosaico', youtube: 'Vídeo do YouTube', noticias: 'Notícias', inteira: 'Tela inteira (sem faixa)', sobreposta: 'Tela cheia com hora e clima por cima',
 };
 export const DESENHOS_IDS = Object.keys(DESENHO_NOMES);
 
@@ -102,7 +109,7 @@ const CENAS = [
   { id: 9016, name: 'Escola', desenho: 'contagem', main: ['L049', '159', 'L050', '160', 'L051', '161', '162'],
     side: [contagem('Próximo intervalo', 'meia', 'Lanche no pátio')],
     faixa: ['Matrículas abertas para o próximo ano', 'Reunião de pais na sexta-feira, às 19h', 'Reforço escolar no contraturno', 'Feira de ciências no dia 20'] },
-  { id: 9017, name: 'Igreja', desenho: 'cheia', main: ['L054', '163', 'L055', '164', 'L056', '165'], qr: 'Faça sua oferta',
+  { id: 9017, name: 'Igreja', desenho: 'sobreposta', main: ['L054', '163', 'L055', '164', 'L056', '165'], qr: 'Faça sua oferta',
     faixa: ['Culto da família aos domingos, às 18h', 'Estudo bíblico às quartas, às 19h30', 'Campanha do agasalho: traga sua doação', 'Seja bem-vindo à nossa casa'] },
   { id: 9018, name: 'Bar e choperia', desenho: 'tv', semVideo: 'ofertas', main: ['231', '232', '233', '234', '235'], top: ['110', '111'], bottom: ['115', '234'],
     faixa: ['Futebol ao vivo no telão', 'Chope em dobro no happy hour, das 17h às 20h', 'Música ao vivo sexta e sábado', 'Porção caprichada para dividir'] },
@@ -160,7 +167,7 @@ const CENAS = [
     faixa: ['Smartphones em até 12 vezes sem juros', 'Troca de tela em 1 hora', 'Películas e capinhas com desconto', 'Seu usado vale como entrada'] },
   { id: 9044, name: 'Assistência de informática', desenho: 'vitrine', main: ['144', '143', '174', '199'], qr: 'Peça um orçamento',
     faixa: ['Formatação e limpeza de computadores', 'Conserto de notebooks de todas as marcas', 'Instalação de câmeras de segurança', 'Orçamento sem compromisso'] },
-  { id: 9045, name: 'Floricultura', desenho: 'cheia', main: ['145', '176', '185', '285'], qr: 'Encomende flores',
+  { id: 9045, name: 'Floricultura', desenho: 'sobreposta', main: ['145', '176', '185', '285'], qr: 'Encomende flores',
     faixa: ['Buquês e arranjos para todas as ocasiões', 'Entregamos flores no mesmo dia', 'Coroas de flores 24 horas', 'Plantas e vasos para decorar sua casa'] },
   { id: 9046, name: 'Papelaria', desenho: 'ofertas', main: ['146', '149', '160', '184'], top: ['161', '186'], bottom: ['187', '146'],
     faixa: ['Lista de material escolar com desconto', 'Impressões e cópias coloridas', 'Encadernação na hora', 'Presentes e artigos para escritório'] },
@@ -211,7 +218,7 @@ const CENAS = [
     faixa: ['Tattoo exclusiva com o seu desenho', 'Piercing com material esterilizado', 'Flash day no último sábado do mês', 'Agende sua sessão pelo WhatsApp'] },
   { id: 9068, name: 'Loja de motos', desenho: 'ofertas', main: ['271', '272', '273', '274'], top: ['275', '185'], bottom: ['273', '188'],
     faixa: ['Revisão de motos com hora marcada', 'Pneus com montagem grátis', 'Capacetes e acessórios', 'Peças originais com garantia'] },
-  { id: 9069, name: 'Spa e massagem', desenho: 'cheia', main: ['281', '282', '283', '284', '285'], qr: 'Reserve seu horário',
+  { id: 9069, name: 'Spa e massagem', desenho: 'inteira', main: ['281', '282', '283', '284', '285'], qr: 'Reserve seu horário',
     faixa: ['Massagem relaxante de 60 minutos', 'Day spa para casais', 'Terapia com pedras quentes', 'Vale-presente para quem você ama'] },
   { id: 9070, name: 'Clube recreativo', desenho: 'contagem', main: ['286', '287', '288', '289', '290'], side: [contagem('Piscina fecha em', 'fim', 'Aproveite o dia')],
     faixa: ['Associe-se e traga a família', 'Escolinha de futebol para crianças', 'Quadras de beach tennis com reserva', 'Churrasqueiras disponíveis no fim de semana'] },
@@ -275,8 +282,10 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
     const pedido = forcado || c.desenho;
     const desenho = (pedido === 'tv' || pedido === 'youtube') && !canal ? (forcado ? 'vitrine' : c.semVideo || 'vitrine') : pedido;
     // faixa desligada no controle: sem o texto rolante, os quadros esticam até embaixo (88% da altura vira 100%)
+    // (só nos desenhos com a faixa de baixo de 12%; os sem faixa ou com a faixa por cima não esticam)
+    const estica = !faixa && DESENHOS[desenho].includes(FAIXA);
     const zones = DESENHOS[desenho].filter((z) => faixa || z.kind !== 'ticker')
-      .map((z) => (faixa ? { ...z } : { ...z, y: Math.round((z.y * 100 / 88) * 100) / 100, h: Math.round((z.h * 100 / 88) * 100) / 100 }));
+      .map((z) => (estica ? { ...z, y: Math.round((z.y * 100 / 88) * 100) / 100, h: Math.round((z.h * 100 / 88) * 100) / 100 } : { ...z }));
     for (const z of zones) if (z.kind === 'qr') { z.qr = SITE; z.title = c.qr || 'Aponte a câmera'; }
     const itens = {};
     for (const z of zones.filter((x) => x.kind === 'playlist')) {
