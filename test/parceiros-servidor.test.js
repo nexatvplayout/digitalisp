@@ -253,4 +253,9 @@ test('demonstração do parceiro: cada um dos desenhos vale para todas as cenas,
     }
   }
   assert.ok(cenasDemo(ms, { desenho: 'tv' }).every((c) => c.desenho === 'vitrine'), 'TV ao vivo sem o canal: a vitrine');
+  // sem a faixa rolante: nenhum quadro de texto rolante e os quadros chegam até embaixo
+  for (const c of cenasDemo(ms, { faixa: false })) {
+    assert.ok(!c.zones.some((z) => z.kind === 'ticker'), c.name);
+    assert.ok(c.zones.some((z) => Math.abs(z.y + z.h - 100) < 0.05), `${c.name}: ocupa a tela até embaixo`);
+  }
 });

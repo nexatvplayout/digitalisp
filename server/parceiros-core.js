@@ -109,6 +109,7 @@ export function limparEstadoDemo(v = {}, antes = {}) {
     seconds: DEMO_SEG, // sempre 1 minuto por tela (pedido do dono); o intervalo não é mais escolhido no controle
     cliente,
     // o desenho das telas: 'auto' (cada negócio no seu) ou um só para todas (as chaves de server/parceiros-cenas.js DESENHOS)
+    faixa: (v.faixa ?? antes.faixa) !== false, // o texto rolante embaixo: ligado, a não ser que o controle desligue
     desenho: /^[a-z]{3,12}$/.test(String(v.desenho ?? antes.desenho ?? '')) ? String(v.desenho ?? antes.desenho) : 'auto',
     v: (Number(antes.v) || 0) + 1,
   };

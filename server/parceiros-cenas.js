@@ -234,7 +234,7 @@ function listaDaZona(c, id, desenho) {
  * As cenas prontas para a página (o mesmo formato dos layouts da demonstração: zones e itens por zona).
  * modelos: a lista de modelos-slides/modelos.json; canal: o vídeo ao vivo da conta (ou null); agora: o relógio do servidor.
  */
-export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto' } = {}) {
+export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = '', desenho = 'auto', faixa = true } = {}) {
   // desenho: 'auto' (cada negócio no dele, variando) ou um de DESENHOS para todas as cenas (escolhido no controle)
   const forcado = DESENHOS[desenho] ? desenho : null;
   const porId = new Map((modelos || []).map((m) => [String(m.id), m]));
@@ -254,7 +254,9 @@ export function cenasDemo(modelos, { canal = null, agora = Date.now(), base = ''
   for (const c of CENAS) {
     const pedido = forcado || c.desenho;
     const desenho = pedido === 'tv' && !canal ? (forcado ? 'vitrine' : c.semVideo) : pedido;
-    const zones = DESENHOS[desenho].map((z) => ({ ...z }));
+    // faixa desligada no controle: sem o texto rolante, os quadros esticam até embaixo (88% da altura vira 100%)
+    const zones = DESENHOS[desenho].filter((z) => faixa || z.kind !== 'ticker')
+      .map((z) => (faixa ? { ...z } : { ...z, y: Math.round((z.y * 100 / 88) * 100) / 100, h: Math.round((z.h * 100 / 88) * 100) / 100 }));
     for (const z of zones) if (z.kind === 'qr') { z.qr = SITE; z.title = c.qr || 'Aponte a câmera'; }
     const itens = {};
     for (const z of zones.filter((x) => x.kind === 'playlist')) {

@@ -518,16 +518,16 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     return freio.hit(String(clientIp(req) || ''));
   };
   const SEM_LINK = 'Este link não existe ou foi trocado. Peça o link novo a quem mandou.';
-  async function corpoDemo(req, desenho = 'auto') {
+  async function corpoDemo(req, desenho = 'auto', faixa = true) {
     const tid = await contaDemo();
-    const chave = `${tid}|${req.get('host') || ''}|${desenho}`;
+    const chave = `${tid}|${req.get('host') || ''}|${desenho}|${faixa ? 1 : 0}`;
     let c = demoCache.get(chave);
     if (!c || now() - c.at > 15_000) {
       const body = (demoPublica ? await demoPublica(tid, req).catch(() => null) : null) || { layouts: [], seconds: 60, startedAt: 0, theme: null, clima: null, canal: null };
       // a demonstração do parceiro passa as CENAS prontas de cada tipo de negócio (padaria, clínica, farmácia…, com as artes dos
       // modelos e os dados que mudam simulados: server/parceiros-cenas.js); da conta da demonstração vêm o clima, o canal ao vivo e o tema
       let cenas = [];
-      try { cenas = cenasDemo(lerModelos(), { canal: body.canal || null, agora: now(), desenho }); } catch { /* sem os modelos: os layouts da conta */ }
+      try { cenas = cenasDemo(lerModelos(), { canal: body.canal || null, agora: now(), desenho, faixa }); } catch { /* sem os modelos: os layouts da conta */ }
       if (cenas.length) body.layouts = cenas;
       c = { at: now(), body };
       demoCache.set(chave, c);
@@ -547,7 +547,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     const p = await porToken('demo_token', req.params.token);
     if (!p) return res.status(404).json({ error: SEM_LINK });
     const e = estadoDe(p);
-    const body = await corpoDemo(req, e.desenho || 'auto');
+    const body = await corpoDemo(req, e.desenho || 'auto', e.faixa !== false);
     res.json({ ...body, layouts: comCliente(body.layouts, e), nome: e.cliente || 'DIGITAL ISP', seconds: e.seconds, startedAt: e.em || body.startedAt || 0, ticker: ticker(e), controle: e, agora: now() });
   }));
   // o "sinal" leve que a tela da demonstração consulta a cada 2 s: só o estado do controle
@@ -564,7 +564,7 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     if (!p) return res.status(404).json({ error: SEM_LINK });
     await garantirTokens(p);
     const e = estadoDe(p);
-    const body = await corpoDemo(req, e.desenho || 'auto');
+    const body = await corpoDemo(req, e.desenho || 'auto', e.faixa !== false);
     res.json({
       parceiro: p.fantasia || p.nome, estado: e, demo: links(p, req).demo,
       layouts: (body.layouts || []).map((l) => ({ id: l.id, name: l.name, orientation: l.orientation, desenho: l.desenho || null })),

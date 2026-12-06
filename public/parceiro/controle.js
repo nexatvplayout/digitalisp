@@ -41,6 +41,9 @@ function pintar() {
     el('div', { class: 'pc-card', style: 'display:grid;gap:8px' },
       el('label', {}, 'Nome do cliente na faixa da tela', cliente),
       el('button', { class: 'pc-primario', type: 'button', text: 'Mostrar o nome', onclick: () => mandar({ cliente: cliente.value }) })),
+    el('div', { class: 'ct-layouts ct-desenhos' },
+      el('button', { type: 'button', 'aria-pressed': String(e.faixa !== false), onclick: () => mandar({ faixa: e.faixa === false }) },
+        el('span', { text: e.faixa !== false ? 'Faixa rolante: ligada' : 'Faixa rolante: desligada' }))),
     ds.length ? el('h3', { text: 'Layout das telas' }) : null,
     ds.length ? el('p', { class: 'pc-dim', text: 'Variado: cada tipo de negócio no layout dele. Ou escolha um layout para todos.' }) : null,
     ds.length ? el('div', { class: 'ct-layouts ct-desenhos' }, ...[{ id: 'auto', nome: 'Variado' }, ...ds].map((d) => el('button', {
