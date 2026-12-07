@@ -13,6 +13,8 @@ import * as T from './tenancy.js';
 import * as access from './auth.js';
 import { aoPagar } from './asaas.js';
 import { enviar, emailDeAcesso } from './email.js';
+import { instrucoesRevenda, instrucoesCliente } from './email-instrucoes.js';
+import { contaOf } from './contas.js';
 
 const { fail } = T;
 const randomPassword = () => { const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...randomBytes(16)].map((b) => abc[b % abc.length]).join(''); };
@@ -68,6 +70,8 @@ export async function liberarConta(tenantId, { por = '', pagamento = null } = {}
     nome: t.contact_name || t.name, titulo: pagamento ? 'Pagamento confirmado: seu acesso ao DIGITAL ISP' : 'Seu acesso ao DIGITAL ISP está liberado', link: painel(), login: u.username, senha,
     intro: pagamento ? 'Recebemos o pagamento da sua primeira mensalidade e o seu acesso ao DIGITAL ISP está liberado. Entre no painel para cadastrar as telas.' : 'O seu acesso ao DIGITAL ISP está liberado. Entre no painel para cadastrar as telas.',
     linhas: [['Empresa', t.name], ['Plano', plano?.name], ['Pagamento', pago && f ? `${f.descricao} · ${brl(pago.valorCents)}${pagamento?.forma ? ` · ${pagamento.forma}` : ''} · confirmado` : null]],
+    // o passo a passo e os links (a revenda monta o negócio; o usuário final monta as telas)
+    ...((await contaOf(t.id).catch(() => null))?.tipo === 'revenda' ? instrucoesRevenda(painel()) : instrucoesCliente(painel(), { origem: painel().replace(/\/admin\/$/, '') })),
   });
   const para = t.contact_email || (EMAIL.test(u.username) ? u.username : '');
   const email = await enviar({ para, assunto: m.assunto, texto: m.texto, html: m.html });

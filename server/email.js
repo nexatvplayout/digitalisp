@@ -89,11 +89,18 @@ const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '
  * O e-mail de acesso (cadastro novo ou senha nova): os dados, o login, a senha provisória e o link para entrar.
  * linhas: [[rótulo, valor], …] (os dados do cadastro). Devolve { assunto, texto, html }.
  */
-export function emailDeAcesso({ nome, titulo, intro, link, login, senha, linhas = [] }) {
+export function emailDeAcesso({ nome, titulo, intro, link, login, senha, linhas = [], passos = [], links = [], rodape = 'DIGITAL ISP · www.digitalisp.com.br' }) {
+  // passos: o passo a passo de uso (07/12, server/email-instrucoes.js); links: [[rótulo, endereço], …]; rodape: quem assina
+  // (o cliente de uma revenda recebe assinado pela revenda)
   const assunto = titulo;
   const dados = linhas.filter(([, v]) => v);
+  const ps = passos.filter(Boolean);
+  const ls = links.filter(([, u]) => /^https?:\/\//.test(String(u || '')));
   const texto = [`Olá, ${nome}!`, '', intro, '', ...dados.map(([k, v]) => `${k}: ${v}`), '', `Endereço para entrar: ${link}`, `Login: ${login}`, `Senha provisória: ${senha}`, '',
-    'No primeiro acesso o sistema pede para você criar uma senha só sua.', '', 'DIGITAL ISP · www.digitalisp.com.br'].join('\n');
+    'No primeiro acesso o sistema pede para você criar uma senha só sua.',
+    ...(ps.length ? ['', 'Como começar:', ...ps.map((x, i) => `${i + 1}. ${x}`)] : []),
+    ...(ls.length ? ['', 'Links úteis:', ...ls.map(([k, u]) => `- ${k}: ${u}`)] : []),
+    '', rodape].join('\n');
   const html = `<div style="font-family:Segoe UI,Roboto,Arial,sans-serif;font-size:15px;color:#111;max-width:560px">
 <p>Olá, <b>${esc(nome)}</b>!</p><p>${esc(intro)}</p>
 ${dados.length ? `<table style="border-collapse:collapse;margin:10px 0">${dados.map(([k, v]) => `<tr><td style="padding:3px 12px 3px 0;color:#555">${esc(k)}</td><td style="padding:3px 0">${esc(v)}</td></tr>`).join('')}</table>` : ''}
@@ -101,7 +108,9 @@ ${dados.length ? `<table style="border-collapse:collapse;margin:10px 0">${dados.
 <p style="margin:0 0 6px">Login: <b>${esc(login)}</b></p><p style="margin:0">Senha provisória: <b style="font-family:Consolas,monospace">${esc(senha)}</b></p></div>
 <p><a href="${esc(link)}" style="display:inline-block;background:#1d4ed8;color:#fff;text-decoration:none;padding:11px 18px;border-radius:8px;font-weight:600">Entrar agora</a></p>
 <p style="color:#555">No primeiro acesso o sistema pede para você criar uma senha só sua.</p>
-<p style="color:#888;font-size:13px">DIGITAL ISP · www.digitalisp.com.br</p></div>`;
+${ps.length ? `<h3 style="font-size:16px;margin:22px 0 8px">Como começar</h3><ol style="padding-left:20px;margin:0">${ps.map((x) => `<li style="margin:0 0 7px">${esc(x)}</li>`).join('')}</ol>` : ''}
+${ls.length ? `<h3 style="font-size:16px;margin:22px 0 8px">Links úteis</h3><ul style="padding-left:20px;margin:0">${ls.map(([k, u]) => `<li style="margin:0 0 6px"><a href="${esc(u)}" style="color:#1d4ed8">${esc(k)}</a></li>`).join('')}</ul>` : ''}
+<p style="color:#888;font-size:13px;margin-top:22px">${esc(rodape)}</p></div>`;
   return { assunto, texto, html };
 }
 

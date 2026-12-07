@@ -184,7 +184,7 @@ function clienteForm(c, planos, done, box) {
       toast('Cliente salvo.'); await done();
     } else {
       const r = await api('/api/revenda/clientes', { method: 'POST', body: { ...body, contactEmail: v.contactEmail } });
-      toast(`Cliente ${r.cliente.name} cadastrado.`);
+      toast(r.email?.enviado ? `Cliente ${r.cliente.name} cadastrado. O acesso e as instruções foram por e-mail para ${r.email.para}.` : `Cliente ${r.cliente.name} cadastrado. O e-mail não saiu${r.email?.motivo ? ` (${r.email.motivo})` : ''}: envie o acesso abaixo para ele.`);
       await done();
       mostrarAcesso($('#rcForm'), 'Acesso do cliente (envie para ele)', r.acesso);
     }

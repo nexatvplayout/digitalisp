@@ -23,6 +23,8 @@ import { contaOf, forgetConta, ehDaRevenda, clientesDe, planoClienteDto, usoReve
 import { saveExtras, loadExtras, extrasDto } from './revendas.js';
 import { storage, isUrl } from './storage.js';
 import { lerPermuta, salvarPermuta } from './tvcorp-permuta.js';
+import { enviar, emailDeAcesso } from './email.js';
+import { instrucoesCliente } from './email-instrucoes.js';
 import { urlPrincipal } from './dominios.js'; // a marca própria: o domínio principal ativo da conta (ou da revenda) nos links
 import { hostTenantId } from './domains.js';
 import { primeiroWhatsapp } from '../public/shared/whatsapp.js'; // o número dos avisos pelo WhatsApp Web (55 + DDD + número)
@@ -195,9 +197,19 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
       const adminGroup = await access.createTenantGroups(id);
       const password = randomPassword();
       await access.createUser({ username: email, name: text(b.contactName, 80) || f.name, password, mustChange: true, groupIds: [adminGroup] }, id);
-      res.locals.audit = `cadastrou o cliente final ${f.name}`;
       const novo = await T.getTenant(id);
-      res.status(201).json({ cliente: await clienteDto(novo), acesso: { link: await linkCliente(novo), login: email, senha: password } });
+      const link = await linkCliente(novo);
+      // o acesso por e-mail ao cliente, com o passo a passo, assinado pela revenda (a entrada /c/<cliente> tem a marca dela);
+      // o e-mail que não sai não desfaz o cadastro: a tela mostra o acesso para a revenda mandar
+      const rx = await loadExtras(rid).catch(() => ({}));
+      const revNome = rx.fantasia || rev.name;
+      const m = emailDeAcesso({ nome: text(b.contactName, 80) || f.name, titulo: `Seu acesso ao painel das telas · ${revNome}`, link, login: email, senha: password,
+        intro: `${revNome} cadastrou a sua empresa no painel das telas. Por ele você monta o que passa nas suas TVs: imagens, vídeos, avisos, a hora e o clima.`,
+        linhas: [['Empresa', f.name], ['Plano', plano?.nome || plano?.name]], ...instrucoesCliente(link, { comRevenda: true }),
+        rodape: [revNome, rev.contact_email, rx.whatsapp].filter(Boolean).join(' · ') });
+      const enviado = await enviar({ para: email, assunto: m.assunto, texto: m.texto, html: m.html }).catch((e) => ({ enviado: false, motivo: e.message }));
+      res.locals.audit = `cadastrou o cliente final ${f.name}${enviado.enviado ? '; acesso enviado por e-mail' : ''}`;
+      res.status(201).json({ cliente: await clienteDto(novo), acesso: { link, login: email, senha: password }, email: { ...enviado, para: email } });
     } catch (err) {
       await db.run('DELETE FROM user_groups WHERE group_id IN (SELECT id FROM access_groups WHERE tenant_id = ?)', [id]);
       await db.run('DELETE FROM users WHERE tenant_id = ?', [id]);

@@ -25,6 +25,7 @@ import { cenasDemo, DESENHOS_IDS, DESENHO_NOMES } from './parceiros-cenas.js';
 import { fetchFeed } from './tvcorp-fontes.js';
 import { stationOf, RADIOS_FILE } from './radios.js';
 import { enviar, emailDeAcesso } from './email.js';
+import { instrucoesParceiro } from './email-instrucoes.js';
 
 const { fail } = T;
 const ah = (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next);
@@ -184,6 +185,8 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
       titulo: novo ? 'Seu acesso de parceiro DIGITAL ISP' : 'Sua nova senha de parceiro DIGITAL ISP',
       intro: novo ? 'Seu cadastro de parceiro comercial DIGITAL ISP está pronto. No painel você indica clientes, acompanha as comissões e abre a demonstração para os seus clientes.' : 'Uma nova senha provisória foi gerada para o seu acesso de parceiro.',
       linhas: novo ? [['Nome', p.nome], [tipoDoc, p.documento], ['Telefone', p.telefone], ['Chave PIX', p.pix_chave], ['Comissão padrão', p.comissao_padrao != null ? `${String(p.comissao_padrao).replace('.', ',')}%` : '']] : [],
+      // o cadastro novo leva o passo a passo e os links da demonstração e do controle (no endereço do site, https)
+      ...(novo ? instrucoesParceiro(painelUrl(req), (() => { const o = painelUrl(req).replace(/\/revenda\/$/, ''); return { demo: p.demo_token ? `${o}/revenda/demo/${p.demo_token}` : null, controle: p.controle_token ? `${o}/revenda/controle/${p.controle_token}` : null }; })()) : {}),
     });
     const r = await enviar({ para: p.email, assunto: m.assunto, texto: m.texto, html: m.html });
     return { ...r, para: p.email || null, link: painelUrl(req) };

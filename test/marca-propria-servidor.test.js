@@ -70,6 +70,8 @@ test('marca própria: o superadmin liga por conta; logo no painel e domínio pri
   const cli = await A.api('POST', '/api/revenda/clientes', { name: 'Loja Azul', contactEmail: 'dono@lojaazul.example.com', pessoa: 'pj', planoId: plano.data.id });
   assert.equal(cli.status, 201, JSON.stringify(cli.data));
   assert.match(cli.data.acesso.link, /\/c\/[a-z0-9-]+$/);
+  // o acesso vai por e-mail ao cliente (sem o envio configurado no teste: não sai, e a tela diz por quê; o cadastro fica)
+  assert.equal(cli.data.email.enviado, false); assert.equal(cli.data.email.para, 'dono@lojaazul.example.com'); assert.match(cli.data.email.motivo, /configurado/);
   assert.ok(!cli.data.acesso.link.includes('provmarca'), 'sem domínio ativo, o link segue no endereço da plataforma');
   const lc = await api(s.base)('POST', '/api/admin/login', { tenant: cli.data.cliente.slug, username: cli.data.acesso.login, password: cli.data.acesso.senha });
   assert.equal(lc.status, 200, JSON.stringify(lc.data));

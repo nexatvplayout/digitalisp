@@ -20,6 +20,7 @@ const TIPO_OK = (v) => (v === 'final' ? 'final' : 'revenda');
 import { contasComPrefeitura, ligarPrefeitura } from './prefeitura-contas.js';
 import { contasComMarca, ligarMarca } from './marca-contas.js'; // a marca própria (logo e domínio da conta), conta por conta
 import { enviar, emailDeAcesso } from './email.js';
+import { instrucoesRevenda, instrucoesCliente } from './email-instrucoes.js';
 import { aguardandoPagamento, bloquearAtePagar, liberacaoDe, mountLiberacao } from './liberacao.js'; // a conta nova "pelo sistema" aguarda a 1ª mensalidade // o acesso da revenda por e-mail (SMTP em Integrações)
 import { demoLigada, ligarDemo } from './demo-contas.js'; // os layouts de demonstração, só nas contas ligadas // o módulo Prefeitura, conta por conta
 
@@ -238,7 +239,9 @@ export function mountPlataforma(app) {
     // o acesso por e-mail (o login é o e-mail de contato): link, login e a senha provisória
     const m = emailDeAcesso({ nome: text(b.contactName, 80) || name, titulo: 'Seu acesso ao DIGITAL ISP', link, login: adminUsername, senha: adminPassword,
       intro: `O cadastro ${tipo === 'final' ? 'da sua empresa' : 'da sua revenda'} no DIGITAL ISP está pronto. Entre no painel para cadastrar as telas${tipo === 'final' ? '' : ' e os seus clientes'}.`,
-      linhas: [['Empresa', name], ['Documento', doc.document], ['Plano', plan.name]] });
+      linhas: [['Empresa', name], ['Documento', doc.document], ['Plano', plan.name]],
+      // o passo a passo e os links de cada um (server/email-instrucoes.js)
+      ...(tipo === 'final' ? instrucoesCliente(link, { origem: link.replace(/\/admin\/$/, '') }) : instrucoesRevenda(link)) });
     const email = { ...(await enviar({ para: contactEmail || (EMAIL.test(adminUsername) ? adminUsername : ''), assunto: m.assunto, texto: m.texto, html: m.html })), link };
     aud(res, id, `criou ${tipo === 'final' ? 'o usuário final' : 'a revenda'} ${slug} (plano ${plan.code}${b.marcaPropria === true ? ', com a marca própria' : ''}${email.enviado ? '; acesso enviado por e-mail' : ''}${cobranca?.enviada ? `; 1ª mensalidade (${cobranca.referencia}) enviada por e-mail com boleto e Pix` : ''})`);
     res.status(201).json({ email, cobranca,
