@@ -10,7 +10,8 @@ test('instruções: revenda, cliente direto, cliente da revenda e parceiro', () 
   assert.deepEqual(rv.links.map(([, u]) => u), ['https://painel.test/admin/', 'https://painel.test/admin/#guia', 'https://painel.test/admin/#tvcorp/instalar']);
   const cd = instrucoesCliente('https://painel.test/admin/', { origem: 'https://painel.test' });
   assert.ok(cd.passos.some((p) => /chave/.test(p)));
-  assert.ok(cd.links.some(([, u]) => u === 'https://painel.test/instaladores/tv-box.zip'), 'o cliente direto: o instalador da TV box');
+  assert.ok(!cd.links.some(([, u]) => /\.zip|\.apk|\/instalador/.test(u)), 'nenhum arquivo para baixar no e-mail: os instaladores ficam no painel');
+  assert.ok(cd.links.some(([, u]) => u === 'https://painel.test/admin/#tvcorp/instalar'), 'a tela dos aplicativos no painel');
   const cr = instrucoesCliente('https://revenda.test/c/padaria', { comRevenda: true });
   assert.deepEqual(cr.links, [['Entrar no painel', 'https://revenda.test/c/padaria']], 'o cliente da revenda: só a entrada com a marca dela');
   const pc = instrucoesParceiro('https://painel.test/revenda/', { demo: 'https://painel.test/revenda/demo/x', controle: 'https://painel.test/revenda/controle/y' });

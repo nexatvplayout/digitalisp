@@ -13,7 +13,7 @@
    Cada arquivo só é oferecido se o tamanho e o SHA-256 conferirem com o latest.json (conferido uma vez por mtime). */
 import fs from 'node:fs';
 import path from 'node:path';
-import { createHash } from 'node:crypto';
+import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { config } from './config.js';
 
 export const TV_DIR = process.env.TELAS_TV_DIR || path.join(config.root, 'server', 'assets', 'telas-tv'); // TELAS_TV_DIR: nos testes
@@ -88,6 +88,32 @@ export function createTvStore({ dir = TV_DIR } = {}) {
   return { latest, info, mount };
 }
 
+/*
+ * OS DOWNLOADS SÓ COM LOGIN (08/12): o antivírus (McAfee: "PUPs") marcava o site por oferecer APK e ZIP com scripts para
+ * baixar sem login. O APK do instalador e o ZIP da TV box só baixam com um LINK ASSINADO que vale 24 horas: o painel (com
+ * login) pede o link (GET /api/instaladores/links); o latest.json do instalador (que o próprio app usa para se atualizar)
+ * também sai com o link assinado. Sem o link, o endereço leva à página dos aplicativos do site. O app da TV
+ * (/telas/app/latest.apk) continua aberto: as TVs e as TV box baixam e se atualizam sem login.
+ */
+const LINK_MS = 24 * 3600_000;
+const segredoLink = () => config.sessionSecret || 'digitalisp-dev-sem-segredo';
+const assinaturaLink = (qual, exp) => createHmac('sha256', segredoLink()).update(`download:${qual}:${exp}`).digest('base64url').slice(0, 24);
+/** O token de download de um arquivo ('instalador' | 'tvbox'), que vale 24 h: "<expira em base 36>.<assinatura>". */
+export function tokenDownload(qual, agora = Date.now()) { const exp = (agora + LINK_MS).toString(36); return `${exp}.${assinaturaLink(qual, exp)}`; }
+/** O token vale para este arquivo e ainda não venceu? */
+export function tokenValido(qual, t, agora = Date.now()) {
+  const m = /^([0-9a-z]{6,12})\.([A-Za-z0-9_-]{24})$/.exec(String(t || ''));
+  if (!m || parseInt(m[1], 36) < agora) return false;
+  const a = Buffer.from(assinaturaLink(qual, m[1])); const b = Buffer.from(m[2]);
+  return a.length === b.length && timingSafeEqual(a, b);
+}
+/** Sem o token: quem abriu no navegador vai para os aplicativos do site (onde diz que o instalador fica no painel). */
+const semLink = (res) => res.set('Cache-Control', 'no-store').redirect(302, '/#aplicativos');
+/** Os links assinados para o painel mostrar (o APK do instalador e o ZIP da TV box). */
+export function linksAssinados(b) {
+  return { instalador: `${base(b)}/instalador/latest.apk?t=${tokenDownload('instalador')}`, tvbox: `${base(b)}/instaladores/tv-box.zip?t=${tokenDownload('tvbox')}` };
+}
+
 /** O APK do instalador pelo celular. */
 export function createInstaladorStore({ dir = INSTALADOR_DIR } = {}) {
   const cache = new Map();
@@ -99,7 +125,7 @@ export function createInstaladorStore({ dir = INSTALADOR_DIR } = {}) {
   }
   function info(b) {
     const l = latest();
-    return l ? { versionCode: l.versionCode, versionName: l.versionName, sha256: l.sha256, bytes: l.bytes, url: `${base(b)}/instalador/latest.apk?v=${l.versionCode}` } : null;
+    return l ? { versionCode: l.versionCode, versionName: l.versionName, sha256: l.sha256, bytes: l.bytes, url: `${base(b)}/instalador/latest.apk?v=${l.versionCode}&t=${tokenDownload('instalador')}` } : null;
   }
   function mount(app, { publicUrl }) {
     app.get('/instalador/latest.json', (req, res) => {
@@ -109,23 +135,19 @@ export function createInstaladorStore({ dir = INSTALADOR_DIR } = {}) {
       res.json(i);
     });
     const apk = (req, res) => {
+      if (!tokenValido('instalador', req.query.t)) return semLink(res);
       const l = latest();
       if (!l) return res.status(404).json({ error: 'O instalador ainda não foi publicado neste servidor.' });
       res.set('Content-Type', 'application/vnd.android.package-archive');
       res.set('Content-Disposition', `attachment; filename="DIGITAL-ISP-Instalador-${l.versionName || l.versionCode}.apk"`);
-      res.set('Cache-Control', 'public, max-age=300');
+      res.set('Cache-Control', 'private, no-store');
       res.set('ETag', `"${l.sha256}"`);
       res.sendFile(l.arquivo);
     };
     app.get('/instalador/latest.apk', apk);
     // o instalador pelo computador (Fire TV e TV box Android, pelo cabo USB ou pela rede): o script baixa sempre o APK mais novo
-    app.get('/instaladores/tv-box.zip', (req, res) => { res.set('Cache-Control', 'public, max-age=300'); res.download(path.join(INSTALADORES_DIR, 'DIGITAL-ISP-Instalador-TV-box.zip'), 'DIGITAL-ISP-Instalador-TV-box.zip', (e) => { if (e && !res.headersSent) res.status(404).json({ error: 'Instalador não disponível.' }); }); });
-    app.get(['/instalador', '/instalador/'], (req, res) => {
-      res.set('Cache-Control', 'no-cache');
-      const l = latest();
-      if (!l) return res.status(404).json({ error: 'O instalador ainda não foi publicado neste servidor.' });
-      res.redirect(302, `/instalador/latest.apk?v=${l.versionCode}`);
-    });
-  }
+    app.get('/instaladores/tv-box.zip', (req, res) => { if (!tokenValido('tvbox', req.query.t)) return semLink(res); res.set('Cache-Control', 'private, no-store'); res.download(path.join(INSTALADORES_DIR, 'DIGITAL-ISP-Instalador-TV-box.zip'), 'DIGITAL-ISP-Instalador-TV-box.zip', (e) => { if (e && !res.headersSent) res.status(404).json({ error: 'Instalador não disponível.' }); }); });
+    // o endereço curto que o site divulgava: agora leva aos aplicativos (o instalador fica no painel, com login)
+    app.get(['/instalador', '/instalador/'], (req, res) => semLink(res));  }
   return { latest, info, mount };
 }

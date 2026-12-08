@@ -46,6 +46,7 @@ import { prepareMediaImage } from './tvcorp-midia.js'; // a foto da notícia em 
 import { forecast as weatherForecast } from './weather.js'; // o clima das telas (Open-Meteo/INMET, com cache e cota)
 import { sitePlans } from './site-planos.js'; // os planos ativos e públicos no site (GET /api/site/planos)
 import { mountAssinatura } from './assinatura.js'; // a assinatura pelo site (POST /api/site/assinar)
+import { linksAssinados } from './telas-tv.js'; // os links assinados dos instaladores (só com login)
 import { mountCompraTelas } from './compra-telas.js'; // comprar mais telas pelo painel (/api/minhas-telas)
 import { demoLigada } from './demo-contas.js';
 import { layoutDoRodizio, lerRodizio, salvarRodizio, lerLink, novoLink, desligarLink, contaDoLink } from './tvcorp-demo-rodizio.js';
@@ -114,6 +115,8 @@ app.get('/api/site/planos', ah(async (_req, res) => res.set('Cache-Control', 'pu
 mountAssinatura(app, { ah, auditar: (x) => access.audit(x) });
 // a compra de mais telas pelo painel do assinante do plano por tela (server/compra-telas.js)
 mountCompraTelas(app, { signedIn, ah });
+// os downloads dos instaladores só com login: o painel pede os links assinados (valem 24 h; server/telas-tv.js)
+app.get('/api/instaladores/links', signedIn, (req, res) => res.set('Cache-Control', 'no-store').json(linksAssinados(config.platform.publicUrl || `${req.protocol}://${req.get('host')}`)));
 app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round((Date.now() - bootedAt) / 1000) }));
 app.get('/readyz', ah(async (_req, res) => { await db.get('SELECT 1 AS ok'); res.json({ ok: true }); }));
 

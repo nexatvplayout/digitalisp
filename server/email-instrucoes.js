@@ -39,11 +39,11 @@ export function instrucoesCliente(link, { comRevenda = false, origem = '' } = {}
     'Na tela, escolha o layout e a playlist (ou use a Grade para horários). Pronto: a TV já mostra o conteúdo.',
   ];
   if (comRevenda) return { passos, links: [['Entrar no painel', link]] };
-  const p = base(link); const o = base(origem);
+  const p = base(link);
+  // os instaladores (APK e ZIP) só baixam pelo painel, com login (08/12): o e-mail leva à tela dos aplicativos
   return {
     passos,
-    links: [['Entrar no painel', `${p}/`], ['Primeiros passos (guia na tela)', `${p}/#guia`], ['Como instalar o app nas TVs', `${p}/#tvcorp/instalar`],
-      ...(o ? [['Instalador para TV box (pelo computador)', `${o}/instaladores/tv-box.zip`]] : [])],
+    links: [['Entrar no painel', `${p}/`], ['Primeiros passos (guia na tela)', `${p}/#guia`], ['Aplicativos e instaladores (no painel)', `${p}/#tvcorp/instalar`]],
   };
 }
 

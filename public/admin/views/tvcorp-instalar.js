@@ -2,7 +2,7 @@
 // passo a passo. As versões vêm do próprio servidor na hora (/telas/app, /telas/tv e /instalador latest.json): quando sai
 // uma versão nova, ela aparece aqui sozinha, e os aparelhos já instalados se atualizam sozinhos.
 import { el, put, label, note, btn, btns } from './tvcorp-base.js';
-import { copyText } from '../lib.js';
+import { copyText, api } from '../lib.js';
 import { qrSvg } from '../../shared/telas-previa.js';
 import { newKey } from './tvcorp-telas.js';
 
@@ -34,7 +34,8 @@ function categoria({ titulo, versao, arquivos, passos, aviso }) {
 
 export default async function paintInstalar(box, ctx) {
   put(box, note('Carregando os aplicativos…'));
-  const [app, tv, inst] = await Promise.all([lerJson('/telas/app/latest.json'), lerJson('/telas/tv/latest.json'), lerJson('/instalador/latest.json')]);
+  // o APK do instalador e o ZIP da TV box só baixam com o link assinado (24 h) que o servidor dá a quem entrou (08/12)
+  const [app, tv, inst, L] = await Promise.all([lerJson('/telas/app/latest.json'), lerJson('/telas/tv/latest.json'), lerJson('/instalador/latest.json'), api('/api/instaladores/links').catch(() => ({}))]);
   const B = base();
   put(box,
     note('Todos os aplicativos do DIGITAL ISP, sempre na última versão publicada. Quando sai uma versão nova, ela aparece aqui sozinha, e as telas já instaladas se atualizam sozinhas.'),
@@ -44,7 +45,7 @@ export default async function paintInstalar(box, ctx) {
       versao: app?.versionName || app?.versionCode || null,
       arquivos: [
         { nome: 'Aplicativo DIGITAL ISP (APK)', url: apkUrl(), desc: `Para TV box com Android 7 ou mais novo e Fire TV. ${mb(app?.bytes)}`.trim(), qr: true },
-        { nome: 'Instalador pelo computador (Windows)', url: `${B}/instaladores/tv-box.zip`, desc: 'Instala no Fire TV ou na TV box ligada ao computador pelo cabo USB, ou pela rede. Baixa sozinho a versão mais nova do app.' },
+        { nome: 'Instalador pelo computador (Windows)', url: L.tvbox || `${B}/instaladores/tv-box.zip`, desc: 'Instala no Fire TV ou na TV box ligada ao computador pelo cabo USB, ou pela rede. Baixa sozinho a versão mais nova do app.' },
       ],
       passos: [
         'Gere a chave aqui no painel (Telas → + TV box) e anote: vale 24 horas, para uma tela.',
@@ -74,7 +75,7 @@ export default async function paintInstalar(box, ctx) {
       versao: tv?.tizen?.version || null,
       arquivos: [
         { nome: 'Aplicativo DIGITAL ISP para Samsung (.wgt)', url: `${B}/telas/tv/latest.wgt`, desc: `Pacote assinado. ${mb(tv?.tizen?.bytes)}`.trim() },
-        { nome: 'Instalador pelo celular (Android)', url: `${B}/instalador/latest.apk`, desc: 'Instala o app na TV pela rede, do celular do técnico.', qr: true },
+        { nome: 'Instalador pelo celular (Android)', url: L.instalador || `${B}/instalador/latest.apk`, desc: 'Instala o app na TV pela rede, do celular do técnico.', qr: true },
       ],
       passos: [
         'Na TV, ligue o modo desenvolvedor (Apps → digite 1 2 3 4 5) e informe o IP do celular com o instalador.',
@@ -88,7 +89,7 @@ export default async function paintInstalar(box, ctx) {
       versao: tv?.webos?.version || null,
       arquivos: [
         { nome: 'Aplicativo DIGITAL ISP para LG (.ipk)', url: `${B}/telas/tv/latest.ipk`, desc: mb(tv?.webos?.bytes) },
-        { nome: 'Instalador pelo celular (Android)', url: `${B}/instalador/latest.apk`, desc: 'Instala o app na TV pela rede, do celular do técnico.', qr: true },
+        { nome: 'Instalador pelo celular (Android)', url: L.instalador || `${B}/instalador/latest.apk`, desc: 'Instala o app na TV pela rede, do celular do técnico.', qr: true },
       ],
       passos: [
         'Na TV, instale o Developer Mode pela loja da LG, entre com a conta de desenvolvedor e ligue o Key Server.',
@@ -99,7 +100,7 @@ export default async function paintInstalar(box, ctx) {
     categoria({
       titulo: 'Celular do técnico',
       versao: inst?.versionName || inst?.versionCode || null,
-      arquivos: [{ nome: 'Instalador DIGITAL ISP (Android)', url: `${B}/instalador/latest.apk`, desc: `Instala o app nas TVs Samsung e LG pela rede. ${mb(inst?.bytes)}`.trim(), qr: true }],
+      arquivos: [{ nome: 'Instalador DIGITAL ISP (Android)', url: L.instalador || `${B}/instalador/latest.apk`, desc: `Instala o app nas TVs Samsung e LG pela rede. ${mb(inst?.bytes)}`.trim(), qr: true }],
       passos: ['Leia o QR code com o celular, baixe e instale (permita instalar desta origem, se o Android pedir).'],
     }));
 }

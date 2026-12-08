@@ -77,15 +77,22 @@ test('instalador: latest.json, o APK e o atalho /instalador', async () => {
   fs.writeFileSync(path.join(dir, 'latest.json'), JSON.stringify({ versionCode: 2, versionName: '0.2.0', file: 'DIGITAL-ISP-Instalador.apk', sha256: sha(apk), bytes: apk.length }));
   const s = await servidor([createInstaladorStore({ dir })]);
   try {
+    // o latest.json (o próprio app se atualiza por ele) sai com o link assinado; só com ele o APK baixa (08/12: o antivírus
+    // marcava o site por oferecer APK sem login); o atalho /instalador leva aos aplicativos do site
     const j = await (await fetch(`${s.base}/instalador/latest.json`)).json();
-    assert.deepEqual(j, { versionCode: 2, versionName: '0.2.0', sha256: sha(apk), bytes: apk.length, url: 'https://www.exemplo.test/instalador/latest.apk?v=2' });
-    const r = await fetch(`${s.base}/instalador/latest.apk`);
+    assert.match(j.url, /^https:\/\/www\.exemplo\.test\/instalador\/latest\.apk\?v=2&t=[0-9a-z]+\.[A-Za-z0-9_-]{24}$/);
+    assert.deepEqual({ ...j, url: null }, { versionCode: 2, versionName: '0.2.0', sha256: sha(apk), bytes: apk.length, url: null });
+    const t = new URL(j.url).searchParams.get('t');
+    const r = await fetch(`${s.base}/instalador/latest.apk?t=${t}`);
     assert.equal(r.headers.get('content-type'), 'application/vnd.android.package-archive');
     assert.match(r.headers.get('content-disposition'), /DIGITAL-ISP-Instalador-0\.2\.0\.apk/);
     assert.equal(sha(Buffer.from(await r.arrayBuffer())), sha(apk));
-    const atalho = await fetch(`${s.base}/instalador`, { redirect: 'manual' });
-    assert.equal(atalho.status, 302);
-    assert.equal(atalho.headers.get('location'), '/instalador/latest.apk?v=2');
+    for (const u of ['/instalador/latest.apk', `/instalador/latest.apk?t=${t.slice(0, -1)}x`, `/instaladores/tv-box.zip?t=${t}`, '/instalador']) {
+      const sem = await fetch(`${s.base}${u}`, { redirect: 'manual' });
+      assert.equal(sem.status, 302, u); assert.equal(sem.headers.get('location'), '/#aplicativos', `${u}: sem o link assinado, leva aos aplicativos`);
+    }
+    const { tokenValido, tokenDownload } = await import('../server/telas-tv.js');
+    assert.equal(tokenValido('instalador', tokenDownload('instalador', Date.now() - 25 * 3600_000)), false, 'vencido depois de 24 h');
   } finally {
     await s.fechar();
   }
