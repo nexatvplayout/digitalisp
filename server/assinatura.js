@@ -1,0 +1,98 @@
+// DIGITAL ISP · a ASSINATURA pelo site (07/12): o visitante escolhe um plano do site (www.digitalisp.com.br/#planos), preenche
+// a empresa, o CPF/CNPJ, o e-mail e o WhatsApp, e é levado à fatura do Asaas (Pix, boleto ou cartão) da 1ª mensalidade.
+//   POST /api/site/assinar  { plano, empresa, responsavel, documento, email, whatsapp }  -> { pagarEm, referencia, valorCents }
+// A conta nasce como no cadastro do superadmin com a cobrança "pelo sistema" (server/plataforma.js): suspensa até o pagamento
+// (server/liberacao.js). Quando o Asaas confirma, a liberação ativa a conta e manda por e-mail o login, a senha provisória e o
+// passo a passo (server/email-instrucoes.js). O plano de 1 tela vira usuário final (CPF ou CNPJ); os outros, revenda (CNPJ).
+// Sem a cobrança no Asaas (não configurado, recusou), o cadastro é desfeito e a página pede para falar pelo WhatsApp.
+import { randomBytes } from 'node:crypto';
+import { db } from './db.js';
+import * as T from './tenancy.js';
+import * as access from './auth.js';
+import { USERNAME_RE } from './authcore.js';
+import { saveExtras, primeiraCobranca } from './revendas.js';
+import { setTipoTopo } from './contas.js';
+import { bloquearAtePagar } from './liberacao.js';
+import { hiddenCodes } from './site-planos.js';
+import { clientIp } from './clientip.js';
+import { createLimiter } from './ratelimit.js';
+
+const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
+const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+const fail = (status, message) => Object.assign(new Error(message), { status });
+const senhaNova = () => { const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...randomBytes(16)].map((b) => abc[b % abc.length]).join(''); };
+
+/** O dia do vencimento da 1ª mensalidade: daqui a 3 dias (1 a 28; passou do 28, cai no começo do mês seguinte). */
+export function diaDoVencimento(agora = Date.now()) {
+  const d = new Date(agora - 3 * 3600_000).getUTCDate(); // a data em Brasília
+  return ((d + 3 - 1) % 28) + 1;
+}
+
+async function slugLivre(base) {
+  let slug = T.slugify(base) || 'cliente';
+  if (slug.length < 2) slug = `${slug}-1`;
+  for (let i = 1; await db.get('SELECT id FROM tenants WHERE slug = ?', [slug]); i++) slug = `${(T.slugify(base) || 'cliente').slice(0, 36)}-${i + 1}`;
+  return slug;
+}
+
+async function desfazer(id) {
+  await db.run('DELETE FROM isp_conta_liberacao WHERE tenant_id = ?', [id]).catch(() => {});
+  await db.run('DELETE FROM isp_asaas_cobranca WHERE fatura_id IN (SELECT id FROM isp_faturas WHERE tenant_id = ?)', [id]).catch(() => {});
+  await db.run('DELETE FROM isp_faturas WHERE tenant_id = ?', [id]).catch(() => {});
+  await db.run('DELETE FROM user_groups WHERE group_id IN (SELECT id FROM access_groups WHERE tenant_id = ?)', [id]);
+  await db.run('DELETE FROM users WHERE tenant_id = ?', [id]);
+  await db.run('DELETE FROM access_groups WHERE tenant_id = ?', [id]);
+  await db.run('DELETE FROM isp_revenda WHERE tenant_id = ?', [id]);
+  await db.run('DELETE FROM isp_conta WHERE tenant_id = ?', [id]);
+  await db.run('DELETE FROM tenants WHERE id = ?', [id]);
+  T.invalidateTenants();
+}
+
+export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = async () => {} } = {}) {
+  // freio por IP: 5 assinaturas por hora (a página só manda quando a pessoa confirma)
+  const freio = createLimiter({ windowMs: 3600_000, max: 5, maxKeys: 50_000, now });
+  app.post('/api/site/assinar', ah(async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+    const b = req.body || {};
+    if (text(b.site, 200)) throw fail(400, 'Pedido inválido.'); // o campo escondido que só robô preenche
+    const plan = await T.getPlanByCode(text(b.plano, 40));
+    if (!plan || !plan.active || plan.code === T.UNLIMITED_PLAN || (await hiddenCodes()).has(plan.code) || !(plan.priceCents > 0)) throw fail(400, 'Escolha um dos planos do site.');
+    const tipo = plan.limits?.telas != null && plan.limits.telas <= 1 ? 'final' : 'revenda';
+    const name = text(b.empresa, 80);
+    if (name.length < 2) throw fail(400, 'Informe o nome da empresa.');
+    const responsavel = text(b.responsavel, 80);
+    if (responsavel.length < 2) throw fail(400, 'Informe o nome do responsável.');
+    const doc = T.cleanDocument(b.documento);
+    if (tipo === 'revenda' && doc.document_type !== 'cnpj') throw fail(400, 'Para este plano, informe o CNPJ da empresa.');
+    if (!doc.document_type) throw fail(400, 'Informe o CPF ou o CNPJ.');
+    const email = text(b.email, 120).toLowerCase();
+    if (!EMAIL.test(email) || !USERNAME_RE.test(email)) throw fail(400, 'Informe um e-mail válido: ele é o seu login.');
+    if (await db.get('SELECT id FROM users WHERE username = ?', [email]) || await db.get('SELECT id FROM tenants WHERE lower(contact_email) = ?', [email])) {
+      throw fail(409, 'Este e-mail já tem cadastro. Entre no painel ou fale com a gente pelo WhatsApp.');
+    }
+    const whats = String(b.whatsapp || '').replace(/\D/g, '');
+    if (whats.length < 10 || whats.length > 13) throw fail(400, 'Informe o WhatsApp com DDD.');
+    // o freio conta só o que vai criar uma conta (o erro de digitação não gasta)
+    if (!freio.hit(String(clientIp(req) || ''))) throw fail(429, 'Muitas tentativas deste endereço. Aguarde um pouco ou fale com a gente pelo WhatsApp.');
+
+    const id = await T.insertTenant({ slug: await slugLivre(name), name, status: 'active', plan_id: plan.id, contact_name: responsavel, contact_email: email,
+      notes: 'Assinatura pelo site', ...doc, phone: T.cleanPhone(whats), address: null, trial_ends_at: null });
+    let cobranca = null;
+    try {
+      await saveExtras(id, { responsavel, whatsapp: whats, cobranca: { modo: 'sistema', diaVencimento: diaDoVencimento(now()) } });
+      if (tipo === 'final') await setTipoTopo(id, 'final');
+      const grupo = await access.createTenantGroups(id);
+      await access.createUser({ username: email, name: responsavel, password: senhaNova(), mustChange: true, groupIds: [grupo] }, id);
+      cobranca = await primeiraCobranca(id, 'site');
+      if (!cobranca?.gerada) throw fail(503, 'Não conseguimos gerar a cobrança agora. Fale com a gente pelo WhatsApp que a gente finaliza com você.');
+      await bloquearAtePagar(id, cobranca.faturaId);
+    } catch (err) {
+      await desfazer(id);
+      if (err.status) throw err;
+      throw fail(503, 'Não conseguimos concluir agora. Fale com a gente pelo WhatsApp que a gente finaliza com você.');
+    }
+    const c = await db.get('SELECT invoice_url, boleto_url FROM isp_asaas_cobranca WHERE fatura_id = ?', [cobranca.faturaId]);
+    await auditar({ userId: null, username: 'site', action: 'assinatura pelo site', detail: `${name} (${tipo === 'final' ? 'usuário final' : 'revenda'}, plano ${plan.code}); aguardando o pagamento da 1ª mensalidade (${cobranca.referencia})`, status: 201, ip: clientIp(req), tenantId: id }).catch(() => {});
+    res.status(201).json({ pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name });
+  }));
+}

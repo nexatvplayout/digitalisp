@@ -513,9 +513,9 @@
 
 <section class="secao secao-clara" id="planos" aria-labelledby="t-planos">
   <div class="largura">
-    <h2 id="t-planos">Planos para a revenda</h2>
-    <p class="lead">Escolha o plano pelo número de telas que você vai vender. Os seus clientes você cobra do seu jeito, com a sua marca.</p>
-    <div class="carrossel" role="region" aria-roledescription="carrossel" aria-label="Planos para a revenda">
+    <h2 id="t-planos">Planos</h2>
+    <p class="lead">Para a sua empresa, o plano de 1 tela. Para revender, escolha pelo número de telas que você vai vender: os seus clientes você cobra do seu jeito, com a sua marca. Assine aqui mesmo e pague por Pix, boleto ou cartão.</p>
+    <div class="carrossel" role="region" aria-roledescription="carrossel" aria-label="Planos">
       <button class="carrossel-seta carrossel-ant" type="button" aria-label="Planos anteriores" hidden>‹</button>
       <div class="planos" id="lista-planos" tabindex="0" aria-live="polite">
         <p class="planos-aviso">Carregando os planos…</p>
@@ -630,6 +630,9 @@
       lista.replaceChildren.apply(lista, planos.map(function (p, i) {
         var c = mk('article', 'cartao plano' + (i === maior ? ' plano-destaque' : ''));
         if (i === maior) c.appendChild(mk('span', 'plano-selo', 'Mais escolhido'));
+        // para quem é: o plano de 1 tela é da empresa (usuário final); os outros são para revenda (07/12)
+        var revenda = !(p.limits && p.limits.telas != null && p.limits.telas <= 1);
+        c.appendChild(mk('span', 'plano-publico' + (revenda ? ' plano-publico-revenda' : ''), revenda ? 'Para revenda' : 'Para a sua empresa'));
         c.appendChild(mk('h3', '', p.name));
         var preco = mk('p', 'plano-preco');
         if (p.priceCents > 0) { preco.appendChild(mk('b', '', reais(p.priceCents))); preco.appendChild(mk('span', '', p.interval === 'year' ? ' por ano' : ' por mês')); }
@@ -644,11 +647,15 @@
         if (p.priceCents > 0 && p.limits && p.limits.telas) ul.appendChild(mk('li', 'plano-porTela', 'Cada tela sai a ' + reais(Math.round(p.priceCents / p.limits.telas))));
         (p.modules || []).forEach(function (m) { if (comum.indexOf(m) < 0) ul.appendChild(mk('li', '', m)); });
         c.appendChild(ul);
-        var a = mk('a', 'botao plano-botao' + (i === maior ? '' : ' plano-botao-sec'), 'Quero este plano');
-        a.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Olá! Quero saber mais sobre o plano ' + p.name + ' do DIGITAL ISP.');
-        a.target = '_blank'; a.rel = 'noopener';
-        a.setAttribute('aria-label', 'Quero o plano ' + p.name + ' (abre o WhatsApp em nova aba)');
+        // assinar pelo site (a fatura do Asaas da 1ª mensalidade); o WhatsApp fica para as dúvidas
+        var a = mk('a', 'botao plano-botao' + (i === maior ? '' : ' plano-botao-sec'), p.priceCents > 0 ? 'Assinar agora' : 'Quero este plano');
+        a.href = p.priceCents > 0 ? '/assinar.html?plano=' + encodeURIComponent(p.code) : 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Olá! Quero saber mais sobre o plano ' + p.name + ' do DIGITAL ISP.');
+        a.setAttribute('aria-label', (p.priceCents > 0 ? 'Assinar o plano ' : 'Quero o plano ') + p.name);
         c.appendChild(a);
+        var w = mk('a', 'plano-duvida', 'Tirar dúvidas no WhatsApp');
+        w.href = 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Olá! Tenho uma dúvida sobre o plano ' + p.name + ' do DIGITAL ISP.');
+        w.target = '_blank'; w.rel = 'noopener';
+        c.appendChild(w);
         return c;
       }));
       carrossel();

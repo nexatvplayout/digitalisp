@@ -1,0 +1,116 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Assinar · DIGITAL ISP</title>
+<meta name="robots" content="noindex">
+<meta name="theme-color" content="#0A2150">
+<link rel="icon" href="/favicon.svg" type="image/svg+xml">
+<link rel="stylesheet" href="/estilo.css">
+<!-- DIGITAL ISP: a assinatura pelo site (07/12). ?plano=<código> vem do cartão do plano em /#planos. A página manda os dados para
+     POST /api/site/assinar (server/assinatura.js) e leva à fatura do Asaas da 1ª mensalidade (Pix, boleto ou cartão). -->
+<style>
+  body { background: var(--fundo-claro); }
+  .as-topo { background: var(--marinho); padding: 16px 0; }
+  .as-topo img { height: 34px; width: auto; }
+  .as-caixa { max-width: 560px; margin: 32px auto 48px; background: #fff; border: 1px solid var(--borda); border-radius: var(--raio); box-shadow: var(--sombra); padding: 28px 26px; }
+  .as-plano { background: var(--fundo-claro); border-radius: 10px; padding: 14px 16px; margin: 0 0 20px; }
+  .as-plano b { color: var(--marinho); font-size: 1.15rem; }
+  .as-plano p { margin: 4px 0 0; color: var(--texto-suave); font-size: .95rem; }
+  .as-campo { display: grid; gap: 4px; margin: 0 0 14px; font-weight: 600; font-size: .95rem; color: var(--marinho); }
+  .as-campo input, .as-campo select { font: inherit; font-weight: 400; padding: 11px 12px; border: 1px solid var(--borda); border-radius: 10px; color: var(--texto); background: #fff; }
+  .as-campo small { font-weight: 400; color: var(--texto-suave); }
+  .as-esconde { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
+  .as-botao { width: 100%; justify-content: center; font-size: 1.05rem; padding: 14px 18px; margin-top: 6px; }
+  .as-botao[disabled] { opacity: .6; cursor: wait; }
+  .as-erro { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; }
+  .as-nota { color: var(--texto-suave); font-size: .9rem; margin: 16px 0 0; }
+  .as-ok { text-align: center; }
+  .as-ok h1 { color: var(--marinho); font-size: 1.6rem; }
+</style>
+</head>
+<body>
+<header class="as-topo"><div class="largura"><a href="/"><img src="/img/logo-horizontal-fundo-escuro.svg" alt="DIGITAL ISP"></a></div></header>
+<main class="largura">
+  <div class="as-caixa" id="caixa">
+    <h1 style="color:var(--marinho);font-size:1.6rem">Assinar o DIGITAL ISP</h1>
+    <div class="as-plano" id="plano"><b>Carregando o plano…</b></div>
+    <div class="as-erro" id="erro" hidden role="alert"></div>
+    <form id="form" novalidate>
+      <label class="as-campo">Plano<select id="f-plano" name="plano" required></select></label>
+      <label class="as-campo">Nome da empresa<input name="empresa" required maxlength="80" autocomplete="organization"></label>
+      <label class="as-campo">Seu nome (responsável)<input name="responsavel" required maxlength="80" autocomplete="name"></label>
+      <label class="as-campo"><span id="rotulo-doc">CPF ou CNPJ</span><input name="documento" required maxlength="18" inputmode="numeric" autocomplete="off"></label>
+      <label class="as-campo">E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"><small>Ele será o seu login. O acesso chega neste e-mail assim que o pagamento for confirmado.</small></label>
+      <label class="as-campo">WhatsApp com DDD<input name="whatsapp" required maxlength="16" inputmode="tel" autocomplete="tel" placeholder="(11) 98888-7777"></label>
+      <label class="as-esconde" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
+      <button class="botao as-botao" type="submit" id="enviar">Ir para o pagamento</button>
+      <p class="as-nota">Você vai para a página segura do Asaas para pagar a 1ª mensalidade por Pix, boleto ou cartão. Assim que o pagamento for confirmado, o acesso ao painel chega por e-mail com o passo a passo.</p>
+    </form>
+  </div>
+</main>
+<script>
+(function () {
+  'use strict';
+  var WHATSAPP = '5521999089151';
+  var q = new URLSearchParams(location.search);
+  var $ = function (id) { return document.getElementById(id); };
+  var form = $('form'), sel = $('f-plano'), erro = $('erro'), planos = [];
+  var reais = function (c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
+  var whats = function (t) { return 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(t); };
+  function mostrarErro(t) {
+    erro.replaceChildren(document.createTextNode(t + ' '));
+    var a = document.createElement('a'); a.href = whats('Olá! Quero assinar o DIGITAL ISP e tive um problema na página de assinatura.'); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Falar pelo WhatsApp';
+    erro.appendChild(a); erro.hidden = false; erro.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }
+  function pintarPlano() {
+    var p = planos.filter(function (x) { return x.code === sel.value; })[0];
+    var box = $('plano'); box.replaceChildren();
+    if (!p) return;
+    var b = document.createElement('b'); b.textContent = p.name + ' · ' + reais(p.priceCents) + (p.interval === 'year' ? ' por ano' : ' por mês'); box.appendChild(b);
+    var t = p.limits && p.limits.telas; var d = document.createElement('p');
+    d.textContent = (t ? 'Até ' + t + (t === 1 ? ' tela' : ' telas') : 'Telas ilimitadas') + (p.description ? '. ' + p.description.replace(/\.$/, '') + '.' : '.');
+    box.appendChild(d);
+    $('rotulo-doc').textContent = t != null && t <= 1 ? 'CPF ou CNPJ' : 'CNPJ da empresa';
+  }
+  fetch('/api/site/planos', { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
+    planos = (d.plans || []).filter(function (p) { return p.priceCents > 0; });
+    sel.replaceChildren.apply(sel, planos.map(function (p) { var o = document.createElement('option'); o.value = p.code; o.textContent = p.name + ' · ' + reais(p.priceCents) + '/mês'; return o; }));
+    if (q.get('plano') && planos.some(function (p) { return p.code === q.get('plano'); })) sel.value = q.get('plano');
+    pintarPlano();
+  }).catch(function () { mostrarErro('Não deu para carregar os planos agora.'); });
+  sel.addEventListener('change', pintarPlano);
+  // as máscaras do documento e do WhatsApp (só os dígitos vão para o servidor, que confere de novo)
+  form.documento.addEventListener('input', function () {
+    var v = this.value.replace(/\D/g, '').slice(0, 14);
+    this.value = v.length <= 11 ? v.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
+      : v.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+  });
+  form.whatsapp.addEventListener('input', function () {
+    var v = this.value.replace(/\D/g, '').slice(0, 11);
+    this.value = v.length > 10 ? v.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : v.replace(/^(\d{2})(\d{0,4})(\d{0,4}).*/, '($1) $2-$3').replace(/-$/, '');
+  });
+  form.addEventListener('submit', function (e) {
+    e.preventDefault(); erro.hidden = true;
+    var f = form, dados = { plano: sel.value, empresa: f.empresa.value, responsavel: f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value };
+    if (!dados.empresa.trim() || !dados.responsavel.trim() || !dados.documento.trim() || !dados.email.trim() || !dados.whatsapp.trim()) { mostrarErro('Preencha todos os campos.'); return; }
+    var bt = $('enviar'); bt.disabled = true; bt.textContent = 'Gerando a cobrança…';
+    fetch('/api/site/assinar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(dados) })
+      .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
+      .then(function (x) {
+        if (!x.ok) throw new Error(x.j.error || 'Não deu para concluir agora.');
+        var caixa = $('caixa'); caixa.replaceChildren(); caixa.classList.add('as-ok');
+        var h = document.createElement('h1'); h.textContent = 'Quase lá!'; caixa.appendChild(h);
+        var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + reais(x.j.valorCents) + ') foi gerada. Pague por Pix, boleto ou cartão na página do Asaas. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
+        if (x.j.pagarEm) {
+          var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = x.j.pagarEm; a.textContent = 'Pagar agora'; caixa.appendChild(a);
+          setTimeout(function () { location.href = x.j.pagarEm; }, 1500);
+        } else { var p2 = document.createElement('p'); p2.textContent = 'O link de pagamento também foi enviado para o seu e-mail.'; caixa.appendChild(p2); }
+      })
+      .catch(function (ex) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; mostrarErro(ex.message); });
+  });
+})();
+</script>
+</body>
+</html>

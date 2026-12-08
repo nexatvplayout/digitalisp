@@ -45,6 +45,7 @@ import { createNewsImages } from './noticias-img.js'; // a cópia da foto de cad
 import { prepareMediaImage } from './tvcorp-midia.js'; // a foto da notícia em WebP vira JPEG
 import { forecast as weatherForecast } from './weather.js'; // o clima das telas (Open-Meteo/INMET, com cache e cota)
 import { sitePlans } from './site-planos.js'; // os planos ativos e públicos no site (GET /api/site/planos)
+import { mountAssinatura } from './assinatura.js'; // a assinatura pelo site (POST /api/site/assinar)
 import { demoLigada } from './demo-contas.js';
 import { layoutDoRodizio, lerRodizio, salvarRodizio, lerLink, novoLink, desligarLink, contaDoLink } from './tvcorp-demo-rodizio.js';
 import { youtubeUrl } from '../public/shared/youtube.js'; // o canal do YouTube no link público da demonstração // o rodízio de DEMONSTRAÇÃO na aba Telas // os layouts de demonstração, só nas contas ligadas
@@ -108,6 +109,8 @@ const pkgVersion = (() => { try { return JSON.parse(fs.readFileSync(path.join(co
 const VERSAO = (() => { try { const [n, commit, em] = fs.readFileSync(path.join(config.root, 'VERSAO'), 'utf8').trim().split('|'); return { numero: `${pkgVersion.split('.').slice(0, 2).join('.')}.${n}`, commit, em }; } catch { return { numero: `${pkgVersion} (local)`, commit: null, em: new Date(bootedAt).toISOString() }; } })();
 app.get('/api/versao', (_req, res) => res.set('Cache-Control', 'no-cache').json(VERSAO));
 app.get('/api/site/planos', ah(async (_req, res) => res.set('Cache-Control', 'public, max-age=60').json({ plans: await sitePlans() })));
+// a assinatura pelo site: a conta nasce aguardando a 1ª mensalidade no Asaas e o visitante vai para a fatura (server/assinatura.js)
+mountAssinatura(app, { ah, auditar: (x) => access.audit(x) });
 app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round((Date.now() - bootedAt) / 1000) }));
 app.get('/readyz', ah(async (_req, res) => { await db.get('SELECT 1 AS ok'); res.json({ ok: true }); }));
 

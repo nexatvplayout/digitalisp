@@ -435,6 +435,32 @@ test('liberação à mão ("Liberar agora") e pelo pagamento registrado em Cobra
   assert.equal((await api('POST', `/api/platform/tenants/${antiga}/liberar`, {})).status, 409);
 });
 
+test('assinatura pelo site: a conta nasce aguardando, o visitante vai para a fatura do Asaas e o pagamento libera', async () => {
+  const { mountAssinatura } = await import('../server/assinatura.js');
+  await db.run("INSERT INTO plans(code,name,description,price_cents,currency,interval,trial_days,limits,features,active,public,sort,gateway_refs,created_at) VALUES('tela-site','Plano 1 tela','',10000,'brl','month',0,?,?,1,1,0,'{}',?)",
+    [JSON.stringify({ telas: 1, clientes: 1, users: 3 }), JSON.stringify({ tvcorp: true }), Date.now()]);
+  const app2 = express(); app2.use(express.json());
+  mountAssinatura(app2, { ah: (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next) });
+  app2.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message }));
+  const srv2 = http.createServer(app2); await new Promise((ok) => srv2.listen(0, '127.0.0.1', ok));
+  try {
+    const resp = await fetchDeVerdade(`http://127.0.0.1:${srv2.address().port}/api/site/assinar`, { method: 'POST', headers: { 'content-type': 'application/json' },
+      body: JSON.stringify({ plano: 'tela-site', empresa: 'Ótica Site', responsavel: 'Bia Site', documento: '529.982.247-25', email: 'bia@oticasite.example.com', whatsapp: '(21) 99908-9151' }) });
+    const j = await resp.json();
+    assert.equal(resp.status, 201, JSON.stringify(j));
+    assert.match(j.pagarEm, /^https:\/\/sandbox\.asaas\.com\/i\/pay_/, 'o link da fatura do Asaas');
+    assert.equal(j.valorCents, 10000);
+    const t = await db.get("SELECT * FROM tenants WHERE contact_email = 'bia@oticasite.example.com'");
+    assert.equal(t.status, 'suspended', 'aguardando o pagamento');
+    assert.equal((await db.get('SELECT tipo FROM isp_conta WHERE tenant_id = ?', [t.id]))?.tipo, 'final', 'o plano de 1 tela é usuário final');
+    const f = await db.get('SELECT * FROM isp_faturas WHERE tenant_id = ?', [t.id]);
+    const pay = (await db.get('SELECT payment_id FROM isp_asaas_cobranca WHERE fatura_id = ?', [f.id])).payment_id;
+    const ok = await webhook({ id: 'evt_site_1', event: 'PAYMENT_RECEIVED', payment: { id: pay, value: 100, billingType: 'PIX', status: 'RECEIVED', externalReference: `digitalisp:fatura:${f.id}`, paymentDate: '2026-12-07' } });
+    assert.equal(ok.data.resultado, 'paga');
+    assert.equal(await statusDe(t.id), 'active', 'o pagamento libera a conta (e o acesso vai por e-mail)');
+  } finally { srv2.close(); }
+});
+
 test('chave recusada pelo Asaas e chave apagada', async () => {
   await api('PUT', '/api/platform/asaas', { key: '$aact_hmlg_outra-chave-que-o-asaas-nao-conhece-000000' });
   const t = await api('POST', '/api/platform/asaas/testar');

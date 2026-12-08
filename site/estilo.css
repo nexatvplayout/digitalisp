@@ -488,6 +488,10 @@ textarea { resize: vertical; }
 .plano-botao { text-align: center; margin-top: 4px; }
 .plano-botao-sec { background: #fff; color: var(--azul-escuro); border-color: var(--azul); }
 .plano-botao-sec:hover { background: rgba(13,128,255,.08); }
+/* para quem é o plano: a empresa (1 tela) ou a revenda */
+.plano-publico { align-self: flex-start; display: inline-block; font-size: .78rem; font-weight: 700; letter-spacing: .04em; text-transform: uppercase; padding: 3px 10px; border-radius: 999px; background: rgba(20,196,204,.14); color: #0b7f86; margin-bottom: 6px; }
+.plano-publico-revenda { background: rgba(13,128,255,.12); color: var(--azul-escuro); }
+.plano-duvida { display: block; text-align: center; font-size: .9rem; margin-top: 8px; }
 .planos-nota { color: var(--texto-suave); font-size: .9rem; margin-top: 18px; }
 
 /* Carrossel dos planos: rola para o lado, um cartão por vez, e cada um surge ao entrar na faixa */
