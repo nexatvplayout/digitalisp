@@ -641,6 +641,7 @@
         c.appendChild(preco);
         var ul = mk('ul', 'plano-itens');
         Object.keys(LIMITES).forEach(function (k) {
+          if (p.porTela && (k === 'telas' || k === 'clientes')) return; // o plano por tela: a quantidade a pessoa escolhe na assinatura
           var n = p.limits ? p.limits[k] : null, w = LIMITES[k];
           ul.appendChild(mk('li', k === 'telas' ? 'plano-telas' : '', n == null ? (k === 'telas' ? 'Telas ilimitadas' : w[1].charAt(0).toUpperCase() + w[1].slice(1) + ' ilimitados') : 'Até ' + n.toLocaleString('pt-BR') + ' ' + (n === 1 ? w[0] : w[1])));
         });
