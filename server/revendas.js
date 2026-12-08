@@ -96,6 +96,10 @@ export async function monthlyOf(t) {
 }
 
 /** O vencimento da primeira mensalidade: o dia do cadastro ainda neste mês (se ainda não passou), senão no mês seguinte. */
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/** A referência do mês (2026-12) como se lê: dez/2026 (07/12: a descrição da cobrança no e-mail do Asaas). */
+export const mesAno = (ref) => { const m = /^(\d{4})-(\d{2})/.exec(String(ref || '')); return m && Number(m[2]) >= 1 && Number(m[2]) <= 12 ? `${MESES[Number(m[2]) - 1]}/${m[1]}` : String(ref || ''); };
+
 export function primeiroVencimento(dia, agora = Date.now()) {
   const hoje = new Date(agora - 3 * 3600_000); // a data em Brasília
   let y = hoje.getUTCFullYear(); let m = hoje.getUTCMonth() + 1;
@@ -127,7 +131,7 @@ export async function primeiraCobranca(tenantId, by = '') {
     if (f && (f.status !== 'aberta' || (await ASAAS.cobrancasDe([Number(f.id)])).size)) return { enviada: false, motivo: `a mensalidade de ${referencia} já existe`, faturaId: Number(f.id) };
     if (!f) {
       const id = await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?)',
-        [t.id, referencia, `Mensalidade ${referencia}`, valor, vencimento, 'aberta', 'fora', Date.now(), by]);
+        [t.id, referencia, `Mensalidade ${mesAno(referencia)}`, valor, vencimento, 'aberta', 'fora', Date.now(), by]);
       f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [id]);
     }
     const base = { faturaId: Number(f.id), referencia, vencimento: f.vencimento, valorCents: Number(f.valor_cents) };
@@ -198,7 +202,7 @@ export function mountRevendas(r, { A, ah, aud }) {
     if (b.referencia && !REF_RE.test(ref)) throw fail(400, 'Referência: o mês, AAAA-MM.');
     if (await db.get('SELECT id FROM isp_faturas WHERE tenant_id = ? AND referencia = ?', [t.id, ref])) throw fail(409, `Já existe fatura de ${ref} para esta revenda.`);
     const id = await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, obs, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?,?)',
-      [t.id, ref, text(b.descricao, 120) || (b.referencia ? `Mensalidade ${ref}` : 'Cobrança avulsa'), valor, b.vencimento, 'aberta', 'fora', text(b.obs, 300), Date.now(), req.user.username]);
+      [t.id, ref, text(b.descricao, 120) || (b.referencia ? `Mensalidade ${mesAno(ref)}` : 'Cobrança avulsa'), valor, b.vencimento, 'aberta', 'fora', text(b.obs, 300), Date.now(), req.user.username]);
     // boleto e Pix no Asaas: o que veio no pedido (asaas: true/false) ou, sem ele, a forma de cobrança da conta
     const viaAsaas = b.asaas !== undefined ? Boolean(b.asaas) : (await loadExtras(t.id)).cobranca.modo === 'sistema' && (await ASAAS.asaasPronto());
     const extra = viaAsaas ? await tentarAsaas(id) : {};
@@ -219,7 +223,7 @@ export function mountRevendas(r, { A, ah, aud }) {
       const x = await loadExtras(t.id);
       const venc = `${ref}-${String(x.cobranca.diaVencimento).padStart(2, '0')}`;
       const fid = await db.insert('INSERT INTO isp_faturas(tenant_id, referencia, descricao, valor_cents, vencimento, status, modo, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?)',
-        [t.id, ref, `Mensalidade ${ref}`, valor, venc, 'aberta', 'fora', Date.now(), req.user.username]);
+        [t.id, ref, `Mensalidade ${mesAno(ref)}`, valor, venc, 'aberta', 'fora', Date.now(), req.user.username]);
       out.criadas.push({ id: Number(t.id), name: t.name, valorCents: valor });
       if (x.cobranca.modo === 'sistema') {
         if (!asaasOk) out.asaas.erros.push({ id: Number(t.id), name: t.name, motivo: 'o Asaas ainda não foi configurado' });

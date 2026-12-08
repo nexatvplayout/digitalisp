@@ -20,7 +20,7 @@ import { config } from './config.js';
 import { checkPasswordPolicy, USERNAME_RE, hashPassword } from './authcore.js';
 import * as CAT from '../public/shared/funcionalidades.js';
 import { contaOf, forgetConta, ehDaRevenda, clientesDe, planoClienteDto, usoRevenda, assertNovaTela } from './contas.js';
-import { saveExtras, loadExtras, extrasDto } from './revendas.js';
+import { saveExtras, loadExtras, extrasDto, mesAno } from './revendas.js';
 import { storage, isUrl } from './storage.js';
 import { lerPermuta, salvarPermuta } from './tvcorp-permuta.js';
 import { enviar, emailDeAcesso } from './email.js';
@@ -365,7 +365,7 @@ export function mountRevenda(app, { needs, signedIn, onPermuta = () => {}, novaC
       const valor = x.cobranca.valorCents ?? (p ? Number(p.preco_cents) : 0);
       if (!valor) { out.puladas.push({ id: cid, name: t.name, motivo: 'sem valor' }); continue; }
       await db.insert('INSERT INTO isp_faturas_cliente(revenda_id, cliente_id, referencia, descricao, valor_cents, vencimento, status, modo, created_at, created_by) VALUES(?,?,?,?,?,?,?,?,?,?)',
-        [req.tenantId, cid, ref, `Mensalidade ${ref}`, valor, `${ref}-${String(x.cobranca.diaVencimento).padStart(2, '0')}`, 'aberta', x.cobranca.modo, Date.now(), req.user.username]);
+        [req.tenantId, cid, ref, `Mensalidade ${mesAno(ref)}`, valor, `${ref}-${String(x.cobranca.diaVencimento).padStart(2, '0')}`, 'aberta', x.cobranca.modo, Date.now(), req.user.username]);
       out.criadas.push({ id: cid, name: t.name, valorCents: valor });
     }
     res.json(out);

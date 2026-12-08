@@ -355,7 +355,12 @@ test('primeira cobrança no cadastro: boleto e Pix no Asaas na hora; sem CPF/CNP
   assert.equal(chamadas('POST', /^\/payments$/).at(-1).body.value, 150);
   const f = await db.get('SELECT * FROM isp_faturas WHERE id = ?', [r.faturaId]);
   assert.equal(f.modo, 'sistema');
-  assert.equal(f.descricao, `Mensalidade ${referencia}`);
+  // o mês por extenso (dez/2026), na fatura e na descrição que vai ao Asaas (e no e-mail que o Asaas manda)
+  const [ano, mes] = referencia.split('-');
+  const ext = `${['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'][Number(mes) - 1]}/${ano}`;
+  assert.equal(f.descricao, `Mensalidade ${ext}`);
+  assert.equal(chamadas('POST', /^\/payments$/).at(-1).body.description, `Mensalidade ${ext} · DIGITAL ISP`);
+  assert.equal(ASAAS.comMesAno('Mensalidade 2026-12'), 'Mensalidade dez/2026', 'as descrições antigas também');
   assert.ok(f.gateway_id);
   // sem SMTP no teste o e-mail não sai: a tela recebe o porquê (a cobrança ficou no Asaas)
   assert.equal(r.enviada, false);

@@ -216,6 +216,10 @@ const emAndamento = new Set();
  * Pix. A fatura passa a "sistema", com o id e o link da fatura do Asaas. avisar: manda o e-mail ao cliente (SMTP).
  * Devolve { cobranca, email }.
  */
+const MESES = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
+/** Troca a referência AAAA-MM de um texto pelo mês por extenso: "Mensalidade 2026-12" -> "Mensalidade dez/2026". */
+export const comMesAno = (t) => String(t || '').replace(/\b(\d{4})-(0[1-9]|1[0-2])\b(?!-)/g, (_x, a, m) => `${MESES[Number(m) - 1]}/${a}`);
+
 export async function gerarCobranca(faturaId, { avisar = true } = {}) {
   if (emAndamento.has(faturaId)) throw fail(409, 'A cobrança desta fatura já está sendo gerada.');
   emAndamento.add(faturaId);
@@ -230,7 +234,8 @@ export async function gerarCobranca(faturaId, { avisar = true } = {}) {
     const venc = f.vencimento < hoje() ? hoje() : f.vencimento; // o Asaas não aceita vencimento no passado
     const p = await chamar('POST', '/payments', {
       customer, billingType: 'UNDEFINED', value: Number(f.valor_cents) / 100, dueDate: venc,
-      description: text(`${f.descricao || 'Fatura'} · DIGITAL ISP`, 500), externalReference: `digitalisp:fatura:${f.id}`, // com o prefixo: a conta do Asaas é dividida com outros sistemas do dono
+      // a descrição com o mês por extenso (dez/2026), também nas antigas (AAAA-MM)
+      description: text(`${comMesAno(f.descricao) || 'Fatura'} · DIGITAL ISP`, 500), externalReference: `digitalisp:fatura:${f.id}`, // com o prefixo: a conta do Asaas é dividida com outros sistemas do dono
     });
     if (!p?.id) throw fail(502, 'O Asaas não devolveu a cobrança criada.');
     const d = await detalhes(p.id);
