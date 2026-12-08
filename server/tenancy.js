@@ -10,6 +10,7 @@ import { graphicsBytes } from './storage-graphics.js'; // imagens do cliente con
 // funcionalidades por plano (docs/PLATAFORMA.md, "Funcionalidades por plano"): o catálogo, o mesmo do Superadmin e do painel
 import * as CAT from '../public/shared/funcionalidades.js';
 import { prefeituraLigada } from './prefeitura-contas.js'; // o módulo Prefeitura ligado pelo superadmin, conta por conta
+import { telasContratadas } from './telas-contratadas.js'; // as telas contratadas na assinatura por tela (no lugar do limite do plano)
 import { marcaLigadaPara } from './marca-contas.js'; // a marca própria ligada pelo superadmin, conta por conta (o cliente herda da revenda)
 
 export const DAY = 24 * 3600 * 1000;
@@ -153,6 +154,9 @@ export async function effectivePlan(tenant) {
   if (tenant && !out.features?.prefeitura && await prefeituraLigada(tenant.id)) out = { ...out, features: { ...out.features, prefeitura: true } };
   // a marca própria: o módulo do plano OU a conta (ou a revenda dela) ligada pelo superadmin
   if (tenant && !out.features?.marcaPropria && await marcaLigadaPara(tenant.id)) out = { ...out, features: { ...out.features, marcaPropria: true } };
+  // as telas contratadas da conta (assinatura por tela): valem no lugar do limite de telas do plano
+  const tc = tenant ? await telasContratadas(tenant.id).catch(() => null) : null;
+  if (tc != null) out = { ...out, limits: { ...out.limits, telas: tc } };
   return out;
 }
 async function basePlan(tenant) {

@@ -20,9 +20,12 @@ export async function setSiteVisible(code, visible) {
 }
 
 /** O plano como o site mostra (nada de códigos internos de cobrança; sem a nota de rascunho dos planos sugeridos). */
+/** O plano por tela (o limite é 1 tela: a pessoa escolhe quantas na assinatura, o preço é por tela). */
+export const porTela = (p) => p?.limits?.telas === 1;
 export const sitePlan = (p) => ({
   code: p.code, name: p.name, description: String(p.description || '').replace(/\s*Rascunho sugerido com o preço do site: revise e ative\.?\s*$/, '').trim(),
-  priceCents: p.priceCents, interval: p.interval, trialDays: p.trialDays,
+  // os planos de revenda saem SEM preço (sob consulta, pelo WhatsApp: pedido do dono, 07/12); o por tela mostra o preço de cada tela
+  priceCents: porTela(p) ? p.priceCents : null, porTela: porTela(p), interval: p.interval, trialDays: p.trialDays,
   limits: Object.fromEntries(T.LIMIT_KEYS.map((k) => [k, p.limits?.[k] ?? null])),
   modules: CAT.FEATURE_KEYS.filter((k) => p.features?.[k]).map((k) => CAT.featureLabel(k)),
 });

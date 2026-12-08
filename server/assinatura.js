@@ -13,7 +13,8 @@ import { USERNAME_RE } from './authcore.js';
 import { saveExtras, primeiraCobranca } from './revendas.js';
 import { setTipoTopo } from './contas.js';
 import { bloquearAtePagar } from './liberacao.js';
-import { hiddenCodes } from './site-planos.js';
+import { hiddenCodes, porTela } from './site-planos.js';
+import { setTelasContratadas, TELAS_MAX } from './telas-contratadas.js';
 import { clientIp } from './clientip.js';
 import { createLimiter } from './ratelimit.js';
 
@@ -57,7 +58,12 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
     if (text(b.site, 200)) throw fail(400, 'Pedido inválido.'); // o campo escondido que só robô preenche
     const plan = await T.getPlanByCode(text(b.plano, 40));
     if (!plan || !plan.active || plan.code === T.UNLIMITED_PLAN || (await hiddenCodes()).has(plan.code) || !(plan.priceCents > 0)) throw fail(400, 'Escolha um dos planos do site.');
-    const tipo = plan.limits?.telas != null && plan.limits.telas <= 1 ? 'final' : 'revenda';
+    // só o plano por tela se assina pelo site (os de revenda são sob consulta, pelo WhatsApp); a pessoa escolhe quantas telas
+    if (!porTela(plan)) throw fail(400, 'Os planos de revenda são sob consulta: fale com a gente pelo WhatsApp.');
+    const telas = Number(b.telas ?? 1);
+    if (!Number.isInteger(telas) || telas < 1 || telas > TELAS_MAX) throw fail(400, `Escolha de 1 a ${TELAS_MAX} telas.`);
+    const valorCents = plan.priceCents * telas;
+    const tipo = 'final';
     const name = text(b.empresa, 80);
     if (name.length < 2) throw fail(400, 'Informe o nome da empresa.');
     const responsavel = text(b.responsavel, 80);
@@ -79,7 +85,8 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
       notes: 'Assinatura pelo site', ...doc, phone: T.cleanPhone(whats), address: null, trial_ends_at: null });
     let cobranca = null;
     try {
-      await saveExtras(id, { responsavel, whatsapp: whats, cobranca: { modo: 'sistema', diaVencimento: diaDoVencimento(now()) } });
+      await saveExtras(id, { responsavel, whatsapp: whats, cobranca: { modo: 'sistema', diaVencimento: diaDoVencimento(now()), valorCents } });
+      await setTelasContratadas(id, telas); // o limite de telas da conta (no lugar do 1 do plano)
       if (tipo === 'final') await setTipoTopo(id, 'final');
       const grupo = await access.createTenantGroups(id);
       await access.createUser({ username: email, name: responsavel, password: senhaNova(), mustChange: true, groupIds: [grupo] }, id);
@@ -87,12 +94,13 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
       if (!cobranca?.gerada) throw fail(503, 'Não conseguimos gerar a cobrança agora. Fale com a gente pelo WhatsApp que a gente finaliza com você.');
       await bloquearAtePagar(id, cobranca.faturaId);
     } catch (err) {
+      await setTelasContratadas(id, null).catch(() => {});
       await desfazer(id);
       if (err.status) throw err;
       throw fail(503, 'Não conseguimos concluir agora. Fale com a gente pelo WhatsApp que a gente finaliza com você.');
     }
     const c = await db.get('SELECT invoice_url, boleto_url FROM isp_asaas_cobranca WHERE fatura_id = ?', [cobranca.faturaId]);
-    await auditar({ userId: null, username: 'site', action: 'assinatura pelo site', detail: `${name} (${tipo === 'final' ? 'usuário final' : 'revenda'}, plano ${plan.code}); aguardando o pagamento da 1ª mensalidade (${cobranca.referencia})`, status: 201, ip: clientIp(req), tenantId: id }).catch(() => {});
-    res.status(201).json({ pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name });
+    await auditar({ userId: null, username: 'site', action: 'assinatura pelo site', detail: `${name} (${tipo === 'final' ? 'usuário final' : 'revenda'}, plano ${plan.code}, ${telas} tela${telas > 1 ? 's' : ''}); aguardando o pagamento da 1ª mensalidade (${cobranca.referencia})`, status: 201, ip: clientIp(req), tenantId: id }).catch(() => {});
+    res.status(201).json({ pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name, telas });
   }));
 }

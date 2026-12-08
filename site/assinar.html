@@ -21,6 +21,10 @@
   .as-campo { display: grid; gap: 4px; margin: 0 0 14px; font-weight: 600; font-size: .95rem; color: var(--marinho); }
   .as-campo input, .as-campo select { font: inherit; font-weight: 400; padding: 11px 12px; border: 1px solid var(--borda); border-radius: 10px; color: var(--texto); background: #fff; }
   .as-campo small { font-weight: 400; color: var(--texto-suave); }
+  .as-qtd { display: flex; align-items: stretch; gap: 8px; max-width: 220px; }
+  .as-qtd button { font: inherit; font-size: 1.4rem; font-weight: 700; width: 48px; border: 1px solid var(--borda); border-radius: 10px; background: var(--fundo-claro); color: var(--marinho); cursor: pointer; }
+  .as-qtd input { width: 90px; text-align: center; font: inherit; font-size: 1.2rem; font-weight: 700; padding: 9px 6px; border: 1px solid var(--borda); border-radius: 10px; }
+  #total { font-size: 1rem; font-weight: 600; color: var(--marinho); }
   .as-esconde { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .as-botao { width: 100%; justify-content: center; font-size: 1.05rem; padding: 14px 18px; margin-top: 6px; }
   .as-botao[disabled] { opacity: .6; cursor: wait; }
@@ -38,7 +42,12 @@
     <div class="as-plano" id="plano"><b>Carregando o plano…</b></div>
     <div class="as-erro" id="erro" hidden role="alert"></div>
     <form id="form" novalidate>
-      <label class="as-campo">Plano<select id="f-plano" name="plano" required></select></label>
+      <label class="as-campo" id="campo-plano">Plano<select id="f-plano" name="plano" required></select></label>
+      <!-- quantas telas (o plano é por tela): o total sai na hora (07/12) -->
+      <div class="as-campo">Quantas telas?
+        <div class="as-qtd"><button type="button" id="menos" aria-label="Uma tela a menos">−</button><input name="telas" id="f-telas" type="number" min="1" max="100" value="1" inputmode="numeric" aria-label="Quantidade de telas"><button type="button" id="mais" aria-label="Uma tela a mais">+</button></div>
+        <small id="total"></small>
+      </div>
       <label class="as-campo"><span id="rotulo-doc">CPF ou CNPJ</span><input name="documento" required maxlength="18" inputmode="numeric" autocomplete="off"><small id="dica-doc">Digite o CPF (pessoa física) ou o CNPJ (empresa).</small></label>
       <!-- CNPJ: a empresa e o responsável; CPF: o nome completo (07/12) -->
       <div id="campos-pj" hidden>
@@ -74,21 +83,36 @@
     var p = planos.filter(function (x) { return x.code === sel.value; })[0];
     var box = $('plano'); box.replaceChildren();
     if (!p) return;
-    var b = document.createElement('b'); b.textContent = p.name + ' · ' + reais(p.priceCents) + (p.interval === 'year' ? ' por ano' : ' por mês'); box.appendChild(b);
+    var b = document.createElement('b'); b.textContent = p.name + ' · ' + reais(p.priceCents) + ' por tela, por mês'; box.appendChild(b);
     var t = p.limits && p.limits.telas; var d = document.createElement('p');
     // a descrição do plano já diz as telas; sem descrição, o número de telas
     d.textContent = p.description ? p.description.replace(/\.?$/, '.') : (t ? 'Até ' + t + (t === 1 ? ' tela.' : ' telas.') : 'Telas ilimitadas.');
     box.appendChild(d);
-    $('rotulo-doc').textContent = t != null && t <= 1 ? 'CPF ou CNPJ' : 'CNPJ da empresa';
+    total();
     tipoDoc();
   }
   fetch('/api/site/planos', { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
-    planos = (d.plans || []).filter(function (p) { return p.priceCents > 0; });
-    sel.replaceChildren.apply(sel, planos.map(function (p) { var o = document.createElement('option'); o.value = p.code; o.textContent = p.name + ' · ' + reais(p.priceCents) + '/mês'; return o; }));
+    // só o plano por tela se assina aqui (os de revenda são sob consulta, pelo WhatsApp)
+    planos = (d.plans || []).filter(function (p) { return p.porTela && p.priceCents > 0; });
+    if (!planos.length) { mostrarErro('A assinatura pelo site não está disponível agora.'); return; }
+    sel.replaceChildren.apply(sel, planos.map(function (p) { var o = document.createElement('option'); o.value = p.code; o.textContent = p.name + ' · ' + reais(p.priceCents) + ' por tela'; return o; }));
+    $('campo-plano').hidden = planos.length < 2; // um plano só: nem mostra a escolha
     if (q.get('plano') && planos.some(function (p) { return p.code === q.get('plano'); })) sel.value = q.get('plano');
     pintarPlano();
   }).catch(function () { mostrarErro('Não deu para carregar os planos agora.'); });
   sel.addEventListener('change', pintarPlano);
+  // quantas telas: de 1 a 100, com o total por mês
+  var qtd = function () { var n = Math.round(Number($('f-telas').value)); return n >= 1 ? Math.min(100, n) : 1; };
+  function total() {
+    var p = planos.filter(function (x) { return x.code === sel.value; })[0];
+    var n = qtd(); if (String(n) !== $('f-telas').value && document.activeElement !== $('f-telas')) $('f-telas').value = n;
+    $('total').textContent = p ? n + (n === 1 ? ' tela' : ' telas') + ' × ' + reais(p.priceCents) + ' = ' + reais(p.priceCents * n) + ' por mês' : '';
+  }
+  $('menos').addEventListener('click', function () { $('f-telas').value = Math.max(1, qtd() - 1); total(); });
+  $('mais').addEventListener('click', function () { $('f-telas').value = Math.min(100, qtd() + 1); total(); });
+  $('f-telas').addEventListener('input', total);
+  $('f-telas').addEventListener('blur', function () { this.value = qtd(); total(); });
+  if (Number(q.get('telas')) >= 1) $('f-telas').value = Math.min(100, Math.round(Number(q.get('telas'))));
   // as máscaras do documento e do WhatsApp (só os dígitos vão para o servidor, que confere de novo)
   form.documento.addEventListener('input', function () {
     var v = this.value.replace(/\D/g, '').slice(0, 14);
@@ -121,7 +145,7 @@
     if (n !== 11 && n !== 14) { mostrarErro('Digite o CPF (11 números) ou o CNPJ (14 números).'); return; }
     // CPF: o nome completo é a "empresa" e o responsável; CNPJ: a empresa e o responsável
     var pf = n === 11;
-    var dados = { plano: sel.value, empresa: pf ? f.nome.value : f.empresa.value, responsavel: pf ? f.nome.value : f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value };
+    var dados = { plano: sel.value, telas: qtd(), empresa: pf ? f.nome.value : f.empresa.value, responsavel: pf ? f.nome.value : f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value };
     if (!dados.empresa.trim() || !dados.responsavel.trim() || !dados.email.trim() || !dados.whatsapp.trim()) { mostrarErro('Preencha todos os campos.'); return; }
     var bt = $('enviar'); bt.disabled = true; bt.textContent = 'Gerando a cobrança…';
     fetch('/api/site/assinar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(dados) })
@@ -130,7 +154,7 @@
         if (!x.ok) throw new Error(x.j.error || 'Não deu para concluir agora.');
         var caixa = $('caixa'); caixa.replaceChildren(); caixa.classList.add('as-ok');
         var h = document.createElement('h1'); h.textContent = 'Quase lá!'; caixa.appendChild(h);
-        var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + reais(x.j.valorCents) + ') foi gerada. Pague por Pix, boleto ou cartão na página do Asaas. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
+        var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + x.j.telas + (x.j.telas === 1 ? ' tela, ' : ' telas, ') + reais(x.j.valorCents) + ') foi gerada. Pague por Pix, boleto ou cartão na página do Asaas. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
         if (x.j.pagarEm) {
           var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = x.j.pagarEm; a.textContent = 'Pagar agora'; caixa.appendChild(a);
           setTimeout(function () { location.href = x.j.pagarEm; }, 1500);

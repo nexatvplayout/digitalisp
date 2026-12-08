@@ -25,7 +25,13 @@ test('assinatura pelo site: valida, e sem a cobrança no Asaas não deixa conta 
   const antes = await contas();
   // validações
   assert.equal((await anon('POST', '/api/site/assinar', { ...ok, plano: 'nao-existe' })).status, 400);
-  assert.match((await anon('POST', '/api/site/assinar', { ...ok, plano: 'rev-10' })).data.error, /CNPJ/, 'plano de revenda: CNPJ');
+  assert.match((await anon('POST', '/api/site/assinar', { ...ok, plano: 'rev-10' })).data.error, /sob consulta/, 'plano de revenda: só pelo WhatsApp');
+  assert.equal((await anon('POST', '/api/site/assinar', { ...ok, telas: 0 })).status, 400);
+  assert.equal((await anon('POST', '/api/site/assinar', { ...ok, telas: 101 })).status, 400);
+  // o site: o plano por tela com o preço; os de revenda sem preço (sob consulta)
+  const site = (await anon('GET', '/api/site/planos')).data.plans;
+  assert.equal(site.find((p) => p.code === 'tela-1').priceCents, 10000); assert.equal(site.find((p) => p.code === 'tela-1').porTela, true);
+  assert.equal(site.find((p) => p.code === 'rev-10').priceCents, null, 'revenda: sem preço no site');
   assert.equal((await anon('POST', '/api/site/assinar', { ...ok, email: 'sem-arroba' })).status, 400);
   assert.equal((await anon('POST', '/api/site/assinar', { ...ok, whatsapp: '123' })).status, 400);
   assert.equal((await anon('POST', '/api/site/assinar', { ...ok, site: 'http://robo' })).status, 400, 'o campo escondido do robô');
