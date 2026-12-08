@@ -695,3 +695,11 @@ input[type=range] { accent-color: var(--amber); padding: 0; border: 0; backgroun
 /* Minha conta (main.js paintConta): a largura por classe, sem estilo pelo script */
 .ct-card { max-width: 420px; }
 .ct-card.ct-quem { margin-bottom: 16px; }
+/* Minha conta → Suas telas (a compra de mais telas, com o Pix primeiro) */
+.mt-card { margin-bottom: 16px; }
+.mt-compra { display: grid; gap: 8px; margin-top: 10px; }
+.mt-compra input { max-width: 120px; }
+.mt-total { font-weight: 600; margin: 0; }
+.mt-qr { display: block; width: 220px; height: 220px; border-radius: 10px; background: #fff; padding: 6px; }
+.mt-pix { width: 100%; font: 12px Consolas, monospace; resize: none; }
+.mt-pend { border-left: 4px solid #f5b31c; padding-left: 10px; margin: 8px 0; }

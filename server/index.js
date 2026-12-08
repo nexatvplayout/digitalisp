@@ -46,6 +46,7 @@ import { prepareMediaImage } from './tvcorp-midia.js'; // a foto da notícia em 
 import { forecast as weatherForecast } from './weather.js'; // o clima das telas (Open-Meteo/INMET, com cache e cota)
 import { sitePlans } from './site-planos.js'; // os planos ativos e públicos no site (GET /api/site/planos)
 import { mountAssinatura } from './assinatura.js'; // a assinatura pelo site (POST /api/site/assinar)
+import { mountCompraTelas } from './compra-telas.js'; // comprar mais telas pelo painel (/api/minhas-telas)
 import { demoLigada } from './demo-contas.js';
 import { layoutDoRodizio, lerRodizio, salvarRodizio, lerLink, novoLink, desligarLink, contaDoLink } from './tvcorp-demo-rodizio.js';
 import { youtubeUrl } from '../public/shared/youtube.js'; // o canal do YouTube no link público da demonstração // o rodízio de DEMONSTRAÇÃO na aba Telas // os layouts de demonstração, só nas contas ligadas
@@ -111,6 +112,8 @@ app.get('/api/versao', (_req, res) => res.set('Cache-Control', 'no-cache').json(
 app.get('/api/site/planos', ah(async (_req, res) => res.set('Cache-Control', 'public, max-age=60').json({ plans: await sitePlans() })));
 // a assinatura pelo site: a conta nasce aguardando a 1ª mensalidade no Asaas e o visitante vai para a fatura (server/assinatura.js)
 mountAssinatura(app, { ah, auditar: (x) => access.audit(x) });
+// a compra de mais telas pelo painel do assinante do plano por tela (server/compra-telas.js)
+mountCompraTelas(app, { signedIn, ah });
 app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round((Date.now() - bootedAt) / 1000) }));
 app.get('/readyz', ah(async (_req, res) => { await db.get('SELECT 1 AS ok'); res.json({ ok: true }); }));
 

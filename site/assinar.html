@@ -74,8 +74,10 @@
   var form = $('form'), sel = $('f-plano'), erro = $('erro'), planos = [];
   var reais = function (c) { return (c / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); };
   var whats = function (t) { return 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent(t); };
-  function mostrarErro(t) {
+  function mostrarErro(t, painel) {
     erro.replaceChildren(document.createTextNode(t + ' '));
+    // quem já tem cadastro: o caminho para o painel (comprar mais telas em Minha conta)
+    if (painel) { var pa = document.createElement('a'); pa.href = painel; pa.textContent = 'Entrar no painel'; erro.appendChild(pa); erro.appendChild(document.createTextNode(' · ')); }
     var a = document.createElement('a'); a.href = whats('Olá! Quero assinar o DIGITAL ISP e tive um problema na página de assinatura.'); a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Falar pelo WhatsApp';
     erro.appendChild(a); erro.hidden = false; erro.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }
@@ -139,6 +141,22 @@
     else if (v.length <= 10) this.value = '(' + v.slice(0, 2) + ') ' + v.slice(2, 6) + '-' + v.slice(6);
     else this.value = '(' + v.slice(0, 2) + ') ' + v.slice(2, 7) + '-' + v.slice(7);
   });
+  // o pagamento: o Pix primeiro (o QR Code e o copia e cola, aqui mesmo); boleto e cartão na página do Asaas
+  function pagamento(caixa, j) {
+    if (j.pix && j.pix.copiaECola) {
+      var t = document.createElement('h2'); t.style.cssText = 'font-size:1.2rem;margin:18px 0 8px;color:var(--marinho)'; t.textContent = 'Pague com Pix'; caixa.appendChild(t);
+      if (j.pix.qrCode) { var im = document.createElement('img'); im.src = j.pix.qrCode; im.alt = 'QR Code do Pix'; im.style.cssText = 'width:220px;height:220px;margin:0 auto 10px;border:1px solid var(--borda);border-radius:10px'; caixa.appendChild(im); }
+      var cc = document.createElement('textarea'); cc.readOnly = true; cc.value = j.pix.copiaECola; cc.rows = 3; cc.style.cssText = 'width:100%;font:13px Consolas,monospace;padding:8px;border:1px solid var(--borda);border-radius:10px;resize:none'; caixa.appendChild(cc);
+      var bt = document.createElement('button'); bt.type = 'button'; bt.className = 'botao as-botao'; bt.textContent = 'Copiar o código do Pix';
+      bt.addEventListener('click', function () { (navigator.clipboard ? navigator.clipboard.writeText(j.pix.copiaECola) : Promise.reject()).then(function () { bt.textContent = 'Código copiado!'; }, function () { cc.select(); document.execCommand('copy'); bt.textContent = 'Código copiado!'; }); });
+      caixa.appendChild(bt);
+      var ex = document.createElement('p'); ex.className = 'as-nota'; ex.textContent = 'Abra o app do seu banco, escolha Pix → copia e cola (ou leia o QR Code). A confirmação é na hora.'; caixa.appendChild(ex);
+      if (j.pagarEm) { var o = document.createElement('a'); o.href = j.pagarEm; o.target = '_blank'; o.rel = 'noopener'; o.textContent = 'Outras formas de pagamento (boleto ou cartão)'; o.style.cssText = 'display:block;text-align:center;margin-top:10px'; caixa.appendChild(o); }
+    } else if (j.pagarEm) {
+      var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = j.pagarEm; a.textContent = 'Pagar agora'; caixa.appendChild(a);
+      setTimeout(function () { location.href = j.pagarEm; }, 1500);
+    } else { var p2 = document.createElement('p'); p2.textContent = 'O link de pagamento também foi enviado para o seu e-mail.'; caixa.appendChild(p2); }
+  }
   form.addEventListener('submit', function (e) {
     e.preventDefault(); erro.hidden = true;
     var f = form, n = f.documento.value.replace(/\D/g, '').length;
@@ -151,16 +169,13 @@
     fetch('/api/site/assinar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(dados) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
-        if (!x.ok) throw new Error(x.j.error || 'Não deu para concluir agora.');
+        if (!x.ok) throw Object.assign(new Error(x.j.error || 'Não deu para concluir agora.'), { painel: x.j.painel || null });
         var caixa = $('caixa'); caixa.replaceChildren(); caixa.classList.add('as-ok');
         var h = document.createElement('h1'); h.textContent = 'Quase lá!'; caixa.appendChild(h);
-        var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + x.j.telas + (x.j.telas === 1 ? ' tela, ' : ' telas, ') + reais(x.j.valorCents) + ') foi gerada. Pague por Pix, boleto ou cartão na página do Asaas. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
-        if (x.j.pagarEm) {
-          var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = x.j.pagarEm; a.textContent = 'Pagar agora'; caixa.appendChild(a);
-          setTimeout(function () { location.href = x.j.pagarEm; }, 1500);
-        } else { var p2 = document.createElement('p'); p2.textContent = 'O link de pagamento também foi enviado para o seu e-mail.'; caixa.appendChild(p2); }
+        var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + x.j.telas + (x.j.telas === 1 ? ' tela, ' : ' telas, ') + reais(x.j.valorCents) + ') foi gerada. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
+        pagamento(caixa, x.j);
       })
-      .catch(function (ex) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; mostrarErro(ex.message); });
+      .catch(function (ex) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; mostrarErro(ex.message, ex.painel); });
   });
 })();
 </script>

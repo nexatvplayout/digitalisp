@@ -20,7 +20,8 @@ import { createLimiter } from './ratelimit.js';
 
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-const fail = (status, message) => Object.assign(new Error(message), { status });
+// expose: a mensagem foi escrita para a tela e aparece mesmo num 503 (o servidor esconde os 5xx em produção)
+const fail = (status, message) => Object.assign(new Error(message), { status, expose: true });
 const senhaNova = () => { const abc = 'abcdefghijkmnpqrstuvwxyzABCDEFGHJKLMNPQRSTUVWXYZ23456789'; return [...randomBytes(16)].map((b) => abc[b % abc.length]).join(''); };
 
 /** O dia do vencimento da 1ª mensalidade: daqui a 3 dias (1 a 28; passou do 28, cai no começo do mês seguinte). */
@@ -74,7 +75,8 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
     const email = text(b.email, 120).toLowerCase();
     if (!EMAIL.test(email) || !USERNAME_RE.test(email)) throw fail(400, 'Informe um e-mail válido: ele é o seu login.');
     if (await db.get('SELECT id FROM users WHERE username = ?', [email]) || await db.get('SELECT id FROM tenants WHERE lower(contact_email) = ?', [email])) {
-      throw fail(409, 'Este e-mail já tem cadastro. Entre no painel ou fale com a gente pelo WhatsApp.');
+      // quem já assina compra mais telas pelo painel (Minha conta → Suas telas: server/compra-telas.js)
+      throw Object.assign(fail(409, 'Este e-mail já tem cadastro. Para ter mais telas, entre no painel e vá em Minha conta → Suas telas → Comprar mais telas.'), { extra: { painel: '/admin/#conta' } });
     }
     const whats = String(b.whatsapp || '').replace(/\D/g, '');
     if (whats.length < 10 || whats.length > 13) throw fail(400, 'Informe o WhatsApp com DDD.');
@@ -99,8 +101,9 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
       if (err.status) throw err;
       throw fail(503, 'Não conseguimos concluir agora. Fale com a gente pelo WhatsApp que a gente finaliza com você.');
     }
-    const c = await db.get('SELECT invoice_url, boleto_url FROM isp_asaas_cobranca WHERE fatura_id = ?', [cobranca.faturaId]);
+    const c = await db.get('SELECT invoice_url, boleto_url, pix_payload, pix_qr FROM isp_asaas_cobranca WHERE fatura_id = ?', [cobranca.faturaId]);
     await auditar({ userId: null, username: 'site', action: 'assinatura pelo site', detail: `${name} (${tipo === 'final' ? 'usuário final' : 'revenda'}, plano ${plan.code}, ${telas} tela${telas > 1 ? 's' : ''}); aguardando o pagamento da 1ª mensalidade (${cobranca.referencia})`, status: 201, ip: clientIp(req), tenantId: id }).catch(() => {});
-    res.status(201).json({ pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name, telas });
+    // o Pix primeiro (o QR Code e o copia e cola, quando a conta do Asaas tem chave Pix); boleto e cartão na fatura do Asaas
+    res.status(201).json({ pix: c?.pix_payload ? { copiaECola: c.pix_payload, qrCode: c.pix_qr ? `data:image/png;base64,${c.pix_qr}` : null } : null, pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name, telas });
   }));
 }

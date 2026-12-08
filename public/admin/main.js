@@ -352,8 +352,11 @@ function paintConta() {
     toast('Senha trocada.');
     if (state.me?.mustChange) { state.me.mustChange = false; location.hash = `#${firstView()}`; }
   }));
+  // as telas da conta do plano por tela: quantas tem e comprar mais (views/minhas-telas.js; as outras contas não veem)
+  const telas = el('div');
   root.replaceChildren(el('div', { class: 'card ct-card ct-quem' },
-    el('p', {}, el('b', { text: state.me.name || state.me.username })), el('p', { class: 'dim', text: `Usuário: ${state.me.username}` })), form);
+    el('p', {}, el('b', { text: state.me.name || state.me.username })), el('p', { class: 'dim', text: `Usuário: ${state.me.username}` })), telas, form);
+  if (S.kind !== 'plataforma') import('./views/minhas-telas.js').then((m) => m.paintMinhasTelas(telas)).catch(() => {});
 }
 
 /* ------------------------------------------------------------------ início */

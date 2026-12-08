@@ -90,7 +90,7 @@ export async function planoDoCliente(tenant, basePlan) {
 }
 
 /** Telas (não revogadas) e chaves ainda válidas de uma conta. */
-async function telasDe(tenantIds) {
+export async function telasDe(tenantIds) {
   if (!tenantIds.length) return { telas: 0, chaves: 0 };
   const q = tenantIds.map(() => '?').join(',');
   const telas = Number((await db.get(`SELECT COUNT(*) AS n FROM telas_devices WHERE revoked_at IS NULL AND tenant_id IN (${q})`, tenantIds)).n) || 0;
@@ -110,7 +110,7 @@ export async function assertNovaTela(tenantId) {
   const lim = plan.limits?.telas;
   if (lim != null) {
     const u = await telasDe([tid]);
-    if (u.telas + u.chaves >= lim) throw Object.assign(new Error(`O plano ${plan.name} permite até ${lim} tela(s), contando as chaves ainda não usadas. Fale com a sua revenda para aumentar.`), { status: 402, code: 'limit_reached' });
+    if (u.telas + u.chaves >= lim) throw Object.assign(new Error(`O plano ${plan.name} permite até ${lim} tela(s), contando as chaves ainda não usadas. ${c.tipo === 'cliente' ? 'Fale com a sua revenda para aumentar.' : 'Compre mais telas em Minha conta → Suas telas (no plano por tela), ou fale com a DIGITAL ISP.'}`), { status: 402, code: 'limit_reached' });
   }
   const revId = c.tipo === 'cliente' ? c.revendaId : tid;
   if (revId) {

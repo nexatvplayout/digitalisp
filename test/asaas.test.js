@@ -460,6 +460,36 @@ test('assinatura pelo site: a conta nasce aguardando, o visitante vai para a fat
     const ok = await webhook({ id: 'evt_site_1', event: 'PAYMENT_RECEIVED', payment: { id: pay, value: 300, billingType: 'PIX', status: 'RECEIVED', externalReference: `digitalisp:fatura:${f.id}`, paymentDate: '2026-12-07' } });
     assert.equal(ok.data.resultado, 'paga');
     assert.equal(await statusDe(t.id), 'active', 'o pagamento libera a conta (e o acesso vai por e-mail)');
+
+    // MINHA CONTA → SUAS TELAS: o administrador compra mais 2 telas; o pagamento sobe as telas e a mensalidade
+    const { mountCompraTelas } = await import('../server/compra-telas.js');
+    const adm = (await access.tenantAdmins(t.id))[0];
+    const app3 = express(); app3.use(express.json());
+    const logado = (req, _res, next) => { req.user = { id: adm.id, username: adm.username, tenantId: t.id }; next(); };
+    mountCompraTelas(app3, { signedIn: logado, ah: (fn) => (req, res, next) => Promise.resolve(fn(req, res, next)).catch(next) });
+    app3.use((err, _req, res, _next) => res.status(err.status || 500).json({ error: err.message }));
+    const srv3 = http.createServer(app3); await new Promise((ok) => srv3.listen(0, '127.0.0.1', ok));
+    const b3 = `http://127.0.0.1:${srv3.address().port}`;
+    const j3 = async (method, path, body) => { const r = await fetchDeVerdade(b3 + path, { method, headers: { 'content-type': 'application/json' }, body: body ? JSON.stringify(body) : undefined }); return { status: r.status, data: await r.json() }; };
+    try {
+      const s1 = (await j3('GET', '/api/minhas-telas')).data;
+      assert.equal(s1.pode, true); assert.equal(s1.telas, 3); assert.equal(s1.mensalCents, 30000); assert.equal(s1.podeComprar, true);
+      assert.equal((await j3('POST', '/api/minhas-telas/comprar', { telas: 0 })).status, 400);
+      const c = await j3('POST', '/api/minhas-telas/comprar', { telas: 2 });
+      assert.equal(c.status, 201, JSON.stringify(c.data)); assert.equal(c.data.valorCents, 20000);
+      assert.ok(c.data.pix?.copiaECola, 'o Pix primeiro'); assert.match(c.data.pagarEm, /^https:\/\/sandbox\.asaas\.com\/i\//);
+      assert.equal((await j3('POST', '/api/minhas-telas/comprar', { telas: 1 })).status, 409, 'uma compra por vez');
+      assert.equal((await j3('GET', '/api/minhas-telas')).data.pendente.telas, 2);
+      const f2 = await db.get("SELECT * FROM isp_faturas WHERE tenant_id = ? AND referencia LIKE '%-telas-%'", [t.id]);
+      const pay2 = (await db.get('SELECT payment_id FROM isp_asaas_cobranca WHERE fatura_id = ?', [f2.id])).payment_id;
+      assert.equal((await webhook({ id: 'evt_telas_1', event: 'PAYMENT_RECEIVED', payment: { id: pay2, value: 200, billingType: 'PIX', status: 'RECEIVED', externalReference: `digitalisp:fatura:${f2.id}`, paymentDate: '2026-12-07' } })).data.resultado, 'paga');
+      const s2 = (await j3('GET', '/api/minhas-telas')).data;
+      assert.equal(s2.telas, 5, '3 + 2 telas'); assert.equal(s2.mensalCents, 50000); assert.equal(s2.pendente, null);
+      const T2 = await import('../server/tenancy.js');
+      assert.equal((await T2.effectivePlan(await T2.getTenant(t.id))).limits.telas, 5);
+      const { loadExtras } = await import('../server/revendas.js');
+      assert.equal((await loadExtras(t.id)).cobranca.valorCents, 50000, 'a mensalidade dos próximos meses pelo total');
+    } finally { srv3.close(); }
   } finally { srv2.close(); }
 });
 
