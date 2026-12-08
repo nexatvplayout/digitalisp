@@ -39,9 +39,15 @@
     <div class="as-erro" id="erro" hidden role="alert"></div>
     <form id="form" novalidate>
       <label class="as-campo">Plano<select id="f-plano" name="plano" required></select></label>
-      <label class="as-campo">Nome da empresa<input name="empresa" required maxlength="80" autocomplete="organization"></label>
-      <label class="as-campo">Seu nome (responsável)<input name="responsavel" required maxlength="80" autocomplete="name"></label>
-      <label class="as-campo"><span id="rotulo-doc">CPF ou CNPJ</span><input name="documento" required maxlength="18" inputmode="numeric" autocomplete="off"></label>
+      <label class="as-campo"><span id="rotulo-doc">CPF ou CNPJ</span><input name="documento" required maxlength="18" inputmode="numeric" autocomplete="off"><small id="dica-doc">Digite o CPF (pessoa física) ou o CNPJ (empresa).</small></label>
+      <!-- CNPJ: a empresa e o responsável; CPF: o nome completo (07/12) -->
+      <div id="campos-pj" hidden>
+        <label class="as-campo">Razão social ou nome da empresa<input name="empresa" maxlength="80" autocomplete="organization"></label>
+        <label class="as-campo">Nome do responsável<input name="responsavel" maxlength="80" autocomplete="name"></label>
+      </div>
+      <div id="campos-pf" hidden>
+        <label class="as-campo">Nome completo<input name="nome" maxlength="80" autocomplete="name"></label>
+      </div>
       <label class="as-campo">E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"><small>Ele será o seu login. O acesso chega neste e-mail assim que o pagamento for confirmado.</small></label>
       <label class="as-campo">WhatsApp com DDD<input name="whatsapp" required maxlength="16" inputmode="tel" autocomplete="tel" placeholder="(11) 98888-7777"></label>
       <label class="as-esconde" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
@@ -74,6 +80,7 @@
     d.textContent = p.description ? p.description.replace(/\.?$/, '.') : (t ? 'Até ' + t + (t === 1 ? ' tela.' : ' telas.') : 'Telas ilimitadas.');
     box.appendChild(d);
     $('rotulo-doc').textContent = t != null && t <= 1 ? 'CPF ou CNPJ' : 'CNPJ da empresa';
+    tipoDoc();
   }
   fetch('/api/site/planos', { headers: { Accept: 'application/json' } }).then(function (r) { return r.json(); }).then(function (d) {
     planos = (d.plans || []).filter(function (p) { return p.priceCents > 0; });
@@ -87,15 +94,35 @@
     var v = this.value.replace(/\D/g, '').slice(0, 14);
     this.value = v.length <= 11 ? v.replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d)/, '$1.$2').replace(/(\d{3})(\d{1,2})$/, '$1-$2')
       : v.replace(/^(\d{2})(\d)/, '$1.$2').replace(/^(\d{2})\.(\d{3})(\d)/, '$1.$2.$3').replace(/\.(\d{3})(\d)/, '.$1/$2').replace(/(\d{4})(\d)/, '$1-$2');
+    tipoDoc();
   });
+  // o tipo pelo número de dígitos: 11 = CPF (o nome completo), 14 = CNPJ (a empresa e o responsável)
+  function tipoDoc() {
+    var n = form.documento.value.replace(/\D/g, '').length;
+    var p = planos.filter(function (x) { return x.code === sel.value; })[0];
+    var soEmpresa = p && !(p.limits && p.limits.telas != null && p.limits.telas <= 1);
+    $('campos-pf').hidden = n !== 11;
+    $('campos-pj').hidden = n !== 14;
+    $('dica-doc').textContent = n === 11 ? (soEmpresa ? 'Os planos de revenda são para empresas: informe o CNPJ.' : 'CPF: pessoa física.')
+      : n === 14 ? 'CNPJ: empresa.' : (soEmpresa ? 'Digite o CNPJ da empresa.' : 'Digite o CPF (pessoa física) ou o CNPJ (empresa).');
+  }
+  sel.addEventListener('change', tipoDoc);
   form.whatsapp.addEventListener('input', function () {
+    // montada só com os números digitados (nada de "(55) " sobrando: o apagar funciona até o fim)
     var v = this.value.replace(/\D/g, '').slice(0, 11);
-    this.value = v.length > 10 ? v.replace(/^(\d{2})(\d{5})(\d{0,4}).*/, '($1) $2-$3') : v.replace(/^(\d{2})(\d{0,4})(\d{0,4}).*/, '($1) $2-$3').replace(/-$/, '');
+    if (v.length <= 2) this.value = v ? '(' + v : '';
+    else if (v.length <= 6) this.value = '(' + v.slice(0, 2) + ') ' + v.slice(2);
+    else if (v.length <= 10) this.value = '(' + v.slice(0, 2) + ') ' + v.slice(2, 6) + '-' + v.slice(6);
+    else this.value = '(' + v.slice(0, 2) + ') ' + v.slice(2, 7) + '-' + v.slice(7);
   });
   form.addEventListener('submit', function (e) {
     e.preventDefault(); erro.hidden = true;
-    var f = form, dados = { plano: sel.value, empresa: f.empresa.value, responsavel: f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value };
-    if (!dados.empresa.trim() || !dados.responsavel.trim() || !dados.documento.trim() || !dados.email.trim() || !dados.whatsapp.trim()) { mostrarErro('Preencha todos os campos.'); return; }
+    var f = form, n = f.documento.value.replace(/\D/g, '').length;
+    if (n !== 11 && n !== 14) { mostrarErro('Digite o CPF (11 números) ou o CNPJ (14 números).'); return; }
+    // CPF: o nome completo é a "empresa" e o responsável; CNPJ: a empresa e o responsável
+    var pf = n === 11;
+    var dados = { plano: sel.value, empresa: pf ? f.nome.value : f.empresa.value, responsavel: pf ? f.nome.value : f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value };
+    if (!dados.empresa.trim() || !dados.responsavel.trim() || !dados.email.trim() || !dados.whatsapp.trim()) { mostrarErro('Preencha todos os campos.'); return; }
     var bt = $('enviar'); bt.disabled = true; bt.textContent = 'Gerando a cobrança…';
     fetch('/api/site/assinar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(dados) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
