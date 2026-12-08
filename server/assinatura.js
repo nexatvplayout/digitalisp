@@ -5,7 +5,8 @@
 // (server/liberacao.js). Quando o Asaas confirma, a liberação ativa a conta e manda por e-mail o login, a senha provisória e o
 // passo a passo (server/email-instrucoes.js). O plano de 1 tela vira usuário final (CPF ou CNPJ); os outros, revenda (CNPJ).
 // Sem a cobrança no Asaas (não configurado, recusou), o cadastro é desfeito e a página pede para falar pelo WhatsApp.
-import { randomBytes } from 'node:crypto';
+import { randomBytes, createHmac, timingSafeEqual } from 'node:crypto';
+import { config } from './config.js';
 import { db } from './db.js';
 import * as T from './tenancy.js';
 import * as access from './auth.js';
@@ -50,9 +51,30 @@ async function desfazer(id) {
   T.invalidateTenants();
 }
 
+/**
+ * O "acompanhar" da página (07/12): um código assinado da fatura (id.assinatura), para a página perguntar só se já foi paga,
+ * sem login e sem mostrar nada da conta. GET /api/site/pagamento/:codigo -> { pago }.
+ */
+const segredo = () => config.sessionSecret || 'digitalisp-dev-sem-segredo';
+const assinar = (fid) => createHmac('sha256', segredo()).update(`pagamento:${fid}`).digest('base64url').slice(0, 22);
+export const codigoAcompanhar = (fid) => `${Number(fid)}.${assinar(fid)}`;
+export function faturaDoCodigo(cod) {
+  const m = /^(\d{1,12})\.([A-Za-z0-9_-]{22})$/.exec(String(cod || ''));
+  if (!m) return null;
+  const a = Buffer.from(assinar(m[1])); const b = Buffer.from(m[2]);
+  return a.length === b.length && timingSafeEqual(a, b) ? Number(m[1]) : null;
+}
+
 export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = async () => {} } = {}) {
   // freio por IP: 5 assinaturas por hora (a página só manda quando a pessoa confirma)
   const freio = createLimiter({ windowMs: 3600_000, max: 5, maxKeys: 50_000, now });
+  app.get('/api/site/pagamento/:codigo', ah(async (req, res) => {
+    res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
+    const fid = faturaDoCodigo(req.params.codigo);
+    const f = fid ? await db.get('SELECT status FROM isp_faturas WHERE id = ?', [fid]) : null;
+    if (!f) throw fail(404, 'Pagamento não encontrado.');
+    res.json({ pago: f.status === 'paga' });
+  }));
   app.post('/api/site/assinar', ah(async (req, res) => {
     res.set({ 'Cache-Control': 'no-store', 'X-Robots-Tag': 'noindex' });
     const b = req.body || {};
@@ -104,6 +126,6 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
     const c = await db.get('SELECT invoice_url, boleto_url, pix_payload, pix_qr FROM isp_asaas_cobranca WHERE fatura_id = ?', [cobranca.faturaId]);
     await auditar({ userId: null, username: 'site', action: 'assinatura pelo site', detail: `${name} (${tipo === 'final' ? 'usuário final' : 'revenda'}, plano ${plan.code}, ${telas} tela${telas > 1 ? 's' : ''}); aguardando o pagamento da 1ª mensalidade (${cobranca.referencia})`, status: 201, ip: clientIp(req), tenantId: id }).catch(() => {});
     // o Pix primeiro (o QR Code e o copia e cola, quando a conta do Asaas tem chave Pix); boleto e cartão na fatura do Asaas
-    res.status(201).json({ pix: c?.pix_payload ? { copiaECola: c.pix_payload, qrCode: c.pix_qr ? `data:image/png;base64,${c.pix_qr}` : null } : null, pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name, telas });
+    res.status(201).json({ acompanhar: codigoAcompanhar(cobranca.faturaId), pix: c?.pix_payload ? { copiaECola: c.pix_payload, qrCode: c.pix_qr ? `data:image/png;base64,${c.pix_qr}` : null } : null, pagarEm: c?.invoice_url || c?.boleto_url || null, referencia: cobranca.referencia, vencimento: cobranca.vencimento, valorCents: cobranca.valorCents, email, plano: plan.name, telas });
   }));
 }

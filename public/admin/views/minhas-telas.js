@@ -21,6 +21,17 @@ export function caixaPagamento(j) {
   return out;
 }
 
+// confere a cada 5 s, enquanto houver compra aguardando o pagamento e o quadro estiver na tela: paga, o quadro se refaz
+function vigiar(box, telasAntes) {
+  clearTimeout(box._vigia);
+  box._vigia = setTimeout(async () => {
+    if (!box.isConnected) return;
+    let s; try { s = await api('/api/minhas-telas'); } catch { vigiar(box, telasAntes); return; }
+    if (s?.pode && !s.pendente && s.telas > telasAntes) { toast(`Pagamento confirmado: agora são ${s.telas} telas.`); await paintMinhasTelas(box); return; }
+    vigiar(box, telasAntes);
+  }, 5000);
+}
+
 export async function paintMinhasTelas(box) {
   let s;
   try { s = await api('/api/minhas-telas'); } catch { return; }
@@ -37,7 +48,9 @@ export async function paintMinhasTelas(box) {
     try {
       const r = await api('/api/minhas-telas/comprar', { method: 'POST', body: { telas: n } });
       toast(`Compra de ${n} tela${n > 1 ? 's' : ''} gerada. Assim que o pagamento for confirmado, elas entram sozinhas.`);
-      pagar.replaceChildren(el('h4', { text: `Mais ${n} tela${n > 1 ? 's' : ''}: ${reais(r.valorCents)}` }), ...caixaPagamento(r));
+      pagar.replaceChildren(el('h4', { text: `Mais ${n} tela${n > 1 ? 's' : ''}: ${reais(r.valorCents)}` }), ...caixaPagamento(r),
+        el('p', { class: 'dim', text: 'Aguardando a confirmação do pagamento… este quadro avisa sozinho.' }));
+      vigiar(box, s.telas);
     } finally { comprar.disabled = false; }
   }));
   const pend = s.pendente ? el('div', { class: 'mt-pend' }, el('p', {}, el('b', { text: `Compra de ${s.pendente.telas} tela${s.pendente.telas > 1 ? 's' : ''} aguardando o pagamento.` }), ' Assim que for paga, as telas entram sozinhas.'),
@@ -51,4 +64,5 @@ export async function paintMinhasTelas(box) {
       el('label', {}, 'Quantas telas a mais?', qtd), total, comprar, pagar) : null,
     !s.podeComprar ? el('p', { class: 'dim', text: 'Só o administrador da conta pode comprar mais telas.' }) : null));
   conta();
+  if (s.pendente) vigiar(box, s.telas);
 }

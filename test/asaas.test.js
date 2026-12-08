@@ -450,6 +450,13 @@ test('assinatura pelo site: a conta nasce aguardando, o visitante vai para a fat
     assert.equal(resp.status, 201, JSON.stringify(j));
     assert.match(j.pagarEm, /^https:\/\/sandbox\.asaas\.com\/i\/pay_/, 'o link da fatura do Asaas');
     assert.equal(j.valorCents, 30000, '3 telas × R$ 100'); assert.equal(j.telas, 3);
+    // o acompanhar da página: só diz se foi paga; o código adulterado não vale
+    const { faturaDoCodigo } = await import('../server/assinatura.js');
+    assert.ok(faturaDoCodigo(j.acompanhar) > 0);
+    assert.equal(faturaDoCodigo(j.acompanhar.replace(/.$/, (c) => (c === 'A' ? 'B' : 'A'))), null);
+    assert.equal(faturaDoCodigo(`${faturaDoCodigo(j.acompanhar) + 1}.${j.acompanhar.split('.')[1]}`), null, 'o código de uma fatura não abre outra');
+    const consulta = async () => (await fetchDeVerdade(`http://127.0.0.1:${srv2.address().port}/api/site/pagamento/${j.acompanhar}`)).json();
+    assert.deepEqual(await consulta(), { pago: false });
     const t = await db.get("SELECT * FROM tenants WHERE contact_email = 'bia@oticasite.example.com'");
     assert.equal(t.status, 'suspended', 'aguardando o pagamento');
     assert.equal((await db.get('SELECT tipo FROM isp_conta WHERE tenant_id = ?', [t.id]))?.tipo, 'final', 'o plano de 1 tela é usuário final');
@@ -460,6 +467,7 @@ test('assinatura pelo site: a conta nasce aguardando, o visitante vai para a fat
     const ok = await webhook({ id: 'evt_site_1', event: 'PAYMENT_RECEIVED', payment: { id: pay, value: 300, billingType: 'PIX', status: 'RECEIVED', externalReference: `digitalisp:fatura:${f.id}`, paymentDate: '2026-12-07' } });
     assert.equal(ok.data.resultado, 'paga');
     assert.equal(await statusDe(t.id), 'active', 'o pagamento libera a conta (e o acesso vai por e-mail)');
+    assert.deepEqual(await consulta(), { pago: true }, 'a página fica sabendo');
 
     // MINHA CONTA → SUAS TELAS: o administrador compra mais 2 telas; o pagamento sobe as telas e a mensalidade
     const { mountCompraTelas } = await import('../server/compra-telas.js');

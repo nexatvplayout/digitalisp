@@ -153,9 +153,26 @@
       var ex = document.createElement('p'); ex.className = 'as-nota'; ex.textContent = 'Abra o app do seu banco, escolha Pix → copia e cola (ou leia o QR Code). A confirmação é na hora.'; caixa.appendChild(ex);
       if (j.pagarEm) { var o = document.createElement('a'); o.href = j.pagarEm; o.target = '_blank'; o.rel = 'noopener'; o.textContent = 'Outras formas de pagamento (boleto ou cartão)'; o.style.cssText = 'display:block;text-align:center;margin-top:10px'; caixa.appendChild(o); }
     } else if (j.pagarEm) {
-      var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = j.pagarEm; a.textContent = 'Pagar agora'; caixa.appendChild(a);
-      setTimeout(function () { location.href = j.pagarEm; }, 1500);
+      // numa aba nova: esta página fica aberta e avisa quando o pagamento for confirmado
+      var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = j.pagarEm; a.target = '_blank'; a.rel = 'noopener'; a.textContent = 'Pagar agora (Pix, boleto ou cartão)'; caixa.appendChild(a);
     } else { var p2 = document.createElement('p'); p2.textContent = 'O link de pagamento também foi enviado para o seu e-mail.'; caixa.appendChild(p2); }
+  }
+  // confere a cada 5 s se o pagamento foi confirmado (o Asaas avisa o servidor); confirmado, a página diz e leva ao painel
+  function acompanhar(caixa, j) {
+    if (!j.acompanhar) return;
+    var espera = document.createElement('p'); espera.className = 'as-nota'; espera.textContent = 'Aguardando a confirmação do pagamento… esta página avisa sozinha.'; caixa.appendChild(espera);
+    var vezes = 0;
+    var t = setInterval(function () {
+      if (++vezes > 720) { clearInterval(t); return; } // 1 hora
+      fetch('/api/site/pagamento/' + encodeURIComponent(j.acompanhar), { cache: 'no-store' }).then(function (r) { return r.ok ? r.json() : null; }).then(function (d) {
+        if (!d || !d.pago) return;
+        clearInterval(t);
+        caixa.replaceChildren();
+        var h = document.createElement('h1'); h.textContent = 'Pagamento confirmado!'; caixa.appendChild(h);
+        var p = document.createElement('p'); p.textContent = 'Sua conta já está liberada. Enviamos para ' + j.email + ' o link, o login e a senha provisória, com o passo a passo para colocar a primeira tela no ar. Veja também a caixa de spam.'; caixa.appendChild(p);
+        var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = '/admin/'; a.textContent = 'Entrar no painel'; caixa.appendChild(a);
+      }).catch(function () { /* sem conexão: tenta de novo */ });
+    }, 5000);
   }
   form.addEventListener('submit', function (e) {
     e.preventDefault(); erro.hidden = true;
@@ -174,6 +191,7 @@
         var h = document.createElement('h1'); h.textContent = 'Quase lá!'; caixa.appendChild(h);
         var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + x.j.telas + (x.j.telas === 1 ? ' tela, ' : ' telas, ') + reais(x.j.valorCents) + ') foi gerada. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
         pagamento(caixa, x.j);
+        acompanhar(caixa, x.j);
       })
       .catch(function (ex) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; mostrarErro(ex.message, ex.painel); });
   });
