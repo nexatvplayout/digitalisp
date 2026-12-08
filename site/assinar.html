@@ -70,7 +70,8 @@
     if (!p) return;
     var b = document.createElement('b'); b.textContent = p.name + ' · ' + reais(p.priceCents) + (p.interval === 'year' ? ' por ano' : ' por mês'); box.appendChild(b);
     var t = p.limits && p.limits.telas; var d = document.createElement('p');
-    d.textContent = (t ? 'Até ' + t + (t === 1 ? ' tela' : ' telas') : 'Telas ilimitadas') + (p.description ? '. ' + p.description.replace(/\.$/, '') + '.' : '.');
+    // a descrição do plano já diz as telas; sem descrição, o número de telas
+    d.textContent = p.description ? p.description.replace(/\.?$/, '.') : (t ? 'Até ' + t + (t === 1 ? ' tela.' : ' telas.') : 'Telas ilimitadas.');
     box.appendChild(d);
     $('rotulo-doc').textContent = t != null && t <= 1 ? 'CPF ou CNPJ' : 'CNPJ da empresa';
   }
