@@ -101,6 +101,11 @@ async function logout() {
 }
 $('#logout').addEventListener('click', logout);
 on('logout', () => { state.token = null; gravarToken(null); showLogin('Sessão expirada. Entre novamente.'); });
+// a senha provisória: o servidor recusa tudo até trocar; em vez de a tela ficar em "Carregando…", leva a Minha conta (07/12)
+on('must-change', () => {
+  if (state.me) state.me.mustChange = true;
+  if (location.hash !== '#conta') { location.hash = '#conta'; toast('Crie a sua senha (no lugar da provisória) para liberar o painel.'); }
+});
 
 /* ------------------------------------------------------------------ telas do painel */
 const guiaMod = () => import('./views/guia.js');
