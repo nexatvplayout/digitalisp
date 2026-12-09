@@ -329,7 +329,13 @@
 .tvc-it-count:not(.th-light), .tvc-it-quotes:not(.th-light), .tvc-it-news:not(.th-light), .tvc-it-text:not(.th-light), .tvc-it-agenda:not(.th-light),
 .tvc-it-menu:not(.th-light), .tvc-it-world:not(.th-light), .tvc-it-safety:not(.th-light), .tvc-it-dir:not(.th-light), .tvc-it-reviews:not(.th-light),
 .tvc-it-clock:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.35), rgba(2, 6, 23, 0.35)), url(/tvcorp/arte/relogio-quadro.jpg) center / cover no-repeat; color: #fff; }
-.tvc-z.tvc-largo:not(.tvc-ov) > .tvc-z-qr:not(.th-light), .tvc-z.tvc-largo:not(.tvc-ov) > .tvc-z-queue:not(.th-light), .tvc-z.tvc-largo:not(.tvc-ov) > .tvc-z-logo:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.35), rgba(2, 6, 23, 0.35)), url(/tvcorp/arte/relogio-land.jpg) center / cover no-repeat; }
+/* (09/12) cada tipo de quadro com a sua arte (OpenArt): QR Code, senha, contagem, cotações, notícias e os de texto */
+.tvc-z:not(.tvc-ov) > .tvc-z-qr:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.3), rgba(2, 6, 23, 0.3)), url(/tvcorp/arte/quadro-qr.jpg) center / cover no-repeat; }
+.tvc-z:not(.tvc-ov) > .tvc-z-queue:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.3), rgba(2, 6, 23, 0.3)), url(/tvcorp/arte/quadro-senha.jpg) center / cover no-repeat; }
+.tvc-it-count:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.3), rgba(2, 6, 23, 0.3)), url(/tvcorp/arte/quadro-contagem.jpg) center / cover no-repeat; }
+.tvc-it-quotes:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.3), rgba(2, 6, 23, 0.3)), url(/tvcorp/arte/quadro-cotacoes.jpg) center / cover no-repeat; }
+.tvc-it-news:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.3), rgba(2, 6, 23, 0.3)), url(/tvcorp/arte/quadro-noticias.jpg) center / cover no-repeat; }
+.tvc-z:not(.tvc-ov) > .tvc-z-logo:not(.th-light), .tvc-it-text:not(.th-light), .tvc-it-agenda:not(.th-light), .tvc-it-menu:not(.th-light), .tvc-it-world:not(.th-light), .tvc-it-safety:not(.th-light), .tvc-it-dir:not(.th-light), .tvc-it-reviews:not(.th-light) { background: linear-gradient(rgba(2, 6, 23, 0.3), rgba(2, 6, 23, 0.3)), url(/tvcorp/arte/quadro-texto.jpg) center / cover no-repeat; }
 .tvc-it-count:not(.th-light) .tvc-cd-u { background: rgba(2, 6, 23, 0.45); }
 .tvc-alto .tvc-it-count .tvc-it-t { font-size: 8cqw; }
 .tvc-alto .tvc-cd-lbl { font-size: 6cqw; }
