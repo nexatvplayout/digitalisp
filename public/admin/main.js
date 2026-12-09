@@ -192,7 +192,7 @@ $('#menuLateral')?.addEventListener('click', (e) => { if (e.target.closest('a[hr
 const ABAS_KEY = `disp.abas.${KIND}`;
 let abas = (() => { try { return JSON.parse(sessionStorage.getItem(ABAS_KEY) || '[]'); } catch { return []; } })();
 abas = [...new Set(abas.map((h) => MUDOU[String(h).slice(1)] || h))]; // as abas guardadas com o endereço velho vão para o novo
-const salvarAbas = () => sessionStorage.setItem(ABAS_KEY, JSON.stringify(abas.slice(-12)));
+const salvarAbas = () => sessionStorage.setItem(ABAS_KEY, JSON.stringify(abas.slice(-5)));
 function rotulo(hash) {
   const a = [...$$('.side a[href]')].find((x) => x.getAttribute('href') === hash && !x.hidden);
   return (a?.textContent || '').replace(/\d+\/\d+$/, '').trim() || hash.slice(1);
@@ -200,7 +200,7 @@ function rotulo(hash) {
 function abrirAba(v, sub) {
   const hash = `#${v}${SUB_PADRAO[v] ? `/${sub || SUB_PADRAO[v]}` : ''}`;
   if (!abas.includes(hash)) abas.push(hash);
-  if (abas.length > 12) abas = abas.slice(-12);
+  if (abas.length > 5) abas = abas.slice(-5); // 09/12: as 5 mais recentes (antes 12: a barra enchia)
   salvarAbas();
   desenharAbas(hash);
   if (v in TITULO_VIEW) { const t = document.querySelector(`#view-${v} .head h2`); if (t) t.textContent = `${TITULO_VIEW[v]}${rotulo(hash)}`; }
@@ -216,6 +216,43 @@ function desenharAbas(ativa) {
   bar.hidden = !abas.length;
 }
 
+/*
+ * O MENU ESSENCIAL do cliente final (09/12): em vez dos ~40 itens, só o dia a dia (Início, as telas, o conteúdo, o que passa
+ * nas telas, senhas e avisos quando o plano tem, as configurações e a conta). O resto continua no sistema e aparece com
+ * "Mostrar todos os menus" (fica gravado neste navegador); as telas escondidas seguem abrindo pelo endereço e pelos atalhos.
+ * A revenda e a plataforma veem o menu inteiro.
+ */
+const ESSENCIAL = new Set(['#guia', '#inicio', '#tvcorp/telas', '#tvcorp/instalar', '#tvcorp/midias', '#tvcorp/playlists', '#tvcorp/layouts', '#tvcorp/grade',
+  '#senhas/visao', '#senhas/filas', '#senhas/tv', '#senhas/relatorios', '#avisos/enviar', '#avisos/ativos', '#tvcorp/config', '#conta']);
+const MENU_TUDO_KEY = 'disp.menu.tudo';
+let visivelAntes = null; // o que o plano e a conta deixam ver (antes do essencial), para o "Mostrar todos" voltar a ele
+function menuEssencial() {
+  const links = [...$('.side a[href]')];
+  if (!visivelAntes) visivelAntes = new Map(links.map((a) => [a, a.hidden]));
+  const essencial = S.area === 'cliente' && localStorage.getItem(MENU_TUDO_KEY) !== '1';
+  for (const a of links) a.hidden = visivelAntes.get(a) || (essencial && !ESSENCIAL.has(a.getAttribute('href')));
+  // o Primeiros passos some quando a configuração terminou
+  const guia = links.find((a) => a.getAttribute('href') === '#guia');
+  if (guia && guiaUlt?.completo && S.area === 'cliente') guia.hidden = true;
+  // o título da seção some quando nenhum item dela aparece
+  for (const sep of $('.side .sep')) {
+    if (!sep.dataset.area?.split(' ').includes(S.area)) continue;
+    let n = sep.nextElementSibling, algum = false;
+    while (n && !n.classList.contains('sep')) { if (n.matches?.('a[href]') && !n.hidden) algum = true; n = n.nextElementSibling; }
+    sep.hidden = !algum;
+  }
+  // o botão que alterna, no fim do menu (só para o cliente final)
+  let bt = $('#menuTudo');
+  if (S.area !== 'cliente') { if (bt) bt.hidden = true; return; }
+  if (!bt) {
+    bt = el('button', { type: 'button', id: 'menuTudo', class: 'side-tudo', onclick: () => { localStorage.setItem(MENU_TUDO_KEY, localStorage.getItem(MENU_TUDO_KEY) === '1' ? '0' : '1'); menuEssencial(); } });
+    const conta = links.find((a) => a.getAttribute('href') === '#conta');
+    conta?.after(bt);
+  }
+  bt.hidden = false;
+  bt.textContent = essencial ? 'Mostrar todos os menus' : 'Mostrar só o essencial';
+}
+
 /* a faixa do topo enquanto a configuração obrigatória não terminou: o próximo passo, a um clique */
 let guiaUlt = null;
 async function faixaGuia() {
@@ -225,6 +262,7 @@ async function faixaGuia() {
   const prox = guiaUlt.steps.find((s) => s.obrigatorio && !s.feito);
   $('#guiaBadge').textContent = guiaUlt.completo ? '' : `${guiaUlt.feitos}/${guiaUlt.total}`;
   $('#guiaBadge').hidden = guiaUlt.completo;
+  if (guiaUlt.completo) menuEssencial(); // terminou: o Primeiros passos sai do menu do cliente final
   if (!prox || S.view === 'guia') { bar.hidden = true; return; }
   bar.replaceChildren(
     el('span', {}, el('b', { text: `Configuração: ${guiaUlt.feitos} de ${guiaUlt.total}. ` }), `Próximo passo: ${prox.titulo}.`),
@@ -275,7 +313,8 @@ async function start() {
       || Boolean(n.dataset.feature && !liberado(n.dataset.feature)); // ex.: o Totem, com a função "totem" do plano
   }
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)
-  for (const n of $$('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
+  for (const n of $('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
+  visivelAntes = null; menuEssencial(); // o menu essencial do cliente final (recalcula a cada entrada)
   pollPrefeitura();
   marcaDoPainel(S.conta?.painel);
   state.urlPrincipal = S.conta?.urlPrincipal || null; // o domínio ativo dos links (marca própria); senão, o endereço de agora

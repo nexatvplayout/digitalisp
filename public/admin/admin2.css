@@ -694,6 +694,9 @@ input[type=range] { accent-color: var(--amber); padding: 0; border: 0; backgroun
 .lgid-tipos { margin-top: 6px; max-width: 520px; }
 /* Minha conta (main.js paintConta): a largura por classe, sem estilo pelo script */
 .ct-card { max-width: 420px; }
+/* o botão do fim do menu do cliente final: Mostrar todos os menus / só o essencial (09/12) */
+.side-tudo { display: block; width: calc(100% - 16px); margin: 10px 8px 4px; padding: 8px 10px; border-radius: 8px; border: 1px dashed #334155; background: transparent; color: #94a3b8; font: inherit; font-size: 13px; cursor: pointer; text-align: left; }
+.side-tudo:hover { color: #e2e8f0; border-color: #64748b; }
 .ct-card.ct-quem { margin-bottom: 16px; }
 /* Minha conta → Suas telas (a compra de mais telas, com o Pix primeiro) */
 .mt-card { margin-bottom: 16px; }
