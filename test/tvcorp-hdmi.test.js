@@ -21,7 +21,9 @@ test('a zona HDMI está no catálogo e os layouts prontos com ela passam', () =>
 });
 
 test('uma HDMI por layout, sem o vídeo do canal e sem ficar por cima', () => {
-  assert.deepEqual(K.cleanZone(Z('main', 'hdmi', 0, 0, 75, 100, { fit: 'cover', playlist: 3 })), Z('main', 'hdmi', 0, 0, 75, 100));
+  // 08/12: o fit 'cover' (a imagem esticada até a zona toda) fica; o padrão é na escala 16:9; a playlist não vale na HDMI
+  assert.deepEqual(K.cleanZone(Z('main', 'hdmi', 0, 0, 75, 100, { fit: 'cover', playlist: 3 })), Z('main', 'hdmi', 0, 0, 75, 100, { fit: 'cover' }));
+  assert.deepEqual(K.cleanZone(Z('main', 'hdmi', 0, 0, 75, 100, { fit: 'qualquer' })), Z('main', 'hdmi', 0, 0, 75, 100));
   assert.throws(() => K.cleanZones([Z('a', 'hdmi', 0, 0, 50, 100), Z('b', 'hdmi', 50, 0, 50, 100)]), /No máximo uma zona de entrada HDMI/);
   assert.throws(() => K.cleanZones([Z('a', 'hdmi', 0, 0, 50, 100), Z('b', 'video', 50, 0, 50, 100)]), /não ficam no mesmo layout/);
   assert.throws(() => K.cleanZone(Z('a', 'hdmi', 0, 0, 50, 50, { overlay: true })), /não pode ficar por cima/);

@@ -115,6 +115,9 @@ export function zoneCanvas(st, onChange) {
   return { node: svg, paint };
 }
 
+/** A zona de playlist sem playlist ganha a primeira da empresa (a escolha "a da grade" continua no menu da zona). */
+function primeiraPlaylist(z) { if (z && z.kind === 'playlist' && z.playlist == null && PLAYLISTS.length) z.playlist = PLAYLISTS[0].id; return z; }
+
 /** O editor do layout (novo, a partir de um modelo de fábrica, ou um que já existe). */
 export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { aoVivo = false } = {}) {
   const base = lay || copyOf || FACTORY_LAYOUT[factoryKey] || FACTORY_LAYOUT['video-lateral-barra'];
@@ -124,6 +127,9 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
   };
   // zona de gadget do modelo pronto: já escolhe o gadget do cliente do mesmo tipo (relógio, avaliações…), se houver um
   for (const z of st.zones) if (z.kind === 'widget' && z.widget == null && z.sample) { const w = WIDGETS.find((x) => x.kind === z.sample); if (w) z.widget = w.id; }
+  // layout NOVO (de um modelo): cada zona de playlist já sai com uma playlist escolhida (08/12: "a da grade" sem playlist na
+  // grade deixava a zona vazia na TV); o layout que já existe fica como está
+  if (!lay) for (const z of st.zones) primeiraPlaylist(z);
   // o modelo de playlist com o vídeo ao vivo (HLS) no lugar da playlist principal (a zona main, ou a maior playlist)
   if (aoVivo && !st.zones.some((z) => z.kind === 'video')) {
     const pls = st.zones.filter((z) => z.kind === 'playlist');
@@ -208,7 +214,10 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
     const plPick = (z) => (ZONE_KIND[z.kind]?.playlist ? el('select', { 'aria-label': `Playlist da zona ${z.id}`, onchange: (e) => { z.playlist = e.target.value ? Number(e.target.value) : null; paintPv(); } },
       opt('', z.kind === 'news' ? 'Notícias automáticas (todas as fontes)' : 'Playlist: a da grade', z.playlist == null), ...PLAYLISTS.map((p) => opt(p.id, `Playlist: ${p.name}`, Number(z.playlist) === Number(p.id)))) : null);
     // o vídeo ao vivo: proporcional (padrão, com faixas pretas se a zona tiver outro formato) ou preenchendo a zona (corta as bordas)
-    const fitPick = (z) => (z.kind === 'video' ? el('label', { class: 'pf-check' }, el('input', { type: 'checkbox', checked: z.fit === 'cover', 'aria-label': `Vídeo da zona ${z.id} preenchendo a zona`, onchange: (e) => { if (e.target.checked) z.fit = 'cover'; else delete z.fit; paintPv(); } }), el('span', { text: 'Preencher a zona (corta as bordas)' })) : null);
+    const fitPick = (z) => (z.kind === 'video' ? el('label', { class: 'pf-check' }, el('input', { type: 'checkbox', checked: z.fit === 'cover', 'aria-label': `Vídeo da zona ${z.id} preenchendo a zona`, onchange: (e) => { if (e.target.checked) z.fit = 'cover'; else delete z.fit; paintPv(); } }), el('span', { text: 'Preencher a zona (corta as bordas)' }))
+      // a imagem do HDMI (08/12): na escala 16:9 (padrão: menor, sem distorcer) ou esticada até a zona toda
+      : z.kind === 'hdmi' ? el('select', { 'aria-label': `Tamanho da imagem do HDMI na zona ${z.id}`, onchange: (e) => { if (e.target.value === 'cover') z.fit = 'cover'; else delete z.fit; paintPv(); } },
+        opt('', 'Imagem na escala 16:9 (sem distorcer)', z.fit !== 'cover'), opt('cover', 'Imagem preenchendo a zona toda (estica)', z.fit === 'cover')) : null);
     // o canal ao vivo da zona de vídeo: escolhido aqui (o da tela, na aba Telas, ainda vence; sem canal, o da unidade)
     const chPick = (z) => (z.kind === 'video' ? el('select', { 'aria-label': `Canal ao vivo da zona ${z.id}`, onchange: async (e) => {
       const sel = e.target;
@@ -243,7 +252,7 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
     const dicas = st.zones.filter((z) => z.kind === 'playlist').map((z) => note(`Quadro "${z.id}": ${dicaArte({ px: quadroPx(st, z) })}`, 'small'));
     put(rowsBox, table(['Zona', 'O que mostra', 'Esquerda %', 'Alto %', 'Largura %', 'Altura %', 'Na TV (px)', 'Conteúdo fixo', ''], st.zones.map((z, i) => el('tr', { class: st.sel === i ? 'tc-sel' : '' },
       el('td', {}, el('input', { type: 'text', maxlength: '20', value: z.id, class: 'tc-id-in', 'aria-label': 'Nome da zona', onchange: (e) => { z.id = e.target.value.trim().toLowerCase().replace(/[^a-z0-9-]/g, '-').slice(0, 16) || `z${i + 1}`; e.target.value = z.id; canvas.paint(); paintPv(); } })),
-      el('td', {}, el('select', { 'aria-label': `Tipo da zona ${z.id}`, onchange: (e) => { z.kind = e.target.value; canvas.paint(); paintRows(); paintPv(); if (z.kind === 'ticker') tickerDlg(); } }, ...ZONE_KINDS.filter((k) => k.key === z.kind || zonaLiberada(k.key)).map((k) => opt(k.key, k.label, k.key === z.kind)))),
+      el('td', {}, el('select', { 'aria-label': `Tipo da zona ${z.id}`, onchange: (e) => { z.kind = e.target.value; primeiraPlaylist(z); canvas.paint(); paintRows(); paintPv(); if (z.kind === 'ticker') tickerDlg(); } }, ...ZONE_KINDS.filter((k) => k.key === z.kind || zonaLiberada(k.key)).map((k) => opt(k.key, k.label, k.key === z.kind)))),
       el('td', {}, num(z, 'x')), el('td', {}, num(z, 'y')), el('td', {}, num(z, 'w')), el('td', {}, num(z, 'h')),
       tam(z),
       el('td', {}, ...params(z)),
@@ -251,7 +260,7 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
     btns(btn('+ Zona', () => {
       if (st.zones.length >= LIMITS.zones) { toast(`No máximo ${LIMITS.zones} zonas por layout.`, true); return; }
       let n = st.zones.length + 1; while (st.zones.some((z) => z.id === `z${n}`)) n++;
-      st.zones.push({ id: `z${n}`, kind: 'playlist', x: 0, y: 0, w: 30, h: 30 }); st.sel = st.zones.length - 1; canvas.paint(); paintRows(); paintPv();
+      st.zones.push(primeiraPlaylist({ id: `z${n}`, kind: 'playlist', x: 0, y: 0, w: 30, h: 30 })); st.sel = st.zones.length - 1; canvas.paint(); paintRows(); paintPv();
     }, 'small')), ...dicas);
   }
   orient.addEventListener('change', () => { st.orientation = orient.value; canvas.paint(); paintPv(); paintRows(); });

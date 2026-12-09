@@ -669,8 +669,9 @@
     var listar = ctxTela.hdmi ? ctxTela.hdmi.entradas : function (cb) { cb(N.entradasHdmi(null)); };
     listar(function (lista) {
       var atualN = ctxTela.hdmiEntrada();
-      menu.ops = lista;
-      menu.foco = Math.max(0, lista.map(function (o) { return o.n; }).indexOf(atualN));
+      // 08/12: a TV digital (a antena da própria TV, no canal em que ela estiver) também é uma fonte do menu
+      menu.ops = lista.concat(ctxTela.hdmi && ctxTela.hdmi.disponivel() ? [{ n: 'tv' }] : []);
+      menu.foco = Math.max(0, menu.ops.map(function (o) { return o.n; }).indexOf(atualN));
       menu.etapa = 'ajustes'; menu.linha = 0;
       desenharMenu();
     });
@@ -691,11 +692,11 @@
       return;
     }
     var atualN = ctxTela.hdmiEntrada();
-    m.appendChild(el2('div', 'menu-item' + (menu.linha === 0 ? ' ativo' : ''), 'Entrada HDMI (quando o layout do painel não escolhe uma)'));
+    m.appendChild(el2('div', 'menu-item' + (menu.linha === 0 ? ' ativo' : ''), 'Fonte de entrada (quando o layout do painel não escolhe uma)'));
     var ops = el2('div', 'menu-opcoes');
     menu.ops.forEach(function (o, i) {
       ops.appendChild(el2('div', 'menu-op' + (o.n === atualN ? ' sel' : '') + (menu.linha === 0 && i === menu.foco ? ' foco' : ''),
-        'HDMI ' + o.n + (o.conectada === true ? ' ●' : o.conectada === false ? ' (sem cabo)' : '')));
+        o.n === 'tv' ? 'TV digital' : 'HDMI ' + o.n + (o.conectada === true ? ' ●' : o.conectada === false ? ' (sem cabo)' : '')));
     });
     m.appendChild(ops);
     var mg = ctxTela.margem();
@@ -832,7 +833,7 @@
         ['Ao vivo', ctxTela.aoVivo ? ctxTela.aoVivo.motor + (ctxTela.aoVivo.ativo() ? ' · tocando ' + ctxTela.aoVivo.url() : ' · parado') : '—'],
         ['Espaço', esp ? Math.round(esp.used / 1048576) + ' MB usados, ' + Math.round(esp.free / 1048576) + ' MB livres' : 'a TV não informa'],
         ['Hora', new Date(agora()).toLocaleString('pt-BR')],
-        ['Entrada HDMI', 'HDMI ' + ctxTela.hdmiEntrada() + (ctxTela.hdmi && ctxTela.hdmi.disponivel() ? '' : ' (esta TV não mostra pelo app)')],
+        ['Entrada HDMI', (ctxTela.hdmiEntrada() === 'tv' ? 'TV digital' : 'HDMI ' + ctxTela.hdmiEntrada()) + (ctxTela.hdmi && ctxTela.hdmi.disponivel() ? '' : ' (esta TV não mostra pelo app)')],
         ['Menu', 'tecla verde ou ↑ ↑ ↓ ↓ OK (pede a senha)'],
         ['Margem da tela', ctxTela.margem() + '%'],
         ['Girar a tela', 'escolhido ' + N.rotuloGiro(A.ler('giro', N.GIRO_AUTO), 90) + '; aplicado ' + (est.giro || 0) + '°'],
@@ -888,7 +889,8 @@
     // a rádio de fundo do layout sem vídeo (layout.audio)
     // a entrada HDMI da TV nas zonas 'hdmi' (só Samsung); a escolhida no menu fica no aparelho (padrão: HDMI 1)
     ctxTela.hdmi = raiz.TelasHdmi ? raiz.TelasHdmi.criar() : null;
-    ctxTela.hdmiEntrada = function () { var n = Number(A.ler('hdmiEntrada', 1)); return n >= 1 && n <= 8 ? n : 1; };
+    // a fonte do menu: HDMI 1 a 8 ou 'tv' (a TV digital, 08/12)
+    ctxTela.hdmiEntrada = function () { var v = A.ler('hdmiEntrada', 1); if (v === 'tv') return 'tv'; var n = Number(v); return n >= 1 && n <= 8 ? n : 1; };
     // a margem da tela (menu → Tamanho da imagem), de 0 a 8%; padrão 0: a imagem inteira
     ctxTela.margem = function () { return N.limparMargem(A.ler('margem', 0)); };
     ctxTela.radio = raiz.TelasRadio.criar({

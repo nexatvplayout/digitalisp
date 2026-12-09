@@ -911,7 +911,9 @@
         c.appendChild(c._aviso);
       };
       // outra TV (LG) ou navegador: sem a janela de TV, a zona fica com o fundo do layout e o aviso (sem buraco na página)
-      var nome = zona.tvDigital ? 'TV digital' + (zona.canalTv ? ' · canal ' + zona.canalTv : '') : 'Entrada HDMI ' + n;
+      // a TV digital: escolhida no layout (com o canal) ou no menu da TV (fonte 'tv', no canal em que a TV estiver)
+      var tvDigital = zona.tvDigital || (!zona.entrada && n === 'tv');
+      var nome = tvDigital ? 'TV digital' + (zona.canalTv ? ' · canal ' + zona.canalTv : '') : 'Entrada HDMI ' + n;
       if (!ctx.hdmi || !ctx.hdmi.disponivel()) { c.style.background = fundo; aviso(nome + ' (só na TV Samsung)'); return; }
       var faixas = [[0, 0, 100, zona.y], [0, zona.y + zona.h, 100, 100 - zona.y - zona.h], [0, zona.y, zona.x, zona.h], [zona.x + zona.w, zona.y, 100 - zona.x - zona.w, zona.h]];
       faixas.forEach(function (f) {
@@ -925,10 +927,11 @@
       document.body.style.background = 'transparent';
       document.documentElement.style.background = 'transparent';
       // a janela de TV não gira com a página (Girar a tela): o retângulo vai para o lugar certo da tela, sem girar a imagem
-      var rTela = N.retanguloGirado(N.retanguloNaTela(zona, jan), ctx.giro ? ctx.giro() : 0);
+      // na escala 16:9 dentro da zona (padrão) ou esticada até a zona toda (fit 'cover' no painel)
+      var rTela = N.retanguloGirado(N.retanguloNaTela(N.encaixe16x9(zona, zona.preencher), jan), ctx.giro ? ctx.giro() : 0);
       // a TV digital (antena) no lugar do HDMI, no canal escolhido no layout
-      if (zona.tvDigital && ctx.hdmi.mostrarTv) {
-        ctx.hdmi.mostrarTv(zona.canalTv, rTela, function (r) {
+      if (tvDigital && ctx.hdmi.mostrarTv) {
+        ctx.hdmi.mostrarTv(zona.canalTv || null, rTela, function (r) {
           if (vez !== vezHdmi) return;
           if (!r.ok) { aviso(nome + ' indisponível'); if (ctx.aoErro) ctx.aoErro(nome + ': ' + r.motivo); return; }
           if (r.semSinal) { aviso(nome + ' sem sinal'); if (ctx.aoErro) ctx.aoErro(nome + ' sem sinal'); }

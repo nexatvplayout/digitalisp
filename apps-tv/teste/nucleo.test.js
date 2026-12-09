@@ -532,3 +532,12 @@ test('zona hdmi com a TV digital: a fonte e o canal chegam à tela (canal que n�
   const p = N.lerConfig(cfg('r', [bl('a', [z('h', { source: 'tv', tvChannel: '7.1' })]), bl('b', [z('h', { source: 'tv', tvChannel: 'abc' })]), bl('c', [z('h', { input: 2 })])]));
   assert.deepEqual(p.blocos.map((b) => [b.layout.zonas[0].tvDigital, b.layout.zonas[0].canalTv, b.layout.zonas[0].entrada]), [[true, '7.1', null], [true, null, null], [false, null, 2]]);
 });
+
+test('HDMI na escala 16:9 dentro da zona (08/12) ou preenchendo a zona', () => {
+  // zona 75% × 88% (deitada): o lado 16:9 é o menor (75), centralizada na altura
+  assert.deepEqual(N.encaixe16x9({ x: 0, y: 0, w: 75, h: 88 }), { x: 0, y: 6.5, w: 75, h: 75 });
+  // zona larga e baixa: o lado é a altura, centralizada na largura
+  assert.deepEqual(N.encaixe16x9({ x: 0, y: 70, w: 100, h: 30 }), { x: 35, y: 70, w: 30, h: 30 });
+  // preencher: a zona toda (estica)
+  assert.deepEqual(N.encaixe16x9({ x: 0, y: 0, w: 75, h: 88 }, true), { x: 0, y: 0, w: 75, h: 88 });
+});

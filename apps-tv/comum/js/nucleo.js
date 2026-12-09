@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.42';
+  var VERSAO = '1.0.43';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -503,6 +503,17 @@
   }
 
   /** O retângulo de uma zona (em % do quadro do conjunto) em % da tela desta TV. Sem videowall: o mesmo. */
+  /**
+   * 08/12: a imagem do HDMI (ou da TV digital) na escala 16:9 dentro da zona, centralizada (sem esticar). Numa tela 16:9, um
+   * retângulo 16:9 tem a mesma largura e altura em %: o lado é o menor dos dois. preencher: a zona toda (estica, como antes).
+   */
+  function encaixe16x9(z, preencher) {
+    if (preencher) return { x: z.x, y: z.y, w: z.w, h: z.h };
+    var s = Math.min(z.w, z.h);
+    var r = function (v) { return Math.round(v * 1000) / 1000; };
+    return { x: r(z.x + (z.w - s) / 2), y: r(z.y + (z.h - s) / 2), w: r(s), h: r(s) };
+  }
+
   function retanguloNaTela(z, jan) {
     if (!jan) return { x: z.x, y: z.y, w: z.w, h: z.h };
     var r = function (v) { return Math.round(v * 1000) / 1000; };
@@ -1268,7 +1279,7 @@
     contarExibicao: contarExibicao, loteExibicao: loteExibicao, baixarLote: baixarLote, corpoSinal: corpoSinal,
     espera: espera, camadaSemConteudo: camadaSemConteudo, linhaDiagnostico: linhaDiagnostico,
     nivelAlerta: nivelAlerta, cabecaAlerta: cabecaAlerta, definirArtes: definirArtes, lerAudio: lerAudio, esperaRadio: esperaRadio,
-    lerConjunto: lerConjunto, janelaConjunto: janelaConjunto, retanguloCobrir: retanguloCobrir, zonasParaTela: zonasParaTela, climaParaItem: climaParaItem, entradasHdmi: entradasHdmi, retanguloJanela: retanguloJanela, ehNoite: ehNoite, nomeFotoClima: nomeFotoClima, posicaoSincronizada: posicaoSincronizada, retanguloNaTela: retanguloNaTela,
+    lerConjunto: lerConjunto, janelaConjunto: janelaConjunto, retanguloCobrir: retanguloCobrir, zonasParaTela: zonasParaTela, climaParaItem: climaParaItem, entradasHdmi: entradasHdmi, retanguloJanela: retanguloJanela, encaixe16x9: encaixe16x9, ehNoite: ehNoite, nomeFotoClima: nomeFotoClima, posicaoSincronizada: posicaoSincronizada, retanguloNaTela: retanguloNaTela,
     vigiaNovo: vigiaNovo, vigiaAoVivo: vigiaAoVivo, vigiaFalhou: vigiaFalhou, esperaAoVivo: esperaAoVivo,
     LAYOUTS_SENHA: LAYOUTS_SENHA, lerFila: lerFila, painelSenha: painelSenha, somChamada: somChamada, dadosPainel: dadosPainel,
     novosProntos: novosProntos, cartoesProntos: cartoesProntos, falaSenha: falaSenha, falaPedido: falaPedido
