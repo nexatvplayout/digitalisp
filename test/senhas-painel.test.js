@@ -15,7 +15,7 @@ const AVISOS = ['enviar', 'ativos', 'historico', 'modelos'];
 const MEXIDOS = [
   'public/admin/views/senhas.js', 'public/admin/views/avisos.js', 'public/admin/main.js', 'public/admin/views/prefeitura-fase3.js',
   'public/admin/views/prefeitura.js', 'public/admin/views/tvcorp.js', 'public/admin/views/tvcorp-rede.js', 'public/admin/views/tvcorp-unidades.js',
-  'public/reparticao/guiche.js', 'public/admin/views/minhas-telas.js',
+  'public/reparticao/guiche.js', 'public/admin/views/minhas-telas.js', 'public/admin/views/na-tv.js', 'public/admin/views/inicio.js',
 ];
 
 test('regras do painel nos arquivos novos e nos mexidos: só textContent, sem estilo pelo script, sem endereço de fora', () => {

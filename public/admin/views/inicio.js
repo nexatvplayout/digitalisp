@@ -6,6 +6,7 @@ import { el, guard, toast, tapi, put, opt, note, empty, btn, listOf, D, T } from
 import { slideEditor, enviarArquivos, themeOf } from './tvcorp-midias.js';
 import { carregarDados } from './tvcorp.js';
 import { slidePreview } from '../../shared/tvcorp-previa.js';
+import { paintNaTv } from './na-tv.js';
 
 /** Os modelos de slide que têm preço: a tabela, a oferta e o combo. */
 const DE_PRECO = ['precos', 'oferta', 'combo'];
@@ -82,7 +83,10 @@ export async function paintInicio(box) {
         btn('Trocar', () => editar(m), 'primary small'))))
       : empty('Nenhum preço ainda. Toque em "Trocar preço" para criar a sua tabela.'));
 
+  // "Na TV agora" (09/12): o controle de cada tela no topo (layout, fotos e vídeos, rádio, vídeo ao vivo), para o celular
+  const naTv = el('div', { class: 'nt-box' });
   put(box,
+    naTv,
     el('div', { class: 'in-atalhos' },
       atalho('💲', 'Trocar preço', precos.length > 1 ? 'Escolha qual tabela ou oferta' : 'Mude o preço e a TV já mostra', trocarPreco, 'in-a1'),
       atalho('🏷️', 'Nova oferta', 'Produto, preço e foto num slide pronto', () => novo('oferta', 'Oferta'), 'in-a2'),
@@ -95,4 +99,5 @@ export async function paintInicio(box) {
       el('a', { class: 'btn', href: '#tvcorp/resumo', text: 'Como estão as telas' }),
       el('a', { class: 'btn', href: '#tvcorp/midias', text: 'Todas as mídias' }),
       el('a', { class: 'btn', href: '#tvcorp/playlists', text: 'Playlists' })));
+  paintNaTv(naTv, { aoMudar: again }).catch((e) => put(naTv, note(`Não deu para carregar as telas: ${e.message}`)));
 }

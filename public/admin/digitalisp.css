@@ -292,3 +292,30 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 }
 @media (prefers-reduced-motion: reduce) { .in-pisca { animation: none; } }
 .in-destino span, .in-destino select { font-family: var(--font-sans); text-transform: none; letter-spacing: 0; }
+
+/* "Na TV agora" no Início (09/12): o controle de cada tela pelo celular, com botões grandes */
+.nt-box { margin-bottom: 18px; }
+.nt-card { padding: 16px; }
+.nt-topo { display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap; }
+.nt-topo h3 { margin: 0; font-size: 1.2rem; }
+.nt-tela { font-size: 1rem; padding: 8px 10px; min-width: 0; max-width: 100%; }
+.nt-status { margin: 6px 0 10px; font-weight: 600; }
+.nt-status.st-on { color: #22c55e; } .nt-status.st-warn { color: #f59e0b; } .nt-status.st-off, .nt-status.st-never { color: #f87171; }
+.nt-sec { border-top: 1px solid rgba(148, 163, 184, .18); padding: 10px 0; }
+.nt-sec summary { cursor: pointer; font-weight: 700; font-size: 1.05rem; padding: 6px 0; list-style: none; }
+.nt-sec summary::-webkit-details-marker { display: none; }
+.nt-sec summary::after { content: ' ▾'; color: #94a3b8; }
+.nt-sec[open] summary::after { content: ' ▴'; }
+.nt-sec select, .nt-sec input[type="search"] { width: 100%; font-size: 1rem; padding: 10px; margin: 6px 0; box-sizing: border-box; }
+.nt-sub { margin: 4px 0 8px; color: #94a3b8; }
+.nt-grande { display: block; width: 100%; padding: 14px; font-size: 1.05rem; margin-top: 8px; }
+.nt-botoes { display: grid; gap: 8px; }
+.nt-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
+.nt-item { position: relative; display: flex; flex-direction: column; gap: 4px; }
+.nt-item small { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.nt-mini { aspect-ratio: 16 / 9; border-radius: 8px; overflow: hidden; background: rgba(148, 163, 184, .15); display: flex; align-items: center; justify-content: center; font-size: 1.6rem; }
+.nt-mini img { width: 100%; height: 100%; object-fit: cover; }
+.nt-x { position: absolute; top: 4px; right: 4px; width: 30px; height: 30px; border-radius: 50%; border: 0; background: rgba(2, 6, 23, .8); color: #fff; font-size: 14px; cursor: pointer; }
+.nt-radios { display: grid; gap: 6px; }
+.nt-radio-op { display: flex; justify-content: space-between; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, .25); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.nt-radio-op small { color: #94a3b8; }
