@@ -1,4 +1,4 @@
-// Os 300 modelos de slide prontos (100 com o quadrado da logo e a faixa, 200 limpos) do DIGITAL ISP (modelos-slides/): a lista vale para todas as contas, as artes e as
+// Os 400 modelos de slide prontos (100 com o quadrado da logo e a faixa, 300 limpos; 301 a 400 são as fotos de fundo de 09/12) do DIGITAL ISP (modelos-slides/): a lista vale para todas as contas, as artes e as
 // miniaturas são servidas pelo site e "usar" põe a arte na biblioteca da conta como uma imagem dela (1920×1080).
 import test from 'node:test';
 import assert from 'node:assert/strict';
@@ -8,11 +8,11 @@ import { boot, cleanup, api, platformLogin, newTenant } from './helpers/srv.js';
 
 process.env.DATA_DIR = tmpDir('nexa-modelos-slides');
 
-test('o catálogo dos modelos: 300 artes com arquivo e miniatura', () => {
+test('o catálogo dos modelos: 400 artes com arquivo e miniatura (301 a 400: as fotos de fundo de 09/12)', () => {
   const l = JSON.parse(fs.readFileSync(new URL('../modelos-slides/modelos.json', import.meta.url), 'utf8'));
-  assert.equal(l.length, 300);
-  assert.equal(new Set(l.map((m) => m.id)).size, 300);
-  assert.equal(l.filter((m) => m.limpo).length, 200, 'os 200 modelos limpos (101 a 300)');
+  assert.equal(l.length, 400);
+  assert.equal(new Set(l.map((m) => m.id)).size, 400);
+  assert.equal(l.filter((m) => m.limpo).length, 300, 'os 300 modelos limpos (101 a 400)');
   for (const m of l) {
     assert.ok(m.nome && m.setor && /^\d{3}-[a-z0-9-]+\.jpg$/.test(m.arquivo), JSON.stringify(m));
     assert.ok(fs.existsSync(new URL(`../modelos-slides/${m.arquivo}`, import.meta.url)), m.arquivo);
@@ -37,7 +37,7 @@ test('usar um modelo põe a arte na biblioteca da conta', { timeout: 300000 }, a
 
   const l = await R.api('GET', '/api/tvcorp/modelos-slides');
   assert.equal(l.status, 200);
-  assert.equal(l.data.length, 300);
+  assert.equal(l.data.length, 400);
   // um modelo limpo (101 a 300) também vai para a biblioteca, com ou sem a opção das molduras
   const limpo = l.data.find((x) => x.limpo);
   assert.ok(limpo && !limpo.logo && !limpo.faixa);
