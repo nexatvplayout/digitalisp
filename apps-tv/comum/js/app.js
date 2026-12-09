@@ -649,10 +649,13 @@
   // ------------------------------------------------------------------ menu do app (tecla verde ou ↑ ↑ ↓ ↓ OK)
   // Pede a senha do menu (a mesma em todos os aparelhos). Depois: a entrada HDMI dos layouts com HDMI e o tamanho da imagem
   // (a margem nas bordas, para a TV que corta a imagem).
-  var TECLADO = ['1', '2', '3', '4', '5', '6', '7', '8', '9', '0', '⌫', 'OK'];
+  // o teclado da senha no padrão do app Android (09/12): a grade 3 × 4 do controle (1 2 3 / 4 5 6 / 7 8 9 / Apagar 0 OK), as
+  // quatro setas andam pela grade e o foco começa no 5; a última linha da tela é o Cancelar
+  var TECLADO = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'Apagar', '0', 'OK'];
+  var CANCELAR = TECLADO.length; // o foco no botão Cancelar, embaixo da grade
   var menu = { aberto: false, etapa: 'senha', senha: '', tecla: 0, linha: 0, ops: [], foco: 0, msg: '' };
   function abrirMenu() {
-    menu.aberto = true; menu.etapa = 'senha'; menu.senha = ''; menu.tecla = 0; menu.msg = '';
+    menu.aberto = true; menu.etapa = 'senha'; menu.senha = ''; menu.tecla = 4; menu.msg = '';
     desenharMenu();
     $('menu').hidden = false;
   }
@@ -680,15 +683,18 @@
   function desenharMenu() {
     var m = $('menu');
     m.innerHTML = '';
+    m.className = '';
     m.appendChild(el2('h2', '', 'Configurações'));
     if (menu.etapa === 'senha') {
-      m.appendChild(el2('div', 'menu-item', 'Digite a senha do menu'));
-      m.appendChild(el2('div', 'menu-senha', menu.senha.replace(/./g, '● ') || ' '));
-      var tk = el2('div', 'menu-opcoes');
-      TECLADO.forEach(function (t, i) { tk.appendChild(el2('div', 'menu-op' + (i === menu.tecla ? ' foco' : ''), t)); });
+      m.className = 'menu-pin';
+      m.appendChild(el2('div', 'pin-titulo', 'Digite a senha do menu'));
+      m.appendChild(el2('div', 'pin-dica', 'De 4 a 8 números. Depois aperte OK.'));
+      m.appendChild(el2('div', 'pin-bolinhas', menu.senha.replace(/./g, '● ').trim() || ' '));
+      m.appendChild(el2('div', 'pin-msg', menu.msg || ' '));
+      var tk = el2('div', 'pin-grade');
+      TECLADO.forEach(function (t, i) { tk.appendChild(el2('div', 'pin-tecla' + (i === menu.tecla ? ' foco' : ''), t)); });
       m.appendChild(tk);
-      if (menu.msg) m.appendChild(el2('div', 'menu-msg', menu.msg));
-      m.appendChild(el2('div', 'menu-dica', 'Números do controle ou ◀ ▶ e OK · Voltar fecha'));
+      m.appendChild(el2('div', 'pin-cancelar' + (menu.tecla === CANCELAR ? ' foco' : ''), 'Cancelar'));
       return;
     }
     var atualN = ctxTela.hdmiEntrada();
@@ -733,8 +739,9 @@
   }
   function fecharMenu() { menu.aberto = false; menu.senha = ''; $('menu').hidden = true; }
   function digitoMenu(d) {
-    if (d === '⌫') menu.senha = menu.senha.slice(0, -1);
+    if (d === 'Apagar' || d === '⌫') menu.senha = menu.senha.slice(0, -1);
     else if (d === 'OK') {
+      if (menu.senha.length < 4) { menu.msg = 'A senha tem de 4 a 8 números.'; desenharMenu(); return; }
       if (N.senhaMenuOk(menu.senha, raiz.TelasSha256)) { menu.senha = ''; abrirAjustes(); return; }
       menu.msg = 'Senha errada.'; menu.senha = '';
     } else if (menu.senha.length < 8) { menu.senha += d; menu.msg = ''; }
@@ -746,9 +753,14 @@
       var c = ev && ev.keyCode;
       if (c >= 48 && c <= 57) { digitoMenu(String(c - 48)); return; }
       if (c >= 96 && c <= 105) { digitoMenu(String(c - 96)); return; }
-      if (k === 'LEFT') menu.tecla = (menu.tecla - 1 + TECLADO.length) % TECLADO.length;
-      else if (k === 'RIGHT') menu.tecla = (menu.tecla + 1) % TECLADO.length;
-      else if (k === 'OK') { digitoMenu(TECLADO[menu.tecla]); return; }
+      // a grade 3 × 4 e o Cancelar embaixo: as setas andam como no teclado do Android
+      var t = menu.tecla;
+      if (t === CANCELAR) { if (k === 'UP') menu.tecla = 10; else if (k === 'OK') { fecharMenu(); return; } }
+      else if (k === 'LEFT') menu.tecla = t % 3 === 0 ? t + 2 : t - 1;
+      else if (k === 'RIGHT') menu.tecla = t % 3 === 2 ? t - 2 : t + 1;
+      else if (k === 'UP') menu.tecla = t >= 3 ? t - 3 : t;
+      else if (k === 'DOWN') menu.tecla = t + 3 < TECLADO.length ? t + 3 : CANCELAR;
+      else if (k === 'OK') { digitoMenu(TECLADO[t]); return; }
       desenharMenu();
       return;
     }

@@ -134,6 +134,17 @@ img.kenburns { animation: kenburns 10s linear both; transform-origin: 50% 50%; }
 #menu .menu-item.ativo { color: #fff; }
 #menu .menu-senha { font-size: 4vh; letter-spacing: .2em; min-height: 5vh; margin-bottom: 1.4vh; }
 #menu .menu-msg { margin-top: 1vh; font-size: 2.4vh; color: #fbbf24; }
+/* a senha do menu no padrão do app Android (09/12): título, dica, bolinhas e a grade 3 × 4 centralizados */
+#menu.menu-pin { min-width: 0; text-align: center; padding: 3.4vh 3vw; }
+#menu .pin-titulo { font-size: 3.4vh; font-weight: 700; }
+#menu .pin-dica { font-size: 2.2vh; color: #94a3b8; margin-top: .6vh; }
+#menu .pin-bolinhas { font-size: 5vh; font-weight: 700; letter-spacing: .15em; min-height: 6vh; margin-top: 1.6vh; }
+#menu .pin-msg { font-size: 2.2vh; color: #fbbf24; min-height: 2.8vh; }
+#menu .pin-grade { display: flex; flex-wrap: wrap; width: 48.6vh; margin: 1.6vh auto 0; } /* flex, não grid: a LG de 2018 (Chromium 53) não tem grid */
+#menu .pin-grade .pin-tecla { width: 15vh; margin: .6vh; box-sizing: border-box; }
+#menu .pin-tecla, #menu .pin-cancelar { height: 8vh; line-height: 8vh; border-radius: 1vh; background: #1e293b; border: 2px solid #334155; font-size: 3.4vh; font-weight: 700; }
+#menu .pin-tecla.foco, #menu .pin-cancelar.foco { background: var(--cor, #0ea5e9); border-color: #fff; color: #fff; }
+#menu .pin-cancelar { margin: 1.4vh auto 0; width: 47.4vh; box-sizing: border-box; font-size: 2.8vh; }
 /* a zona de senha: as anteriores embaixo da senha chamada */
 .tvc-z-qlasts { display: flex; flex-wrap: wrap; justify-content: center; gap: 1vw; margin-top: 1vh; }
 .tvc-z-queue span.tvc-z-qlast { font-size: 2.4vh; opacity: .8; padding: .3vh .8vw; border-radius: 1vh; background: rgba(255, 255, 255, .1); }
