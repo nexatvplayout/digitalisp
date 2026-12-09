@@ -201,7 +201,7 @@ app.use('/qpagina', express.static(pub('q'), { setHeaders: (res) => res.setHeade
 mountGuia(app, { needs, signedIn, needsPlatform, ah }); // configuração guiada (server/guia.js)
 mountRevenda(app, { needs, signedIn, onPermuta: (tid) => telas?.forget(tid), novaChave: (...a) => telas.novaChave(...a) }); // as telas sobem depois: a chave chega por função
 mountHls(app, { needs, ah, onChange: (tid) => telas?.forget(tid) }); // canais ao vivo (HLS) (server/hls.js)
-mountRadios(app, { needs, signedIn, ah, onChange: (tid) => telas?.forget(tid) }); // rádio de fundo dos layouts sem vídeo (server/radios.js)
+mountRadios(app, { needs, signedIn, ah, onChange: (tid) => telas?.forget(tid), arquivos: () => graphicsFiles('tvcaudio-') }); // + os áudios próprios (MP3) no lugar da rádio // rádio de fundo dos layouts sem vídeo (server/radios.js)
 await loadRadios();
 
 /* ------------------------------------------------------------------ telas e TV Corporativa */

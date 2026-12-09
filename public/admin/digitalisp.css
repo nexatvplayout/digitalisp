@@ -310,6 +310,9 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .nt-sub { margin: 4px 0 8px; color: #94a3b8; }
 .nt-grande { display: block; width: 100%; padding: 14px; font-size: 1.05rem; margin-top: 8px; }
 .nt-botoes { display: grid; gap: 8px; }
+.nt-dois { grid-template-columns: 1fr 1fr; }
+.nt-fontes { grid-template-columns: repeat(auto-fill, minmax(90px, 1fr)); }
+.nt-tvd input { width: 100%; font-size: 1rem; padding: 10px; margin: 8px 0 0; box-sizing: border-box; }
 .nt-grade { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 8px; }
 .nt-item { position: relative; display: flex; flex-direction: column; gap: 4px; }
 .nt-item small { font-size: .78rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -319,3 +322,6 @@ a.btn { display: inline-flex; align-items: center; justify-content: center; text
 .nt-radios { display: grid; gap: 6px; }
 .nt-radio-op { display: flex; justify-content: space-between; gap: 8px; padding: 12px; border-radius: 8px; border: 1px solid rgba(148, 163, 184, .25); background: transparent; color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .nt-radio-op small { color: #94a3b8; }
+.nt-audio { position: relative; }
+.nt-audio .nt-radio-op { width: 100%; padding-right: 44px; box-sizing: border-box; }
+.nt-x-audio { top: 50%; transform: translateY(-50%); right: 6px; }

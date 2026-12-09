@@ -368,7 +368,9 @@ export function createTelas({
   }
   async function queueCommand(tenantId, cur, type, by) {
     if (cur.revoked_at) throw fail(409, 'A tela está revogada.');
-    if (!COMMAND_KEYS.includes(type)) throw fail(400, 'Comando inválido.');
+    // 09/12: pelo celular (Início → Na TV agora): o canal da TV digital ("tv-canal:7.1", "tv-canal:+1" o seguinte, "tv-canal:-1")
+    // e a fonte da TV ("tv-fonte:2" a entrada HDMI 2, "tv-fonte:tv" a TV digital)
+    if (!COMMAND_KEYS.includes(type) && !/^(tv-canal:(\+1|-1|\d{1,4}(\.\d{1,3})?)|tv-fonte:(tv|[1-8]))$/.test(String(type || ''))) throw fail(400, 'Comando inválido.');
     const t = now();
     // o mesmo comando ainda na fila: não empilha (dois cliques em "Reiniciar" = um reinício)
     const same = await db.get('SELECT id FROM telas_commands WHERE device_id = ? AND tenant_id = ? AND type = ? AND sent_at IS NULL AND created_at > ?', [cur.id, tenantId, type, t - 10 * 60_000]);
@@ -1057,6 +1059,13 @@ export function createTelas({
       const out = await queueCommand(req.tenantId, cur, req.body?.type, who(req));
       res.locals.audit = `prefeitura: comando ${out.type} para a tela "${cur.name}" (#${cur.id})`;
       res.status(201).json(out);
+    }));
+    // a situação de um comando (o painel acompanha: entregue, feito e o que a TV respondeu, ex.: "canal 7.1 Globo")
+    app.get('/api/prefeitura/devices/:id/commands/:cid', M, ah(async (req, res) => {
+      const cur = await own('telas_devices', req.params.id, req.tenantId, 'Tela');
+      const c = await db.get('SELECT id, type, sent_at, done_at, ok, detail FROM telas_commands WHERE id = ? AND device_id = ? AND tenant_id = ?', [Number(req.params.cid), cur.id, req.tenantId]);
+      if (!c) throw fail(404, 'Comando inexistente.');
+      res.set('Cache-Control', 'no-store').json({ id: Number(c.id), type: c.type, entregue: c.sent_at != null, feito: c.done_at != null, ok: c.done_at != null ? Boolean(Number(c.ok)) : null, detalhe: c.detail || null });
     }));
     app.get('/api/prefeitura/devices/:id/screenshot', M, ah(async (req, res) => sendShot(res, req.tenantId, await own('telas_devices', req.params.id, req.tenantId, 'Tela'))));
 

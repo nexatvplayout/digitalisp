@@ -166,6 +166,10 @@ async function roteiro(s) {
   const cmd = await G('POST', `/api/reparticao/devices/${d1.deviceId}/commands`, { type: 'screenshot' });
   assert.equal(cmd.status, 201); assert.deepEqual((await hb(T1)).data.commands.map((c) => c.type), ['screenshot']);
   assert.equal((await G('GET', `/api/reparticao/devices/${d1.deviceId}/screenshot`)).status, 404, 'ainda sem captura');
+  // 09/12: o canal da TV digital e a fonte (HDMI ou TV digital) mandados pelo celular; o que não é canal nem fonte é recusado
+  for (const tipo of ['tv-canal:7.1', 'tv-canal:+1', 'tv-canal:-1', 'tv-fonte:2', 'tv-fonte:tv']) assert.equal((await G('POST', `/api/reparticao/devices/${d1.deviceId}/commands`, { type: tipo })).status, 201, tipo);
+  for (const tipo of ['tv-canal:abc', 'tv-canal:+2', 'tv-fonte:9', 'tv-fonte:']) assert.equal((await G('POST', `/api/reparticao/devices/${d1.deviceId}/commands`, { type: tipo })).status, 400, tipo);
+  assert.deepEqual((await hb(T1)).data.commands.map((c) => c.type), ['tv-canal:7.1', 'tv-canal:+1', 'tv-canal:-1', 'tv-fonte:2', 'tv-fonte:tv']);
   const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(2000, 0x41), Buffer.from([0xff, 0xd9])]);
   assert.equal((await fetch(`${s.base}/api/telas/screenshot`, { method: 'POST', headers: { authorization: `Bearer ${d1.token}`, 'content-type': 'image/jpeg' }, body: jpeg })).status, 204);
   const shot = await fetch(`${s.base}/api/reparticao/devices/${d1.deviceId}/screenshot`, { headers: { authorization: `Bearer ${okAna.data.session}` } });

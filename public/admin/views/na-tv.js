@@ -6,7 +6,7 @@
 //   - o vídeo ao vivo (o canal cadastrado ou um link do YouTube; nos layouts com a zona de vídeo)
 // Rotas (as mesmas das outras telas): /api/tvcorp/schedules, /api/tvcorp/playlists/:id(/items), /api/tvcorp/layouts/:id/radio,
 // /api/radios, /api/hls, /api/hls/telas, /api/hls/tela/:id.
-import { el, guard, toast, tapi, tblob, put, opt, note, btn, D, statusOf, STATUS } from './tvcorp-base.js';
+import { el, guard, toast, tapi, tupload, tblob, put, opt, note, btn, D, statusOf, STATUS } from './tvcorp-base.js';
 import { api } from '../lib.js';
 import { enviarArquivos } from './tvcorp-midias.js';
 import { novoCanalYoutube } from './tvcorp-youtube.js';
@@ -130,7 +130,7 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
     const busca = el('input', { type: 'search', placeholder: 'Procure: nome, cidade ou estilo (sertanejo, gospel…)', 'aria-label': 'Procurar rádio' });
     const achadas = el('div', { class: 'nt-radios' });
     let lista = null; let t = null;
-    const sem = (s) => String(s || '').normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerCase();
+    const sem = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
     const tocar = (id, nome) => guard(async () => {
       await tapi(`/api/tvcorp/layouts/${l.id}/radio`, { method: 'PUT', body: { station: id } });
       localStorage.setItem(RADIO_KEY(l.id), id);
@@ -145,17 +145,41 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
       put(achadas, ...(ok.length ? ok.map((s) => el('button', { type: 'button', class: 'nt-radio-op', onclick: tocar(s.id, s.n) }, el('span', { text: s.n }), el('small', { text: s.uf || '' })))
         : [note('Nenhuma rádio com esse nome.')]));
     }, 250); });
+    // os áudios próprios da empresa (MP3, M4A, OGG ou WAV, até 30 MB): tocam de fundo no lugar da rádio, repetindo (09/12)
+    const meus = (await tapi('/api/audios').catch(() => null))?.audios || [];
+    const arqAudio = el('input', { type: 'file', accept: 'audio/*', hidden: true, 'aria-label': 'Escolher um áudio' });
+    arqAudio.addEventListener('change', guard(async () => {
+      const f = arqAudio.files?.[0]; arqAudio.value = '';
+      if (!f) return;
+      if (f.size > 30 * 1024 * 1024) { toast('O áudio passa de 30 MB.', true); return; }
+      toast('Enviando o áudio…');
+      const nome = f.name.replace(/\.[a-z0-9]+$/i, '').slice(0, 80);
+      const a = await tupload(`/api/audios?nome=${encodeURIComponent(nome)}`, f, { type: f.type || 'application/octet-stream' });
+      if (a?.station) await tocar(a.station, a.nome)();
+    }));
+    const apagarAudio = (a) => guard(async () => {
+      if (!confirm(`Apagar o áudio "${a.nome}"? Os layouts que tocam ele ficam sem som de fundo.`)) return;
+      await tapi(`/api/audios/${a.id}`, { method: 'DELETE' });
+      toast('Áudio apagado.'); await pintarRadio();
+    });
     const ultima = localStorage.getItem(RADIO_KEY(l.id));
     put(radio,
-      el('p', { class: 'nt-sub', text: atual ? `Tocando: ${atual.n}` : 'Rádio desligada' }),
+      el('p', { class: 'nt-sub', text: atual ? `Tocando: ${atual.audio ? '🎵 ' : ''}${atual.n}` : 'Som de fundo desligado' }),
       el('div', { class: 'nt-botoes' },
-        atual ? btn('🔇 Desligar a rádio', guard(async () => {
+        atual ? btn('🔇 Desligar o som', guard(async () => {
           localStorage.setItem(RADIO_KEY(l.id), atual.id);
           await tapi(`/api/tvcorp/layouts/${l.id}/radio`, { method: 'PUT', body: { station: null } });
-          toast('Rádio desligada.'); await pintarRadio();
-        }), 'nt-grande') : ultima ? btn('🔊 Ligar a rádio', tocar(ultima, 'a rádio'), 'primary nt-grande') : null),
+          toast('Som de fundo desligado.'); await pintarRadio();
+        }), 'nt-grande') : ultima ? btn('🔊 Ligar o som', tocar(ultima, 'o som'), 'primary nt-grande') : null),
+      el('p', { class: 'nt-sub', text: '🎵 Meus áudios' }),
+      meus.length ? el('div', { class: 'nt-radios' }, ...meus.map((a) => el('div', { class: 'nt-audio' },
+        el('button', { type: 'button', class: 'nt-radio-op', onclick: tocar(a.station, a.nome) }, el('span', { text: a.nome }), el('small', { text: atual?.id === a.station ? 'tocando' : 'tocar' })),
+        el('button', { type: 'button', class: 'nt-x nt-x-audio', 'aria-label': `Apagar ${a.nome}`, text: '✕', onclick: apagarAudio(a) }))))
+        : note('Nenhum áudio ainda. Envie uma música ou locução (MP3) para tocar de fundo.', 'small'),
+      btn('⬆️ Enviar um áudio (MP3)', () => arqAudio.click(), 'nt-grande'), arqAudio,
+      el('p', { class: 'nt-sub', text: '📻 Rádios' }),
       busca, achadas,
-      note('A rádio vale para todas as telas com este layout. O som sai na TV.', 'small'));
+      note('O som vale para todas as telas com este layout e sai na TV. O áudio próprio repete sem parar.', 'small'));
   };
 
   /* ---- o vídeo ao vivo (layouts com a zona de vídeo) */
@@ -170,13 +194,43 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
     put(video, sel, btn('▶ Colar link do YouTube', guard(async () => { const c = await novoCanalYoutube(); if (c) await salvar(c.id); }), 'nt-grande'));
   };
 
+  /* ---- a fonte e o canal da TV (layouts com a zona HDMI/TV): o comando vai para a TV e ela responde onde ficou */
+  const tvd = el('div', { class: 'nt-tvd' });
+  const resposta = el('p', { class: 'nt-sub', text: 'Troque a entrada HDMI ou o canal da antena daqui do celular.' });
+  const zh = (l?.zones || []).find((z) => z.kind === 'hdmi');
+  const fixa = zh?.source === 'tv' ? `O layout fixa a TV digital${zh.tvChannel ? ` no canal ${zh.tvChannel}` : ''}.` : zh?.input ? `O layout fixa a entrada HDMI ${zh.input}: para trocar daqui, tire a entrada fixa do layout.` : null;
+  const mandar = (tipo) => guard(async () => {
+    const r = await tapi(`/api/tvcorp/rede/devices/${d.id}/commands`, { method: 'POST', body: { type: tipo } });
+    resposta.textContent = 'Enviado. A TV troca quando receber (em até 1 minuto)…';
+    let n = 0;
+    const ver = async () => {
+      const c = await tapi(`/api/tvcorp/rede/devices/${d.id}/commands/${r.id}`).catch(() => null);
+      if (c?.feito) { resposta.textContent = c.ok ? `Pronto: a TV está em ${c.detalhe || 'o que você escolheu'}.` : `A TV não trocou: ${c.detalhe || 'sem resposta'}.`; return; }
+      if (++n < 40 && box.isConnected) setTimeout(ver, 3000); else if (!c?.feito) resposta.textContent = 'A TV ainda não respondeu. Veja se ela está ligada e no ar.';
+    };
+    setTimeout(ver, 3000);
+  });
+  const mandarCanal = (alvo) => mandar(`tv-canal:${alvo}`);
+  const numero = el('input', { type: 'text', inputmode: 'decimal', maxlength: '8', placeholder: 'Número do canal (ex.: 7.1)', 'aria-label': 'Número do canal' });
+  put(tvd, resposta, fixa ? note(fixa, 'small') : null,
+    el('p', { class: 'nt-sub', text: 'Fonte' }),
+    el('div', { class: 'nt-botoes nt-fontes' }, ...[1, 2, 3, 4].map((n) => btn(`HDMI ${n}`, mandar(`tv-fonte:${n}`), 'nt-grande')), btn('TV digital', mandar('tv-fonte:tv'), 'nt-grande')),
+    el('p', { class: 'nt-sub', text: 'Canal da TV digital' }),
+    el('div', { class: 'nt-botoes nt-dois' }, btn('◀ Canal anterior', mandarCanal('-1'), 'nt-grande'), btn('Canal seguinte ▶', mandarCanal('+1'), 'nt-grande')),
+    numero, btn('Ir para este canal', guard(async () => {
+      const v = numero.value.trim().replace(',', '.').replace('-', '.');
+      if (!/^\d{1,4}(\.\d{1,3})?$/.test(v)) { toast('Digite o número do canal, como 7 ou 7.1.', true); return; }
+      await mandarCanal(v)();
+    }), 'primary nt-grande'));
+
   put(box, el('div', { class: 'card nt-card' },
     el('div', { class: 'nt-topo' }, el('h3', { text: 'Na TV agora' }), telas.length > 1 ? escolheTela : el('b', { text: d.name })),
     el('p', { class: `nt-status st-${statusOf(d)}`, text: `${STATUS[statusOf(d)] || ''}${l ? ` · ${l.name}` : ' · sem layout'}` }),
     el('details', { class: 'nt-sec', open: true }, el('summary', { text: '🖼️ Fotos e vídeos nesta tela' }), conteudo, arquivo),
     el('details', { class: 'nt-sec' }, el('summary', { text: '🧩 Trocar o layout' }), selLayout, btn('Trocar o layout', trocarLayout, 'primary nt-grande')),
-    !temVideo && !temHdmi ? el('details', { class: 'nt-sec' }, el('summary', { text: '📻 Rádio' }), radio) : null,
-    temVideo ? el('details', { class: 'nt-sec' }, el('summary', { text: '📺 Vídeo ao vivo / YouTube' }), video) : null));
+    !temVideo && !temHdmi ? el('details', { class: 'nt-sec' }, el('summary', { text: '🎵 Som de fundo (rádio ou áudio)' }), radio) : null,
+    temVideo ? el('details', { class: 'nt-sec' }, el('summary', { text: '📺 Vídeo ao vivo / YouTube' }), video) : null,
+    temHdmi ? el('details', { class: 'nt-sec' }, el('summary', { text: '📡 Entrada HDMI e canal da TV' }), tvd) : null));
   pintarConteudo();
   if (!temVideo && !temHdmi) pintarRadio();
   if (temVideo) pintarVideo();

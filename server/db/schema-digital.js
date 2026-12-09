@@ -163,6 +163,15 @@ CREATE TABLE IF NOT EXISTS isp_layout_radio (
   station    TEXT NOT NULL,
   volume     INTEGER NOT NULL DEFAULT 100
 );
+-- 09/12: os áudios próprios da empresa (MP3 etc., server/radios.js): tocam de fundo no lugar da rádio (station "audio:<id>")
+CREATE TABLE IF NOT EXISTS isp_audio (
+  id          ${id},
+  tenant_id   ${big} NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  nome        TEXT NOT NULL,
+  file        TEXT NOT NULL,
+  bytes       ${big} NOT NULL DEFAULT 0,
+  created_at  ${big} NOT NULL
+);
 -- o canal ao vivo de UMA tela (vence o da unidade)
 CREATE TABLE IF NOT EXISTS isp_tela_hls (
   device_id  ${big} PRIMARY KEY REFERENCES telas_devices(id) ON DELETE CASCADE,

@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.45';
+  var VERSAO = '1.0.46';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -292,7 +292,9 @@
     var url = str(a, 'url');
     if (!url || !/^https?:\/\/[^\s]+$/i.test(url) || url.length > 1000) return null;
     return { id: a.id != null ? String(a.id).slice(0, 64) : '', nome: umaLinha(str(a, 'name') || '', 80), url: url,
-      codec: umaLinha(str(a, 'codec') || '', 20), volume: Math.max(10, Math.min(100, Math.round(num(a, 'volume', 100)))) };
+      codec: umaLinha(str(a, 'codec') || '', 20), volume: Math.max(10, Math.min(100, Math.round(num(a, 'volume', 100)))),
+      // 09/12: o áudio próprio (um MP3 da empresa) vem como rádio com loop: repete sem pausa quando termina
+      loop: a.loop === true };
   }
 
   function lerBloco(o, teste) {

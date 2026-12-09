@@ -613,6 +613,24 @@
     identTimer = setTimeout(function () { c.hidden = true; }, 10000);
   }
 
+  /** O canal da TV digital por comando: grava (como o menu da TV), passa a fonte para a TV digital e redesenha. */
+  function canalPorComando(a, id, alvo) {
+    ctxTela.hdmi = ctxTela.hdmi || (raiz.TelasHdmi ? raiz.TelasHdmi.criar() : null);
+    if (!ctxTela.hdmi || !ctxTela.hdmi.disponivel()) { a.comandoFeito(id, false, 'esta TV não mostra a TV digital pelo app (só na Samsung)'); return; }
+    var aplicar = function (canal, nome) {
+      A.gravar('canalTv', canal); A.gravar('hdmiEntrada', 'tv');
+      desenhar(true);
+      a.comandoFeito(id, true, 'canal ' + canal + (nome ? ' ' + nome : ''));
+    };
+    ctxTela.hdmi.canais(function (lista) {
+      var nomes = {}; (lista || []).forEach(function (x) { nomes[x.canal] = x.nome; });
+      if (alvo !== '+1' && alvo !== '-1') { aplicar(alvo, nomes[alvo] || ''); return; }
+      if (!lista || !lista.length) { a.comandoFeito(id, false, 'a TV não tem canais: faça a busca de canais no menu da TV'); return; }
+      var i = lista.map(function (x) { return x.canal; }).indexOf(ctxTela.canalTv());
+      var j = i < 0 ? 0 : (i + (alvo === '+1' ? 1 : lista.length - 1)) % lista.length;
+      aplicar(lista[j].canal, lista[j].nome);
+    });
+  }
   function comandos(a, lista) {
     (Array.isArray(lista) ? lista : []).forEach(function (c) {
       var t = c && c.type;
@@ -637,6 +655,18 @@
         });
       }
       else if (t === 'identify') { identificar(); a.comandoFeito(c.id, true, 'identificada por 10 s'); }
+      // 09/12: o canal da TV digital mandado pelo celular (Início → Na TV agora): o número, o seguinte (+1) ou o anterior (-1)
+      else if (typeof t === 'string' && t.indexOf('tv-canal:') === 0) canalPorComando(a, c.id, t.slice(9));
+      // e a fonte da TV (a entrada HDMI 1 a 8 ou a TV digital), a mesma escolha do menu da TV
+      else if (typeof t === 'string' && t.indexOf('tv-fonte:') === 0) {
+        var fonte = t.slice(9) === 'tv' ? 'tv' : Number(t.slice(9));
+        if (fonte !== 'tv' && !(fonte >= 1 && fonte <= 8)) a.comandoFeito(c.id, false, 'fonte inválida');
+        else {
+          A.gravar('hdmiEntrada', fonte);
+          desenhar(true);
+          a.comandoFeito(c.id, true, fonte === 'tv' ? 'TV digital' : 'HDMI ' + fonte);
+        }
+      }
       else if (t === 'reboot') a.comandoFeito(c.id, false, 'esta TV não deixa o app reiniciar o aparelho');
       else if (t === 'screenshot') a.comandoFeito(c.id, false, 'captura de tela indisponível no app da TV');
       else if (c && c.id) a.comandoFeito(c.id, false, 'comando desconhecido');

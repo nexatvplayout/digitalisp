@@ -51,6 +51,7 @@
         el.onplaying = function () { rodada = 0; };
       }
       aplicarVolume();
+      el.loop = !!atual.loop; // o áudio próprio (arquivo) repete sem pausa; a rádio (stream) não termina
       el.src = atual.url;
       var p = el.play();
       if (p && p.catch) p.catch(function (e) { reconectar('não tocou (' + ((e && e.name) || e) + ')'); });
