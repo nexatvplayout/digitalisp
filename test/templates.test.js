@@ -176,13 +176,14 @@ test('a prévia desenha cada template com o modelo, o formato e o texto, sem "un
   } finally { globalThis.document = prev; }
 });
 
-test('PREMIUM: 208 prontos com foto própria, 8 por nicho em 26 nichos, nos dois formatos, com o filtro por nicho', () => {
+test('PREMIUM: 308 prontos com foto própria (8 por nicho nos 26 primeiros, 10 nos 10 de 09/12), nos dois formatos, com o filtro por nicho', () => {
   const P = ALL.filter((t) => /^premium-/.test(t.segment));
-  assert.equal(P.length, 416, '208 × 2 formatos');
+  assert.equal(P.length, 616, '308 × 2 formatos');
   assert.ok(P.every((t) => t.premium && /^foto-pm-/.test(t.fields.art)));
-  assert.equal(new Set(P.map((t) => t.fields.art)).size, 208, 'uma foto por modelo');
-  assert.equal(C.PREMIUM_NICHES.length, 26);
-  for (const n of C.PREMIUM_NICHES) assert.equal(C.filterTemplates(ALL, { niche: n.key }).length, 16, n.key);
+  assert.equal(new Set(P.map((t) => t.fields.art)).size, 308, 'uma foto por modelo');
+  assert.equal(C.PREMIUM_NICHES.length, 36);
+  const NOVOS = ['manicure', 'barbearia', 'acai', 'hamburgueria', 'acougue', 'hortifruti', 'lavajato', 'otica', 'celular', 'confeitaria'];
+  for (const n of C.PREMIUM_NICHES) assert.equal(C.filterTemplates(ALL, { niche: n.key }).length, NOVOS.includes(n.key.replace('premium-', '')) ? 20 : 16, n.key);
   for (const k of ['supermercado', 'padaria', 'farmacia', 'restaurante', 'pizzaria', 'lanchonete', 'clinica', 'academia', 'oficina', 'igreja', 'condominio', 'publico', 'provedor']) assert.ok(C.PREMIUM_NICHES.some((n) => n.key === `premium-${k}`), k);
   assert.ok(C.filterTemplates(ALL, { q: 'premium padaria' }).length >= 16, 'a busca acha por "premium"');
 });

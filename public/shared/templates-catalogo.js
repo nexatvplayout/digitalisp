@@ -257,7 +257,7 @@ const strip = (s) => String(s).normalize('NFD').replace(/[̀-ͯ]/g, '').toLowerC
 const GROUP_LABEL = Object.fromEntries(GROUPS.map((g) => [g.key, g.label]));
 
 /** As datas dos prontos: { days, at } -> daqui a n dias; { md, at } -> a próxima vez no ano (com a hora, se houver). */
-const whenOf = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? `${v.md ? nextDate({ md: v.md }) : dayAhead(v.days)}${v.at ? `T${v.at}` : ''}` : v);
+const whenOf = (v) => (v && typeof v === 'object' && !Array.isArray(v) ? `${v.md || v.rule ? nextDate(v) : dayAhead(v.days)}${v.at ? `T${v.at}` : ''}` : v);
 /** Os prontos escritos um a um (uso interno com foto): cada um nos dois formatos, com a foto e a cor dele. */
 function fixedOf(seg) {
   const out = []; const count = {};
