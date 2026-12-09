@@ -660,7 +660,8 @@
     $('menu').hidden = false;
   }
   // as linhas dos ajustes: a entrada HDMI, o tamanho da imagem, o giro da tela, a legenda e o diagnóstico
-  var LINHAS = 5, L_MARGEM = 1, L_GIRO = 2, L_LEGENDA = 3, L_DIAG = 4;
+  // 09/12: o canal da TV digital logo depois da fonte de entrada
+  var LINHAS = 6, L_CANAL = 1, L_MARGEM = 2, L_GIRO = 3, L_LEGENDA = 4, L_DIAG = 5;
   /** As opções do ajuste Legenda agora: desligada, português e os idiomas do guia do canal no ar (ou a do próprio stream). */
   function opcoesLegenda() {
     var leg = ctxTela.legenda, vivo = ctxTela.aoVivo;
@@ -676,7 +677,10 @@
       menu.ops = lista.concat(ctxTela.hdmi && ctxTela.hdmi.disponivel() ? [{ n: 'tv' }] : []);
       menu.foco = Math.max(0, menu.ops.map(function (o) { return o.n; }).indexOf(atualN));
       menu.etapa = 'ajustes'; menu.linha = 0;
+      menu.canais = null; // a lista de canais da TV chega logo depois (a busca de canais que a TV já fez)
       desenharMenu();
+      if (ctxTela.hdmi && ctxTela.hdmi.canais) ctxTela.hdmi.canais(function (l) { menu.canais = l; if (menu.aberto && menu.etapa === 'ajustes') desenharMenu(); });
+      else menu.canais = [];
     });
   }
   function el2(tag, cls, txt) { var n = document.createElement(tag); if (cls) n.className = cls; if (txt != null) n.textContent = txt; return n; }
@@ -705,10 +709,26 @@
         o.n === 'tv' ? 'TV digital' : 'HDMI ' + o.n + (o.conectada === true ? ' ●' : o.conectada === false ? ' (sem cabo)' : '')));
     });
     m.appendChild(ops);
+    // o canal da TV digital: os canais que a TV já sintonizou; ◀ ▶ troca na hora (vale quando a fonte é a TV digital)
+    var cAtual = ctxTela.canalTv();
+    m.appendChild(el2('div', 'menu-item' + (menu.linha === L_CANAL ? ' ativo' : ''), 'Canal da TV digital'));
+    var cs = el2('div', 'menu-opcoes');
+    if (menu.canais == null) cs.appendChild(el2('div', 'menu-op', 'procurando os canais…'));
+    else if (!menu.canais.length) cs.appendChild(el2('div', 'menu-op', 'nenhum canal: faça a busca de canais no menu da própria TV'));
+    else {
+      var ci = Math.max(0, menu.canais.map(function (c) { return c.canal; }).indexOf(cAtual));
+      // uma janela de 5 canais em volta do escolhido (a lista pode ser longa)
+      var ini = Math.max(0, Math.min(ci - 2, menu.canais.length - 5));
+      menu.canais.slice(ini, ini + 5).forEach(function (c) {
+        var sel = c.canal === cAtual || (!cAtual && c === menu.canais[0]);
+        cs.appendChild(el2('div', 'menu-op' + (sel ? ' sel' : '') + (menu.linha === L_CANAL && sel ? ' foco' : ''), c.canal + (c.nome ? ' ' + c.nome : '')));
+      });
+    }
+    m.appendChild(cs);
     var mg = ctxTela.margem();
-    m.appendChild(el2('div', 'menu-item' + (menu.linha === 1 ? ' ativo' : ''), 'Tamanho da imagem (margem nas bordas)'));
+    m.appendChild(el2('div', 'menu-item' + (menu.linha === L_MARGEM ? ' ativo' : ''), 'Tamanho da imagem (margem nas bordas)'));
     var mgs = el2('div', 'menu-opcoes');
-    N.MARGENS.forEach(function (v) { mgs.appendChild(el2('div', 'menu-op' + (v === mg ? ' sel' : '') + (menu.linha === 1 && v === mg ? ' foco' : ''), v + '%')); });
+    N.MARGENS.forEach(function (v) { mgs.appendChild(el2('div', 'menu-op' + (v === mg ? ' sel' : '') + (menu.linha === L_MARGEM && v === mg ? ' foco' : ''), v + '%')); });
     m.appendChild(mgs);
     var gi = N.limparGiro(A.ler('giro', N.GIRO_AUTO));
     m.appendChild(el2('div', 'menu-item' + (menu.linha === L_GIRO ? ' ativo' : ''), 'Girar a tela'));
@@ -729,6 +749,7 @@
     m.appendChild(el2('div', 'menu-item' + (menu.linha === L_DIAG ? ' ativo' : ''), (menu.linha === L_DIAG ? '▶ ' : '') + 'Ver o diagnóstico (OK)'));
     var dica = (ctxTela.hdmi && ctxTela.hdmi.disponivel() ? '' : 'Esta TV não mostra a entrada HDMI pelo app. ') +
       '▲ ▼ escolhe o ajuste · ◀ ▶ muda · OK salva a entrada · Voltar fecha. Aumente a margem se a TV cortar as bordas.';
+    if (menu.linha === L_CANAL) dica = 'O canal da TV digital (antena) quando a fonte é TV digital e o layout não escolhe um canal. ◀ ▶ troca, na hora.';
     if (menu.linha === L_GIRO) dica = gi === N.GIRO_AUTO ? 'Automático: só o layout em pé gira (90°) numa TV deitada. ◀ ▶ muda, na hora.' : 'A tela gira ' + gi + '° em qualquer layout. Vale nesta TV. ◀ ▶ muda, na hora.';
     if (menu.linha === L_LEGENDA) {
       dica = ctxTela.legenda && ctxTela.legenda.temGuia()
@@ -783,6 +804,17 @@
       j = j < 0 ? 0 : (j + (k === 'LEFT' ? ol.length - 1 : 1)) % ol.length;
       A.gravar('legenda', ol[j]);
       if (ctxTela.legenda) ctxTela.legenda.passo();
+      desenharMenu();
+      return;
+    }
+    if (menu.linha === L_CANAL) {
+      if (k === 'OK') { fecharMenu(); return; }
+      if ((k !== 'LEFT' && k !== 'RIGHT') || !menu.canais || !menu.canais.length) return;
+      var lc = menu.canais.map(function (c) { return c.canal; }), jc = lc.indexOf(ctxTela.canalTv());
+      jc = jc < 0 ? 0 : (jc + (k === 'LEFT' ? lc.length - 1 : 1)) % lc.length;
+      A.gravar('canalTv', lc[jc]);
+      A.gravar('hdmiEntrada', 'tv'); // quem troca o canal quer a TV digital: a fonte do menu passa a ser ela
+      desenhar(true); // a zona da TV digital sintoniza o canal novo
       desenharMenu();
       return;
     }
@@ -902,6 +934,8 @@
     // a entrada HDMI da TV nas zonas 'hdmi' (só Samsung); a escolhida no menu fica no aparelho (padrão: HDMI 1)
     ctxTela.hdmi = raiz.TelasHdmi ? raiz.TelasHdmi.criar() : null;
     // a fonte do menu: HDMI 1 a 8 ou 'tv' (a TV digital, 08/12)
+    // o canal da TV digital escolhido no menu ("7" ou "7.1"), ou null (fica no canal em que a TV estiver)
+    ctxTela.canalTv = function () { var c = A.ler('canalTv', null); return typeof c === 'string' && /^\d{1,4}(\.\d{1,3})?$/.test(c) ? c : null; };
     ctxTela.hdmiEntrada = function () { var v = A.ler('hdmiEntrada', 1); if (v === 'tv') return 'tv'; var n = Number(v); return n >= 1 && n <= 8 ? n : 1; };
     // a margem da tela (menu → Tamanho da imagem), de 0 a 8%; padrão 0: a imagem inteira
     ctxTela.margem = function () { return N.limparMargem(A.ler('margem', 0)); };

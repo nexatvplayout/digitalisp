@@ -102,7 +102,25 @@
       try { tw.hide(function () {}, function () {}, 'MAIN'); } catch (e) { /* nada */ }
     }
 
-    return { disponivel: disponivel, entradas: entradas, mostrar: mostrar, mostrarTv: mostrarTv, esconder: esconder, aberta: function () { return aberta; } };
+    /**
+     * 09/12: os canais que a própria TV já sintonizou (a busca de canais dela), para o menu escolher o canal da TV digital.
+     * cb([{ canal: '7.1', nome }]); sem a API ou sem permissão, cb([]).
+     */
+    function canais(cb) {
+      var tc = tz && tz.tvchannel;
+      if (!tc || typeof tc.getChannelList !== 'function') return cb([]);
+      var feito = false; var fim = function (l) { if (!feito) { feito = true; cb(l); } };
+      try {
+        tc.getChannelList(function (lista) {
+          fim((lista || []).filter(function (c) { return c && c.major > 0; }).map(function (c) {
+            return { canal: c.minor > 0 ? c.major + '.' + c.minor : String(c.major), nome: String(c.channelName || '').trim() };
+          }));
+        }, function () { fim([]); }, 'ALL', 0, 300);
+      } catch (e) { fim([]); }
+      setTimeout(function () { fim([]); }, 4000); // a TV que não responde não trava o menu
+    }
+
+    return { disponivel: disponivel, entradas: entradas, mostrar: mostrar, mostrarTv: mostrarTv, canais: canais, esconder: esconder, aberta: function () { return aberta; } };
   }
 
   raiz.TelasHdmi = { criar: criar };

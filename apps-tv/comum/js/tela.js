@@ -931,7 +931,7 @@
       var rTela = N.retanguloGirado(N.retanguloNaTela(N.encaixe16x9(zona, zona.preencher), jan), ctx.giro ? ctx.giro() : 0);
       // a TV digital (antena) no lugar do HDMI, no canal escolhido no layout
       if (tvDigital && ctx.hdmi.mostrarTv) {
-        ctx.hdmi.mostrarTv(zona.canalTv || null, rTela, function (r) {
+        ctx.hdmi.mostrarTv(zona.canalTv || (ctx.canalTv ? ctx.canalTv() : null), rTela, function (r) {
           if (vez !== vezHdmi) return;
           if (!r.ok) { aviso(nome + ' indisponível'); if (ctx.aoErro) ctx.aoErro(nome + ': ' + r.motivo); return; }
           if (r.semSinal) { aviso(nome + ' sem sinal'); if (ctx.aoErro) ctx.aoErro(nome + ' sem sinal'); }
