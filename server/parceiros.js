@@ -606,6 +606,15 @@ export function mountParceiros(app, { demoPublica = null, root = config.root, no
     res.json({ controle: estadoDe(p), agora: now() });
   }));
 
+  // a demonstração AO VIVO do site (www.digitalisp.com.br, a TV da seção "Ao vivo"; /demo-site): as mesmas cenas do parceiro em
+  // rodízio automático, sem token e sem controle
+  app.get('/api/site-demo', ah(async (req, res) => {
+    if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
+    const e = { ...C.limparEstadoDemo({}, {}), v: 0, em: 0 };
+    const body = await corpoDemo(req, e);
+    res.json({ ...body, layouts: comCliente(body.layouts, e), nome: 'DIGITAL ISP', seconds: 20, startedAt: 0, ticker: ticker(e), controle: e, agora: now() }); // 20 s por cena: o visitante vê vários negócios
+  }));
+
   app.get('/api/parceiro-controle/:token', ah(async (req, res) => {
     if (!publico(req, res)) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
     const p = await porToken('controle_token', req.params.token);

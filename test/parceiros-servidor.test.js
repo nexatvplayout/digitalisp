@@ -154,6 +154,15 @@ test('parceiros comerciais: cadastro, permissões, comissão e o par de links', 
   assert.equal(demo.controle.modo, 'auto');
   for (const x of ['ana.vendas', 'ana@exemplo', 'Ana Vendas', 'Provedor Parceiro', 'rev-parc', tokCtl]) assert.ok(!JSON.stringify(demo).includes(x), `nada do parceiro nem da conta na demonstração: ${x}`);
   assert.equal((await anon('GET', `/api/parceiro-controle/${tokDemo}`)).status, 404, 'o link de demonstração não controla');
+  // a TV ao vivo do site (/demo-site, sem token): as mesmas cenas, em rodízio de 20 s, sem nada do parceiro
+  const site = await ok(anon('GET', '/api/site-demo'));
+  assert.deepEqual(site.layouts.slice(0, 4).map((l) => l.name), NOMES);
+  assert.equal(site.seconds, 20);
+  assert.equal(site.controle.modo, 'auto');
+  for (const x of ['ana.vendas', 'Provedor Parceiro', tokDemo, tokCtl]) assert.ok(!JSON.stringify(site).includes(x), `nada do parceiro no site: ${x}`);
+  const pagina = await fetch(`${s.base}/demo-site`);
+  assert.equal(pagina.status, 200);
+  assert.match(await pagina.text(), /demo\.js/);
   assert.equal((await anon('PUT', `/api/parceiro-demo/${tokDemo}`, { modo: 'fixo' })).status, 404);
   const ctl = await ok(anon('GET', `/api/parceiro-controle/${tokCtl}`));
   assert.deepEqual(ctl.layouts.slice(0, 4).map((l) => l.name), NOMES);

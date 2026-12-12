@@ -97,7 +97,7 @@ a { color: var(--azul-escuro); }
 /* Seções */
 .secao { padding: 80px 0; }
 section[id] { scroll-margin-top: 72px; }
-@media (max-width: 1020px) { section[id] { scroll-margin-top: 110px; } }
+@media (max-width: 1180px) { section[id] { scroll-margin-top: 110px; } }
 .secao-clara { background: var(--fundo-claro); }
 .secao-escura { background: var(--marinho); color: #D7E2F5; }
 .secao-escura h2 { color: #fff; }
@@ -185,11 +185,14 @@ textarea { resize: vertical; }
 .rodape img { width: 160px; height: auto; }
 
 /* Responsivo */
-@media (max-width: 1020px) {
+/* o menu em uma linha própria (rolando de lado) abaixo de 1180 px: com o item Ao vivo ele não cabe ao lado da marca */
+@media (max-width: 1180px) {
   .topo-linha { flex-wrap: wrap; gap: 0; padding-top: 10px; }
   .topo nav { width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; scrollbar-width: none; margin: 0 -20px; padding: 6px 20px 10px; width: calc(100% + 40px); }
   .topo nav::-webkit-scrollbar { display: none; }
   .topo nav ul { width: max-content; }
+}
+@media (max-width: 1020px) {
   .cartoes-3 { grid-template-columns: repeat(2, 1fr); }
 }
 @media (max-width: 820px) {
@@ -535,3 +538,11 @@ textarea { resize: vertical; }
   content: ""; position: absolute; left: 0; top: .35em; width: 13px; height: 7px;
   border-left: 2.5px solid var(--ciano); border-bottom: 2.5px solid var(--ciano); transform: rotate(-45deg);
 }
+
+/* a TV ao vivo (seção #ao-vivo): a foto da TV com a demonstração de verdade (/demo-site) no lugar da tela. A página da
+   demonstração é desenhada em 1920×1080 e reduzida pela escala (--tv-escala, que o script da página ajusta pela largura da tela) */
+.tv-aovivo { --tv-x: 14.25%; --tv-y: 14.2%; --tv-w: 71.6%; --tv-h: 71.4%; position: relative; max-width: 1100px; margin: 28px auto 0; border-radius: var(--raio); overflow: hidden; box-shadow: 0 20px 60px rgba(0, 0, 0, .35); }
+.tv-aovivo-foto { display: block; width: 100%; height: auto; }
+.tv-aovivo-tela { position: absolute; left: var(--tv-x); top: var(--tv-y); width: var(--tv-w); height: var(--tv-h); overflow: hidden; background: #000; }
+.tv-aovivo-tela iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; transform: scale(var(--tv-escala, .4)); }
+.tv-aovivo-rodape { text-align: center; margin-top: 22px; }

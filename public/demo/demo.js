@@ -7,8 +7,9 @@ import { montarPalco } from '../shared/tvcorp-palco.js'; // relativo: vale em /d
 // pelo link de controle: rodízio automático ou um layout fixo, e o nome do cliente na faixa; server/parceiros.js)
 const partes = location.pathname.split('/').filter(Boolean);
 const PARCEIRO = partes[0] === 'revenda' || partes[0] === 'parceiro';
+const SITE = partes[0] === 'demo-site'; // a TV ao vivo do site (www.digitalisp.com.br): sem token, as cenas do parceiro em rodízio
 const token = decodeURIComponent(partes[PARCEIRO ? 2 : 1] || '');
-const API = PARCEIRO ? `/api/parceiro-demo/${encodeURIComponent(token)}` : `/api/demo-publica/${encodeURIComponent(token)}`;
+const API = SITE ? '/api/site-demo' : PARCEIRO ? `/api/parceiro-demo/${encodeURIComponent(token)}` : `/api/demo-publica/${encodeURIComponent(token)}`;
 const palco = document.getElementById('palco');
 const msg = document.getElementById('msg');
 const barra = document.getElementById('barra');
@@ -104,7 +105,7 @@ function mexeu() {
 for (const ev of ['mousemove', 'pointerdown', 'touchstart', 'keydown']) window.addEventListener(ev, mexeu, { passive: true });
 mexeu();
 
-if (!token) mostrarMsg('Link de demonstração incompleto.');
+if (!token && !SITE) mostrarMsg('Link de demonstração incompleto.');
 else {
   carregar();
   setInterval(carregar, RECARREGAR_MS);

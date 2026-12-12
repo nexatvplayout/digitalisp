@@ -479,6 +479,8 @@ const demoHtml = fs.readFileSync(pub('demo/index.html'), 'utf8')
   .replace(/(href|src)="\/demo-arquivos\//g, `$1="/_v/${ASSET_VER}/demo/`);
 const sendDemo = (_req, res) => res.set({ ...demoHeaders, 'Content-Type': 'text/html; charset=utf-8' }).send(demoHtml);
 app.get(['/demo/:token', '/demo/:token/'], sendDemo);
+// a TV ao vivo do site (a seção Ao vivo da página inicial, dentro de um iframe): a mesma página, lendo /api/site-demo
+app.get(['/demo-site', '/demo-site/'], (_req, res) => res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Type': 'text/html; charset=utf-8' }).send(demoHtml));
 app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
 // PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em www.digitalisp.com.br/revenda/ (pedido do dono; /parceiro/
 // segue valendo), a demonstração dele (a mesma página do link público, lendo /api/parceiro-demo/<token>) e o controle no celular.
