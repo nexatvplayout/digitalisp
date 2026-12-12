@@ -22,3 +22,11 @@ test('envio em lote: conta o andamento e segue depois de uma falha', () => {
   assert.match(v, /catch \(e\) \{ falhas\.push\(file\.name\); if \(!muitos\) throw e; \}/);
   assert.doesNotMatch(v.slice(v.indexOf('async function enviarUm'), v.indexOf('export async function arquivosDoArraste')), /continue;/);
 });
+
+test('o site conta o que a tela faz de novo (sem citar concorrente)', () => {
+  const s = fs.readFileSync('site/index.html', 'utf8');
+  assert.match(s, /Arraste a pasta com as suas mídias para o painel/);
+  assert.match(s, /curiosidades, dicas de saúde e charadas, novos todo dia/);
+  assert.match(s, /Cada exibição é contada ali mesmo/);
+  assert.doesNotMatch(s, /yeloo/i);
+});
