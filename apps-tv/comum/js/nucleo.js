@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.46';
+  var VERSAO = '1.0.47';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -294,7 +294,71 @@
     return { id: a.id != null ? String(a.id).slice(0, 64) : '', nome: umaLinha(str(a, 'name') || '', 80), url: url,
       codec: umaLinha(str(a, 'codec') || '', 20), volume: Math.max(10, Math.min(100, Math.round(num(a, 'volume', 100)))),
       // 09/12: o áudio próprio (um MP3 da empresa) vem como rádio com loop: repete sem pausa quando termina
-      loop: a.loop === true };
+      loop: a.loop === true,
+      // 11/12: a lista de músicas: as faixas em sequência, voltando à primeira (vazia = só o url)
+      faixas: faixasDe(a.tracks, 200), aleatorio: a.shuffle === true };
+  }
+
+  /** Os endereços das faixas ([{ url, name }]), só http(s), até o teto. */
+  function faixasDe(lista, teto) {
+    var out = [];
+    if (!Array.isArray(lista)) return out;
+    for (var i = 0; i < lista.length && out.length < teto; i++) {
+      var u = lista[i] && typeof lista[i] === 'object' ? str(lista[i], 'url') : null;
+      if (u && /^https?:\/\/[^\s]+$/i.test(u) && u.length <= 1000) out.push({ url: u, nome: umaLinha(str(lista[i], 'name') || '', 80) });
+    }
+    return out;
+  }
+
+  /**
+   * Os SPOTS (11/12, signage.spots): os áudios que interrompem a programação. Cada um: { id, nome, faixas, volume, dias,
+   * cada (min; 0 = só os horários), de, ate (a faixa do "a cada"), horarios (minutos do dia), blocos (ids ou null) }.
+   */
+  function lerSpots(lista) {
+    var out = [], vistos = {};
+    if (!Array.isArray(lista)) return out;
+    for (var i = 0; i < lista.length && out.length < 30; i++) {
+      var s = lista[i];
+      if (!s || typeof s !== 'object') continue;
+      var id = s.id != null ? String(s.id).slice(0, 64) : '';
+      var faixas = faixasDe(s.tracks, 20);
+      if (!id || vistos[id] || !faixas.length) continue;
+      var cada = Math.round(num(s, 'every', 0)); if (!(cada >= 5 && cada <= 720)) cada = 0;
+      var horarios = Array.isArray(s.times) ? s.times.filter(function (m) { return typeof m === 'number' && m >= 0 && m < 1440 && m === Math.floor(m); }).slice(0, 48) : [];
+      if (!cada && !horarios.length) continue;
+      vistos[id] = true;
+      out.push({ id: id, nome: umaLinha(str(s, 'name') || '', 80), faixas: faixas, volume: Math.max(10, Math.min(100, Math.round(num(s, 'volume', 100)))),
+        dias: Array.isArray(s.days) ? s.days.filter(function (d) { return d >= 0 && d <= 6; }) : [], cada: cada,
+        de: Math.max(0, Math.min(1439, Math.round(num(s, 'from', 0)))), ate: Math.max(1, Math.min(1440, Math.round(num(s, 'to', 1440)))), horarios: horarios,
+        blocos: Array.isArray(s.blocks) ? s.blocks.map(function (b) { return String(b).slice(0, 64); }) : null });
+    }
+    return out;
+  }
+
+  /** O spot toca neste minuto? (a mesma conta do servidor: public/shared/spots.js spotNaHora). l: { dow, minuto }. */
+  function spotNaHora(s, l) {
+    if (!s || !l) return false;
+    if (s.dias.length && s.dias.indexOf(l.dow) < 0) return false;
+    if (s.horarios.indexOf(l.minuto) >= 0) return true;
+    if (!s.cada) return false;
+    return l.minuto >= s.de && l.minuto < s.ate && (l.minuto - s.de) % s.cada === 0;
+  }
+
+  /**
+   * O spot da vez: o primeiro que toca neste minuto, vale no bloco no ar e ainda não tocou. msNoMinuto: quanto do minuto
+   * já passou (depois de 50 s não começa mais); tocados: { chave: true }. Devolve { spot, chave } ou null.
+   */
+  function escolherSpot(spots, l, msNoMinuto, blocoId, tocados) {
+    if (!spots || !spots.length || msNoMinuto > 50000) return null;
+    for (var i = 0; i < spots.length; i++) {
+      var s = spots[i];
+      if (s.blocos && (!blocoId || s.blocos.indexOf(blocoId) < 0)) continue;
+      if (!spotNaHora(s, l)) continue;
+      var chave = s.id + '|' + l.data + '|' + l.minuto;
+      if (tocados && tocados[chave]) continue;
+      return { spot: s, chave: chave };
+    }
+    return null;
   }
 
   function lerBloco(o, teste) {
@@ -597,6 +661,7 @@
       // cada aviso (rich: { text, color?, bold?, italic? }); sem eles, a faixa de sempre
       faixaEstilo: t.style && typeof t.style === 'object' && !Array.isArray(t.style) ? t.style : null,
       avisosRicos: avisosRicos(t.rich),
+      spots: lerSpots(sig && sig.spots),
       marca: marca,
       tema: tema,
       clima: clima,
@@ -1280,7 +1345,7 @@
     normalizarChave: normalizarChave, editarChave: editarChave,
     contarExibicao: contarExibicao, loteExibicao: loteExibicao, baixarLote: baixarLote, corpoSinal: corpoSinal,
     espera: espera, camadaSemConteudo: camadaSemConteudo, linhaDiagnostico: linhaDiagnostico,
-    nivelAlerta: nivelAlerta, cabecaAlerta: cabecaAlerta, definirArtes: definirArtes, lerAudio: lerAudio, esperaRadio: esperaRadio,
+    nivelAlerta: nivelAlerta, cabecaAlerta: cabecaAlerta, definirArtes: definirArtes, lerAudio: lerAudio, esperaRadio: esperaRadio, lerSpots: lerSpots, spotNaHora: spotNaHora, escolherSpot: escolherSpot,
     lerConjunto: lerConjunto, janelaConjunto: janelaConjunto, retanguloCobrir: retanguloCobrir, zonasParaTela: zonasParaTela, climaParaItem: climaParaItem, entradasHdmi: entradasHdmi, retanguloJanela: retanguloJanela, encaixe16x9: encaixe16x9, ehNoite: ehNoite, nomeFotoClima: nomeFotoClima, posicaoSincronizada: posicaoSincronizada, retanguloNaTela: retanguloNaTela,
     vigiaNovo: vigiaNovo, vigiaAoVivo: vigiaAoVivo, vigiaFalhou: vigiaFalhou, esperaAoVivo: esperaAoVivo,
     LAYOUTS_SENHA: LAYOUTS_SENHA, lerFila: lerFila, painelSenha: painelSenha, somChamada: somChamada, dadosPainel: dadosPainel,

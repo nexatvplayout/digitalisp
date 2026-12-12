@@ -85,6 +85,7 @@ export function createTvcorp({
   db, storage, ffmpeg = null, checkImage = null, dataFor = null, labelFor = null, refExists = null, decideOther = null, hasFeature = null, pendingOther = null,
   forget = () => {}, audit = async () => {}, ipOf = (req) => req.ip, now = () => Date.now(), timers = true, artFile = null,
   audioOf = null, // (tenantId, layoutId) -> o bloco layout.audio (a rádio de fundo) ou null
+  spotsFor = null, // (tenantId, at, [{ id, layoutId }]) -> signage.spots (os áudios que interrompem; server/spots.js)
   storageCheck = null, // (tenantId, bytes): o 402 do armazenamento do plano antes de aceitar um vídeo
   weatherArt = null, // (cond, req) -> { art, artPort }: a foto de fundo do item de clima
   originOf = null, // (req) -> https://site: completa os endereços relativos dos itens (a foto da notícia)
@@ -381,6 +382,12 @@ export function createTvcorp({
       return { ...x, id: own || ref, seconds: Number.isInteger(x.seconds) && x.seconds >= L.secondsMin && x.seconds <= L.secondsMax ? x.seconds : it.seconds, ...when };
     });
   }
+  /** O endereço do arquivo de áudio completo (o armazenamento local dá "/graphics/…"; a TV precisa do site inteiro). */
+  const absUrl = (u, req) => (typeof u === 'string' && u.startsWith('/') && originOf && req ? `${originOf(req)}${u}` : u);
+  function absAudio(a, req) {
+    if (!a) return a;
+    return { ...a, url: absUrl(a.url, req), ...(Array.isArray(a.tracks) ? { tracks: a.tracks.map((t) => ({ ...t, url: absUrl(t.url, req) })) } : {}) };
+  }
   /** O bloco do contrato para uma grade (null se o layout sumiu). */
   async function blockOf(tenantId, officeId, s, data, req, { fallback = false, seed = '', at = null } = {}) {
     const lay = data.layouts.get(Number(s.layoutId));
@@ -390,7 +397,7 @@ export function createTvcorp({
       zones: lay.zones.map(({ hint, ...z }) => ({ ...z })),
     };
     // a rádio de fundo (layout sem vídeo do canal): o app toca o stream no volume da tela; o app antigo ignora
-    const audio = audioOf ? audioOf(tenantId, lay.id) : null;
+    const audio = absAudio(audioOf ? audioOf(tenantId, lay.id) : null, req);
     if (audio && !layout.zones.some((z) => z.kind === 'video' || z.kind === 'hdmi')) layout.audio = audio;
     const zones = {};
     // a playlist escolhida no layout é o padrão da zona; a da grade (ou da programação da tela) vence
@@ -503,6 +510,9 @@ export function createTvcorp({
     // a tela num conjunto (cardápio por tela ou videowall): a posição dela e as contas comuns (o app antigo ignora)
     const wall = data.walls.map((w) => K.wallFor(w, at.deviceId)).find(Boolean) || null;
     const signage = { tz, brand: { logo, color: st.theme.color, mode: st.theme.mode }, blocks: out, fallback: fb ? fb.id : null, ...(wall ? { wall } : {}) };
+    // os spots (11/12): os áudios que interrompem a programação desta tela (o app antigo ignora)
+    const spots = spotsFor ? spotsFor(tid, at, [...blocks, ...(fallback ? [fallback] : [])].map((s) => ({ id: `s${s.id}`, layoutId: Number(s.layoutId) }))) : [];
+    if (spots.length) signage.spots = spots.map((p) => absAudio(p, req));
     remember(tid, at.deviceId, signage);
     return signage;
   }

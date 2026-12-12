@@ -32,6 +32,7 @@ import { montarSiteFinal } from './site-final.js'; // o site de vendas ao client
 import { mountQrcodes } from './qrcodes.js';
 import { hostTenantId } from './domains.js';
 import { mountRadios, loadRadios, audioOf } from './radios.js';
+import { mountSpots, loadSpots, spotsFor } from './spots.js';
 import { mountMunicipio } from './prefeitura.js';
 import { mountHls, carregarHls, channelsOf as hlsChannels, streamOf as hlsStream } from './hls.js';
 import { createTvcorp } from './tvcorp.js';
@@ -203,6 +204,8 @@ mountRevenda(app, { needs, signedIn, onPermuta: (tid) => telas?.forget(tid), nov
 mountHls(app, { needs, ah, onChange: (tid) => telas?.forget(tid) }); // canais ao vivo (HLS) (server/hls.js)
 mountRadios(app, { needs, signedIn, ah, onChange: (tid) => telas?.forget(tid), arquivos: () => graphicsFiles('tvcaudio-') }); // + os áudios próprios (MP3) no lugar da rádio // rádio de fundo dos layouts sem vídeo (server/radios.js)
 await loadRadios();
+mountSpots(app, { needs, ah, onChange: (tid) => telas?.forget(tid) }); // os áudios que interrompem a programação (server/spots.js)
+await loadSpots();
 
 /* ------------------------------------------------------------------ telas e TV Corporativa */
 const publicOrigin = (req) => config.platform.publicUrl || `${req.protocol}://${req.get('host')}`;
@@ -280,6 +283,7 @@ let telas = null;
 const tvcorp = createTvcorp({
   db, storage: graphicsFiles('tvcmedia-', 'tvclogo-'), ffmpeg: config.ffmpeg, artFile: artFileOf,
   audioOf, // a rádio de fundo do layout (server/radios.js)
+  spotsFor, // os spots da tela (server/spots.js)
   weatherArt: climaArtOf, // a foto de fundo do item de clima
   originOf: (req) => publicOrigin(req), // o endereço do site no pedido (completa a foto da notícia)
   // a zona de gadget vazia: o gadget do cliente do mesmo tipo; senão relógio, clima, ou o primeiro que houver

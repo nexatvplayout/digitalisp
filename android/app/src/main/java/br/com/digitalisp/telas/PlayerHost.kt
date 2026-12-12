@@ -319,13 +319,24 @@ class PlayerHost(
 
     fun setVolume(percent: Int, muted: Boolean) {
         volume = if (muted) 0f else percent.coerceIn(0, 100) / 100f
-        player.volume = if (ducked) volume * DUCK else volume
+        applyVolume()
     }
 
     /** Baixa o som do canal enquanto a senha é chamada. */
     fun duck(on: Boolean) {
         ducked = on
-        player.volume = if (on) volume * DUCK else volume
+        applyVolume()
+    }
+
+    /** Cala o canal enquanto o spot toca (DIGITAL ISP, 11/12); depois volta como estava. */
+    private var silenced = false
+    fun silence(on: Boolean) {
+        silenced = on
+        applyVolume()
+    }
+
+    private fun applyVolume() {
+        player.volume = if (silenced) 0f else if (ducked) volume * DUCK else volume
     }
 
     /** Um número que muda enquanto o vídeo anda (item da lista + posição). */

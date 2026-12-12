@@ -14,6 +14,7 @@ import paintAoVivo, { leaveAoVivo } from './tvcorp-aovivo.js';
 import paintPlaylists from './tvcorp-playlists.js';
 import paintLayouts from './tvcorp-layouts.js';
 import paintGrade from './tvcorp-grade.js';
+import paintSom from './tvcorp-som.js';
 import paintDados from './tvcorp-dados.js';
 import paintIndicadores from './tvcorp-indicadores.js';
 import paintRh from './tvcorp-rh.js';
@@ -40,6 +41,7 @@ export const TABS = [
   { id: 'playlists', label: 'Playlists', perm: 'tvcorp.manage', paint: paintPlaylists },
   { id: 'layouts', label: 'Layouts', perm: 'tvcorp.manage', paint: paintLayouts },
   { id: 'grade', label: 'Grade', perm: 'tvcorp.manage', paint: paintGrade },
+  { id: 'som', label: 'Som e spots', perm: 'tvcorp.manage', paint: paintSom },
   { id: 'dados', label: 'Notícias e dados', perm: 'tvcorp.manage', paint: paintDados },
   { id: 'gadgets', label: 'Gadgets', perm: 'tvcorp.manage', paint: paintGadgets },
   { id: 'indicadores', label: 'Indicadores', perm: 'tvcorp.manage', paint: paintIndicadores },

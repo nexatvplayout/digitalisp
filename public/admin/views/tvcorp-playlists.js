@@ -8,7 +8,7 @@ import {
 } from './tvcorp-base.js';
 import { itemPreview } from '../../shared/tvcorp-previa.js';
 import { ITEM_KINDS, ITEM_KIND, LIMITS, WEEK_SHORT, minToHm, hmToMin, daysOf, daysText, kpiBand, shortName, widgetLabel, feedKindLabel } from './tvcorp-catalogo.js';
-import { themeOf, slideEditor } from './tvcorp-midias.js';
+import { themeOf, slideEditor, enviarArquivos } from './tvcorp-midias.js';
 import { quadrosDaPlaylist, formatoDaMidia, combina, dicaArte, FORMATO_TXT } from './tvcorp-quadros.js';
 import { templatesPara } from './tvcorp-templates.js';
 import { SLIDE_TEMPLATE } from './tvcorp-catalogo.js';
@@ -21,6 +21,26 @@ const previaDaPlaylist = (pl, orientation = 'land') => abrirPreviaViva(
 );
 
 const officeName = (id) => (id == null ? 'Empresa toda' : D().offices.find((o) => o.id === id)?.name || `#${id}`);
+
+/** 11/12: escolher fotos e vídeos do computador ou do celular; devolve as mídias criadas (o vídeo fica pronto em instantes). */
+export function escolherArquivos({ soVideo = false } = {}) {
+  return new Promise((resolve) => {
+    const inp = el('input', { type: 'file', multiple: true, hidden: true, accept: soVideo ? 'video/*,.mp4,.mov,.webm,.mkv,.avi' : 'image/*,video/*,.mp4,.mov,.webm,.mkv,.avi' });
+    inp.addEventListener('change', guard(async () => { const fl = [...(inp.files || [])]; inp.remove(); resolve(fl.length ? await enviarArquivos(fl, null) : []); }));
+    document.body.append(inp); inp.click();
+  });
+}
+/** Envia fotos ou vídeos e já põe no fim da playlist (a aba Playlists: "Enviar vídeo"). */
+const enviarParaPlaylist = (pl, reload, soVideo) => guard(async () => {
+  const criadas = (await escolherArquivos({ soVideo })).filter((m) => m?.id);
+  if (!criadas.length) return;
+  const full = await tapi(`/api/tvcorp/playlists/${pl.id}`);
+  const items = (full?.items || []).map(({ refKind, refId, params, seconds, days, timeFrom, timeTo, validFrom, validTo }) => ({ refKind, refId, params: params || {}, seconds: Number(seconds) || LIMITS.secondsDefault, days: days || '', timeFrom: timeFrom ?? null, timeTo: timeTo ?? null, validFrom: validFrom || null, validTo: validTo || null }));
+  for (const m of criadas) items.push({ refKind: 'media', refId: m.id, params: {}, seconds: Number(m.seconds) || 10, days: '', timeFrom: null, timeTo: null, validFrom: null, validTo: null });
+  await tapi(`/api/tvcorp/playlists/${pl.id}/items`, { method: 'PUT', body: { items: items.slice(0, LIMITS.itemsPerZone) } });
+  toast(`${criadas.length} arquivo(s) na playlist "${pl.name}". Vídeo leva alguns instantes para ficar pronto; depois entra na TV sozinho.`);
+  await reload();
+});
 const secs = (n) => { const m = Math.floor(n / 60); const s = n % 60; return m ? `${m} min${s ? ` ${s} s` : ''}` : `${s} s`; };
 
 /** As listas que os itens citam (lidas ao abrir o editor; uma que falhe fica vazia). */
@@ -278,6 +298,16 @@ async function editItems(pl, reload) {
     sel = items.length - 1; paint();
   };
   paint();
+  // 11/12: enviar o arquivo daqui mesmo e já pôr no fim da lista (salvar a playlist grava)
+  const enviarAqui = (soVideo) => guard(async () => {
+    const criadas = (await escolherArquivos({ soVideo })).filter((m) => m?.id);
+    for (const m of criadas) {
+      if (items.length >= LIMITS.itemsPerZone) break;
+      src.media.push(m);
+      items.push({ refKind: 'media', refId: m.id, params: {}, seconds: Number(m.seconds) || 10, days: '', timeFrom: null, timeTo: null, validFrom: null, validTo: null });
+    }
+    if (criadas.length) { sel = items.length - 1; paint(); paintPick(); toast('Enviado e posto no fim da lista. Clique em "Salvar a playlist".'); }
+  });
   // a mesma entrada (e o zoom lento) em todos os itens de uma vez
   const fxAll = el('select', { 'aria-label': 'Entrada para todos' }, ...[['', 'Corte seco'], ['fade', 'Esmaecer'], ['slide', 'Deslizar'], ['zoom', 'Aproximar']].map(([v, t]) => opt(v, t)));
   const kbAll = el('input', { type: 'checkbox' });
@@ -286,6 +316,8 @@ async function editItems(pl, reload) {
   dialog(`Itens da playlist · ${pl.name}`, el('div', {}, ondePassa, fxBar, el('div', { class: 'tc-two' },
     el('div', {}, total, list, note('Arraste pela alça (⋮⋮) ou use as setas. Clique no nome para ver a prévia.')),
     el('div', {}, label('Acrescentar'), el('div', { class: 'pf-grid' }, f('Tipo', kind), pick, range, pickHint, quick, candLabel, candPv, btns(btn('+ Acrescentar', add, 'primary'))),
+      btns(btn('🎬 Enviar vídeo do computador', enviarAqui(true), 'small'), btn('🖼️ Enviar foto', enviarAqui(false), 'small')),
+      note('O vídeo enviado entra na lista agora e na TV assim que o servidor terminar de preparar (MP4, MOV ou WebM até 500 MB).', 'dim small'),
       label('Prévia do item marcado na lista'), pv))), {
     wide: true, saveLabel: 'Salvar a playlist',
     save: async () => {
@@ -324,6 +356,8 @@ export default async function paintPlaylists(box, ctx) {
     el('td', { class: 'pf-actions' },
       btn('▶ Prévia', guard(() => previaDaPlaylist(pl)), 'small'),
       btn('Itens', guard(() => editItems(pl, reload)), 'small primary'),
+      btn('🎬 Enviar vídeo', enviarParaPlaylist(pl, reload, true), 'small'),
+      btn('🖼️ Enviar foto', enviarParaPlaylist(pl, reload, false), 'small'),
       btn('Renomear', () => editPlaylist(pl, reload), 'small'),
       btn('Apagar', guard(async () => { if (used(pl.id).length && !confirm(`"${pl.name}" está em ${used(pl.id).length} grade(s): a zona dela fica vazia. Apagar mesmo assim?`)) return; if (!used(pl.id).length && !confirm(`Apagar a playlist "${pl.name}"?`)) return; await tapi(`/api/tvcorp/playlists/${pl.id}`, { method: 'DELETE' }); await reload(); }), 'small danger'))));
   put(box,

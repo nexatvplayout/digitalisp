@@ -403,7 +403,7 @@ test('rádio de fundo: layout.audio só em layout sem vídeo, http ou https, vol
   const z = (id, kind) => ({ id, kind, x: 0, y: 0, w: 50, h: 100 });
   const radio = { kind: 'radio', id: '9', name: 'Rádio Teste FM', url: 'http://stream.exemplo.com:8000/radio.mp3', codec: 'MP3', bitrate: 128, volume: 140 };
   const p = N.lerConfig(cfg('r', [lay([z('a', 'playlist')], radio)]));
-  assert.deepEqual(p.blocos[0].layout.audio, { id: '9', nome: 'Rádio Teste FM', url: 'http://stream.exemplo.com:8000/radio.mp3', codec: 'MP3', volume: 100, loop: false });
+  assert.deepEqual(p.blocos[0].layout.audio, { id: '9', nome: 'Rádio Teste FM', url: 'http://stream.exemplo.com:8000/radio.mp3', codec: 'MP3', volume: 100, loop: false, faixas: [], aleatorio: false });
   // o áudio próprio (09/12): vem como rádio com loop (repete sem pausa)
   assert.equal(N.lerAudio({ kind: 'radio', url: 'https://x/meu.mp3', loop: true }).loop, true);
   assert.equal(N.lerConfig(cfg('r', [lay([z('a', 'video')], radio)])).blocos[0].layout.audio, null);

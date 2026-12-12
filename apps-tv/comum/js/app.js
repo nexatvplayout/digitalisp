@@ -576,9 +576,54 @@
 
   /** Alerta na tela: o som do programa (ao vivo, rádio de fundo, vídeos da playlist) fica calado até ele sair. */
   function calarPrograma(sim) {
+    sim = !!sim || !!(spot && spot.tocando); // o spot no ar também cala (e o fim do alerta não devolve o som no meio do spot)
     if (ctxTela.aoVivo && ctxTela.aoVivo.calar) ctxTela.aoVivo.calar(sim);
     if (ctxTela.radio && ctxTela.radio.calar) ctxTela.radio.calar(sim);
     if (telaObj && telaObj.calar) telaObj.calar(sim);
+  }
+
+  // ---- os SPOTS (11/12, signage.spots): na hora marcada, cala o programa (ao vivo, rádio ou música de fundo, vídeos da
+  // playlist e YouTube), toca as faixas do spot uma depois da outra e devolve o som. Um por minuto; durante um alerta, não.
+  var spot = { el: null, tocando: false, tocados: {}, n: 0, faixas: [], i: 0, teto: null };
+  function verSpots() {
+    var p = est.atual;
+    if (spot.tocando || !p || !p.spots || !p.spots.length || est.ligada === false || est.alerta || est.codigo) return;
+    if (ctxTela.mudo || ctxTela.volume === 0) return;
+    var t = agora();
+    var e = N.escolherSpot(p.spots, N.horaLocal(t, p.tz), ((t % 60000) + 60000) % 60000, est.bloco || null, spot.tocados);
+    if (!e) return;
+    spot.tocados[e.chave] = true;
+    if (++spot.n > 300) { spot.tocados = {}; spot.tocados[e.chave] = true; spot.n = 1; }
+    tocarSpot(e.spot);
+  }
+  function tocarSpot(s) {
+    if (!spot.el) {
+      spot.el = document.createElement('audio');
+      spot.el.preload = 'auto';
+      spot.el.onended = function () { proximaDoSpot(); };
+      spot.el.onerror = function () { erro('spot: a faixa ' + spot.i + ' não tocou'); proximaDoSpot(); };
+    }
+    spot.tocando = true; spot.faixas = s.faixas; spot.i = 0;
+    calarPrograma(true);
+    spot.el.volume = Math.max(0, Math.min(1, ((Number(ctxTela.volume) || 0) / 100) * (s.volume / 100)));
+    spot.el.muted = false;
+    spot.teto = setTimeout(fimDoSpot, 10 * 60 * 1000); // faixa que trava não deixa a tela muda
+    abrirFaixaDoSpot();
+  }
+  function abrirFaixaDoSpot() {
+    var f = spot.faixas[spot.i];
+    if (!f) return fimDoSpot();
+    spot.el.src = f.url;
+    var pr = spot.el.play();
+    if (pr && pr.catch) pr.catch(function () { proximaDoSpot(); });
+  }
+  function proximaDoSpot() { if (!spot.tocando) return; spot.i++; abrirFaixaDoSpot(); }
+  function fimDoSpot() {
+    if (spot.teto) { clearTimeout(spot.teto); spot.teto = null; }
+    if (spot.el) { try { spot.el.pause(); spot.el.removeAttribute('src'); spot.el.load(); } catch (e) { /* nada */ } }
+    if (!spot.tocando) return;
+    spot.tocando = false;
+    calarPrograma(!!est.alerta || !!est.codigo);
   }
 
   function mostrarAlerta() {
@@ -1003,6 +1048,7 @@
 
     // grade e horário pelo relógio, sem depender da rede
     setInterval(function () { desenhar(false); mostrarAlerta(); if (est.codigo) mostrarCodigo(); }, 15000);
+    setInterval(function () { try { verSpots(); } catch (e) { erro('spot: ' + (e && e.message)); } }, 1000);
     vigiarFila();
   }
 

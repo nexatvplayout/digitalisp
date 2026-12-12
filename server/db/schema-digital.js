@@ -172,6 +172,26 @@ CREATE TABLE IF NOT EXISTS isp_audio (
   bytes       ${big} NOT NULL DEFAULT 0,
   created_at  ${big} NOT NULL
 );
+-- 11/12: a lista de músicas (vários áudios próprios em sequência como som de fundo; station "lista:<id>", server/radios.js)
+CREATE TABLE IF NOT EXISTS isp_audio_lista (
+  id          ${id},
+  tenant_id   ${big} NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  nome        TEXT NOT NULL,
+  itens       TEXT NOT NULL DEFAULT '[]',
+  aleatorio   INTEGER NOT NULL DEFAULT 0,
+  created_at  ${big} NOT NULL
+);
+-- 11/12: os spots (áudios que interrompem a programação a cada N minutos ou em horários fixos; server/spots.js).
+-- regra: o spot limpo (public/shared/spots.js limparSpot) em JSON; scope: o alcance como o da grade ({ kind, ... })
+CREATE TABLE IF NOT EXISTS isp_spot (
+  id          ${id},
+  tenant_id   ${big} NOT NULL REFERENCES tenants(id) ON DELETE CASCADE,
+  nome        TEXT NOT NULL,
+  regra       TEXT NOT NULL DEFAULT '{}',
+  scope       TEXT NOT NULL DEFAULT '{"kind":"all"}',
+  ativo       INTEGER NOT NULL DEFAULT 1,
+  created_at  ${big} NOT NULL
+);
 -- o canal ao vivo de UMA tela (vence o da unidade)
 CREATE TABLE IF NOT EXISTS isp_tela_hls (
   device_id  ${big} PRIMARY KEY REFERENCES telas_devices(id) ON DELETE CASCADE,

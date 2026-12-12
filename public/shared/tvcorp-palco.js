@@ -211,6 +211,11 @@ export async function montarPalco(palco, layout, opts = {}) {
     const a = tag('audio', { src: audio.url, autoplay: true, muted: true });
     a.muted = true;
     a.volume = Math.min(1, Math.max(0, (Number(audio.volume) || 80) / 100));
+    // a lista de músicas (11/12): as faixas uma depois da outra, voltando à primeira; o áudio só, repetindo
+    const faixas = Array.isArray(audio.tracks) ? audio.tracks.map((x) => x?.url).filter(Boolean) : [];
+    let fx = 0;
+    if (faixas.length > 1) a.addEventListener('ended', () => { fx = (fx + 1) % faixas.length; a.src = faixas[fx]; a.play().catch(() => {}); });
+    else a.loop = Boolean(audio.loop);
     palco.append(a); a.play().catch(() => {});
     paradas.push(() => { a.pause(); a.removeAttribute('src'); });
   }

@@ -1935,9 +1935,12 @@ class SignVideo(ctx: Context, file: java.io.File, sound: Boolean, volume: Float,
         private val live = java.util.Collections.newSetFromMap(java.util.WeakHashMap<SignVideo, Boolean>())
         @Volatile private var ducked = false
         fun duckAll(on: Boolean) { ducked = on; synchronized(live) { live.toList() }.forEach { it.applyVolume() } }
+        /** Cala os vídeos da playlist enquanto o spot toca (11/12). */
+        @Volatile private var silenced = false
+        fun silenceAll(on: Boolean) { silenced = on; synchronized(live) { live.toList() }.forEach { it.applyVolume() } }
     }
     private val baseVolume = if (sound) volume.coerceIn(0f, 1f) else 0f
-    private fun applyVolume() = try { player.volume = if (ducked) baseVolume * 0.1f else baseVolume } catch (_: Exception) { }
+    private fun applyVolume() = try { player.volume = if (silenced) 0f else if (ducked) baseVolume * 0.1f else baseVolume } catch (_: Exception) { }
     private val player: androidx.media3.exoplayer.ExoPlayer = androidx.media3.exoplayer.ExoPlayer.Builder(ctx).build()
     private val texture = android.view.TextureView(ctx)
     val view: FrameLayout = object : FrameLayout(ctx) {

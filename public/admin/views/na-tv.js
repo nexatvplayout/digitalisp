@@ -147,6 +147,7 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
     }, 250); });
     // os áudios próprios da empresa (MP3, M4A, OGG ou WAV, até 30 MB): tocam de fundo no lugar da rádio, repetindo (09/12)
     const meus = (await tapi('/api/audios').catch(() => null))?.audios || [];
+    const listas = (await tapi('/api/audio-listas').catch(() => null))?.listas || [];
     const arqAudio = el('input', { type: 'file', accept: 'audio/*', hidden: true, 'aria-label': 'Escolher um áudio' });
     arqAudio.addEventListener('change', guard(async () => {
       const f = arqAudio.files?.[0]; arqAudio.value = '';
@@ -171,6 +172,11 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
           await tapi(`/api/tvcorp/layouts/${l.id}/radio`, { method: 'PUT', body: { station: null } });
           toast('Som de fundo desligado.'); await pintarRadio();
         }), 'nt-grande') : ultima ? btn('🔊 Ligar o som', tocar(ultima, 'o som'), 'primary nt-grande') : null),
+      el('p', { class: 'nt-sub', text: '🎶 Listas de músicas' }),
+      listas.length ? el('div', { class: 'nt-radios' }, ...listas.map((x) => el('button', { type: 'button', class: 'nt-radio-op', onclick: tocar(x.station, x.nome) },
+        el('span', { text: x.nome }), el('small', { text: atual?.id === x.station ? 'tocando' : `${x.itens.length} música(s)` }))))
+        : note('Nenhuma lista ainda. Monte uma em "Som e spots" (várias músicas em sequência).', 'small'),
+      el('a', { href: '#tvcorp/som', class: 'btn nt-grande', text: '📢 Listas de músicas e spots' }),
       el('p', { class: 'nt-sub', text: '🎵 Meus áudios' }),
       meus.length ? el('div', { class: 'nt-radios' }, ...meus.map((a) => el('div', { class: 'nt-audio' },
         el('button', { type: 'button', class: 'nt-radio-op', onclick: tocar(a.station, a.nome) }, el('span', { text: a.nome }), el('small', { text: atual?.id === a.station ? 'tocando' : 'tocar' })),

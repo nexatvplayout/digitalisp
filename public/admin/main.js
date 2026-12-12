@@ -222,7 +222,7 @@ function desenharAbas(ativa) {
  * "Mostrar todos os menus" (fica gravado neste navegador); as telas escondidas seguem abrindo pelo endereço e pelos atalhos.
  * A revenda e a plataforma veem o menu inteiro.
  */
-const ESSENCIAL = new Set(['#guia', '#inicio', '#tvcorp/telas', '#tvcorp/instalar', '#tvcorp/midias', '#tvcorp/playlists', '#tvcorp/layouts', '#tvcorp/grade',
+const ESSENCIAL = new Set(['#guia', '#inicio', '#tvcorp/telas', '#tvcorp/instalar', '#tvcorp/midias', '#tvcorp/playlists', '#tvcorp/layouts', '#tvcorp/grade', '#tvcorp/som',
   '#senhas/visao', '#senhas/filas', '#senhas/tv', '#senhas/relatorios', '#avisos/enviar', '#avisos/ativos', '#tvcorp/config', '#conta']);
 const MENU_TUDO_KEY = 'disp.menu.tudo';
 let visivelAntes = null; // o que o plano e a conta deixam ver (antes do essencial), para o "Mostrar todos" voltar a ele

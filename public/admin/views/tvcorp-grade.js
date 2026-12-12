@@ -10,6 +10,51 @@ import { layoutPreview } from '../../shared/tvcorp-previa.js';
 import { LIMITS, WEEK_SHORT, ZONE_KIND, minToHm, hmToMin, daysOf, daysText } from './tvcorp-catalogo.js';
 import { themeOf } from './tvcorp-midias.js';
 import { abrirPreviaViva } from './tvcorp-previa-viva.js';
+import { escolherArquivos } from './tvcorp-playlists.js';
+
+/** A playlist feita pela própria grade ("Escolher fotos e vídeos"): o nome começa assim e ela é refeita no lugar. */
+const PL_GRADE = 'Grade: ';
+
+/**
+ * 11/12: escolher as fotos e os vídeos da zona direto na grade, sem montar playlist antes. Cria (ou refaz) a playlist
+ * "Grade: <nome> · <zona>" com as mídias marcadas e devolve o id dela.
+ */
+async function midiasDaZona(nomeGrade, z, plAtual) {
+  const d = D();
+  const r = await tapi('/api/tvcorp/media');
+  const media = (r?.media || (Array.isArray(r) ? r : [])).filter((m) => m.status !== 'rejected');
+  const propria = plAtual && String(plAtual.name || '').startsWith(PL_GRADE) ? plAtual : null;
+  const antes = propria ? ((await tapi(`/api/tvcorp/playlists/${propria.id}`))?.items || []).filter((x) => x.refKind === 'media').map((x) => x.refId) : [];
+  const marcadas = new Set(antes);
+  const grid = el('div', { class: 'pf-checks tall' });
+  const pinta = () => put(grid, media.length ? media.map((m) => el('label', { class: 'pf-check' },
+    el('input', { type: 'checkbox', checked: marcadas.has(m.id), onchange: (e) => { if (e.target.checked) marcadas.add(m.id); else marcadas.delete(m.id); } }),
+    el('span', { text: `${m.kind === 'video' ? '🎬' : m.kind === 'slide' ? '📝' : '🖼️'} ${m.title || `#${m.id}`}${m.status === 'processing' ? ' (preparando)' : ''}` }))) : note('A biblioteca está vazia: envie fotos ou vídeos.'));
+  pinta();
+  const enviar = (soVideo) => guard(async () => { const novas = (await escolherArquivos({ soVideo })).filter((m) => m?.id); for (const m of novas) { media.unshift(m); marcadas.add(m.id); } pinta(); });
+  return new Promise((resolve) => {
+    let feito = null;
+    const { dlg } = dialog(`Fotos e vídeos · zona "${z.id}"`, el('div', {},
+      note(propria ? `Refaz a playlist "${propria.name}".` : 'Cria uma playlist só para esta zona desta grade, com o que você marcar (na ordem da biblioteca).'),
+      btns(btn('🎬 Enviar vídeo', enviar(true), 'small primary'), btn('🖼️ Enviar foto', enviar(false), 'small')), grid), {
+      wide: true, saveLabel: 'Usar estas na zona',
+      save: async () => {
+        const ids = media.filter((m) => marcadas.has(m.id)).map((m) => m.id);
+        if (!ids.length) throw new Error('Marque pelo menos uma foto ou vídeo.');
+        let pid = propria?.id;
+        if (!pid) {
+          const nome = `${PL_GRADE}${(nomeGrade || 'sem nome').slice(0, 40)} · ${z.id}`.slice(0, LIMITS.name);
+          const p = await tapi('/api/tvcorp/playlists', { method: 'POST', body: { name: nome, description: 'Feita pela grade (Escolher fotos e vídeos).', officeId: null, shuffle: false } });
+          pid = p.id; d.playlists.push({ id: p.id, name: nome });
+        }
+        const items = ids.slice(0, LIMITS.itemsPerZone).map((id) => ({ refKind: 'media', refId: id, params: {}, seconds: Number(media.find((m) => m.id === id)?.seconds) || 10, days: '', timeFrom: null, timeTo: null, validFrom: null, validTo: null }));
+        await tapi(`/api/tvcorp/playlists/${pid}/items`, { method: 'PUT', body: { items } });
+        feito = pid;
+      },
+    });
+    dlg.addEventListener('close', () => resolve(feito));
+  });
+}
 
 const NS = 'http://www.w3.org/2000/svg';
 const sv = (tag, attrs = {}, text = null) => { const n = document.createElementNS(NS, tag); for (const [k, v] of Object.entries(attrs)) if (v != null) n.setAttribute(k, String(v)); if (text != null) n.textContent = text; return n; };
@@ -89,8 +134,9 @@ function editSchedule(s, reload) {
   const paintZones = () => {
     const l = lay();
     const pz = (l?.zones || []).filter((z) => ZONE_KIND[z.kind]?.playlist);
-    put(zonesBox, pz.length ? pz.map((z) => f(`Zona "${z.id}"`, el('select', { onchange: (e) => { zp[z.id] = e.target.value ? Number(e.target.value) : null; } },
-      opt('', d.playlists.length ? 'Vazia' : 'Nenhuma playlist ainda (aba Playlists)', !zp[z.id]), ...d.playlists.map((p) => opt(p.id, p.name, Number(zp[z.id]) === p.id)))))
+    put(zonesBox, pz.length ? pz.map((z) => el('div', {}, f(`Zona "${z.id}"`, el('select', { onchange: (e) => { zp[z.id] = e.target.value ? Number(e.target.value) : null; } },
+      opt('', d.playlists.length ? 'Vazia' : 'Nenhuma playlist ainda (aba Playlists)', !zp[z.id]), ...d.playlists.map((p) => opt(p.id, p.name, Number(zp[z.id]) === p.id)))),
+      btn('📷 Escolher fotos e vídeos', guard(async () => { const pid = await midiasDaZona(name.value.trim(), z, d.playlists.find((p) => p.id === Number(zp[z.id]))); if (pid) { zp[z.id] = pid; paintZones(); toast('Pronto: a zona usa as fotos e vídeos escolhidos. Salve a grade.'); } }), 'small')))
       : note('Este layout não tem zona de playlist: mostra só o vídeo, o texto rolante e os widgets.'));
     put(pv, l ? layoutPreview(l, { theme: themeOf(), labels: true, ticker: ['Texto rolante'] }) : null);
   };
@@ -106,7 +152,7 @@ function editSchedule(s, reload) {
       days: [...days].sort().join(','), timeFrom: from ?? 0, timeTo: to == null ? 1440 : to === 0 ? 1440 : to, dateFrom: df.value || null, dateTo: dt.value || null, priority: Number(prio.value) || 0 };
   };
   const preview = guard(async () => { const r = await tapi('/api/tvcorp/schedules/preview', { method: 'POST', body: { ...body(), id: s?.id ?? null } }); put(reach, previewResult(r)); });
-  dialog(s ? `Grade · ${s.name}` : 'Nova grade', el('div', {},
+  dialog(s ? `Grade · ${s.name}` : 'Nova programação por horário', el('div', {},
     el('div', { class: 'tc-two tc-pv-topo' },
       el('div', { class: 'pf-grid' }, f('Nome', name), f('Layout', layout), label('Playlist de cada zona'), zonesBox),
       el('div', {}, label('Como fica na TV'), pv, btns(btn('▶ Prévia grande ao vivo', () => { const l = lay(); if (l) abrirPreviaViva(l, { zonePlaylists: zp, titulo: `Prévia ao vivo · ${name.value || l.name}` }); }, 'small primary')))),
@@ -161,7 +207,8 @@ export default async function paintGrade(box, ctx) {
   const nowBox = el('div', {});
   put(box,
     note('A grade junta os níveis: o que vale para a empresa toda, depois para o grupo, a unidade e a tela. Fora de qualquer grade, a tela mostra o layout de sempre (aba Telas → Editar).'),
-    btns(btn('+ Nova grade', () => editSchedule(null, reload), 'primary'), el('span', { class: 'dim small', text: `${d.schedules.length} de ${LIMITS.schedules}` })),
+    note('Programação por horário: escolha as telas (ou grupos), os dias e a faixa de horário, e o que passa em cada zona: uma playlist pronta ou as fotos e vídeos escolhidos na hora ("📷 Escolher fotos e vídeos"). O som de fundo e os spots ficam em "Som e spots".'),
+    btns(btn('+ Nova programação por horário', () => editSchedule(null, reload), 'primary'), el('span', { class: 'dim small', text: `${d.schedules.length} de ${LIMITS.schedules}` })),
     d.schedules.length ? weekView(sorted, (s) => editSchedule(s, reload)) : null,
     d.schedules.length ? el('div', { class: 'tc-wlegend' }, ...sorted.map((s, i) => chip(s.name, `tc-c c${i % COLORS}`))) : null,
     rows.length ? table(['Grade', 'Para onde', 'Dias', 'Horário', 'Período', 'Prioridade', 'Situação', ''], rows) : empty('Nenhuma grade ainda. Sem grade, as telas mostram o layout de sempre com o vídeo do canal.'),

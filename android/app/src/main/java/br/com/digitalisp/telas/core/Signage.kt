@@ -45,7 +45,14 @@ data class SignageLayoutCfg(val portrait: Boolean, val background: Int?, val zon
 }
 
 /** Rádio de fundo do bloco sem zona de vídeo (`layout.audio`): o stream (http ou https) e o volume (10 a 100). */
-data class SignAudio(val id: String, val name: String, val url: String, val volume: Int)
+data class SignAudio(
+    val id: String, val name: String, val url: String, val volume: Int,
+    /** a lista de músicas (11/12): as faixas em sequência, repetindo (vazia = só o `url`) e se embaralha */
+    val tracks: List<String> = emptyList(), val shuffle: Boolean = false,
+) {
+    /** O que tocar: as faixas da lista, ou o endereço único. */
+    val playlist: List<String> get() = tracks.ifEmpty { listOf(url) }
+}
 
 /** Clima de um item `weather` (DIGITAL ISP): o de agora, os próximos dias e a foto do tempo. */
 data class SignWeather(
@@ -201,7 +208,7 @@ data class SignageBlock(
 
 data class SignageBrand(val logo: SignageFile?, val theme: ThemeCfg)
 
-data class SignageCfg(val tz: String, val brand: SignageBrand, val blocks: List<SignageBlock>, val fallback: String?, val wall: WallCfg? = null) {
+data class SignageCfg(val tz: String, val brand: SignageBrand, val blocks: List<SignageBlock>, val fallback: String?, val wall: WallCfg? = null, val spots: List<SpotCfg> = emptyList()) {
     /** Todos os arquivos (logomarca, imagens, fotos), sem repetir, até o teto do cache. */
     fun files(): List<SignageFile> {
         val out = LinkedHashMap<String, SignageFile>()
@@ -312,7 +319,7 @@ object Signage {
             }
         }
         if (blocks.isEmpty()) return null
-        return SignageCfg(tz, brand, blocks, ConfigParser.str(o, "fallback")?.take(64), Wall.parse(o.optJSONObject("wall")))
+        return SignageCfg(tz, brand, blocks, ConfigParser.str(o, "fallback")?.take(64), Wall.parse(o.optJSONObject("wall")), Spots.parse(o.optJSONArray("spots")))
     }
 
     private val TZ_IDS: Set<String> by lazy { TimeZone.getAvailableIDs().toHashSet() }
@@ -402,7 +409,8 @@ object Signage {
         // rádio de fundo: só no bloco sem vídeo (o som do canal manda); http aceito (muitas rádios não têm https)
         val audio = o.optJSONObject("audio")?.takeIf { !video && ConfigParser.str(it, "kind")?.lowercase() == "radio" }?.let { a ->
             Urls.clean(ConfigParser.str(a, "url"))?.let { url ->
-                SignAudio(ConfigParser.str(a, "id")?.take(64) ?: url, txt(a, "name", 60), url, int(a, "volume", 100).coerceIn(10, 100))
+                val tracks = a.optJSONArray("tracks")?.let { t -> (0 until t.length()).mapNotNull { i -> Urls.clean(ConfigParser.str(t.optJSONObject(i) ?: return@mapNotNull null, "url")) }.take(200) }.orEmpty()
+                SignAudio(ConfigParser.str(a, "id")?.take(64) ?: url, txt(a, "name", 60), url, int(a, "volume", 100).coerceIn(10, 100), tracks, a.optBoolean("shuffle", false))
             }
         }
         return SignageLayoutCfg(portrait, color(ConfigParser.str(o, "background")), zones, audio)

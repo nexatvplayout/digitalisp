@@ -538,6 +538,7 @@ class MainActivity : Activity(), Engine.Ui {
     override fun onStop() {
         // fora da frente (técnico nas configurações do Android): não deixar som tocando por trás
         stopPlayback()
+        stopSpot()
         super.onStop()
     }
 
@@ -547,6 +548,7 @@ class MainActivity : Activity(), Engine.Ui {
         if (Engine.ui === this) Engine.ui = null
         player.release()
         stopRadio()
+        stopSpot()
         soundPool?.release()
         speaker.shutdown()
         clips.stop()
@@ -1106,7 +1108,7 @@ class MainActivity : Activity(), Engine.Ui {
     /** O volume do YouTube: o da tela, 10% na chamada da senha e no alerta; mudo como a tela. */
     private fun youtubeLevel(c: TelaConfig): Pair<Int, Boolean> {
         val vol = if (programDucked) c.stream.volume / 10 else c.stream.volume
-        return vol to (c.stream.muted || c.stream.volume == 0)
+        return vol to (c.stream.muted || c.stream.volume == 0 || spotOn)
     }
 
     private fun youtubeVolume() {
@@ -1119,16 +1121,22 @@ class MainActivity : Activity(), Engine.Ui {
     private fun updateRadio() {
         val c = cfg
         val a = if (c != null && scheduleOn) signBlock?.layout?.audio else null
-        val url = a?.url.orEmpty()
-        if (url != radioUrl) {
+        // a lista de músicas (11/12): a chave é a lista inteira (trocar uma faixa recomeça)
+        val urls = a?.playlist.orEmpty()
+        val key = if (urls.isEmpty()) "" else urls.joinToString("\n") + (if (a?.shuffle == true) "\n~" else "")
+        if (key != radioUrl) {
             stopRadio()
-            radioUrl = url
-            if (url.isNotEmpty()) startRadio(url)
+            radioUrl = key
+            if (urls.isNotEmpty()) startRadio(urls, a?.shuffle == true)
         }
-        radio?.volume = (if (c == null || a == null || c.stream.muted) 0f else (c.stream.volume / 100f) * (a.volume / 100f)) * (if (programDucked) 0.1f else 1f)
+        radio?.volume = (if (c == null || a == null || c.stream.muted || spotOn) 0f else (c.stream.volume / 100f) * (a.volume / 100f)) * (if (programDucked) 0.1f else 1f)
     }
 
-    private fun startRadio(url: String) {
+    private fun mediaItem(url: String) = androidx.media3.common.MediaItem.Builder().setUri(url).apply {
+        if (url.lowercase().contains(".m3u8")) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
+    }.build()
+
+    private fun startRadio(urls: List<String>, shuffle: Boolean = false) {
         val my = ++radioGen
         val p = try {
             androidx.media3.exoplayer.ExoPlayer.Builder(this).build()
@@ -1136,22 +1144,87 @@ class MainActivity : Activity(), Engine.Ui {
             return
         }
         radio = p
-        val item = androidx.media3.common.MediaItem.Builder().setUri(url).apply {
-            if (url.lowercase().contains(".m3u8")) setMimeType(androidx.media3.common.MimeTypes.APPLICATION_M3U8)
-        }.build()
+        val items = urls.map { mediaItem(it) }
+        val lista = items.size > 1
         p.addListener(object : androidx.media3.common.Player.Listener {
             override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
-                // caiu: tenta de novo em 10 s, enquanto for a mesma rádio
-                handler.postDelayed({ if (my == radioGen && radio === p) { p.setMediaItem(item); p.prepare(); p.playWhenReady = true } }, 10_000L)
+                // caiu: tenta de novo em 10 s, enquanto for a mesma rádio (na lista, pula a faixa ruim)
+                handler.postDelayed({
+                    if (my == radioGen && radio === p) {
+                        if (lista) { val nx = (p.currentMediaItemIndex + 1) % items.size; p.setMediaItems(items, nx, 0L) } else p.setMediaItem(items[0])
+                        p.prepare(); p.playWhenReady = true
+                    }
+                }, if (lista) 2_000L else 10_000L)
             }
             override fun onPlaybackStateChanged(state: Int) {
                 // stream ao vivo que "terminou" (o servidor fechou): reconecta
-                if (state == androidx.media3.common.Player.STATE_ENDED) handler.postDelayed({ if (my == radioGen && radio === p) { p.seekToDefaultPosition(); p.prepare(); p.playWhenReady = true } }, 3_000L)
+                if (state == androidx.media3.common.Player.STATE_ENDED) handler.postDelayed({ if (my == radioGen && radio === p) { p.seekToDefaultPosition(0); p.prepare(); p.playWhenReady = true } }, if (lista) 500L else 3_000L)
             }
         })
-        p.setMediaItem(item)
+        if (lista) {
+            p.repeatMode = androidx.media3.common.Player.REPEAT_MODE_ALL
+            p.shuffleModeEnabled = shuffle
+            p.setMediaItems(items)
+        } else p.setMediaItem(items[0])
         p.prepare()
         p.playWhenReady = true
+    }
+
+    // ------------------------------------------------------------------ spots (signage.spots, DIGITAL ISP 11/12)
+
+    /** O spot tocando: a programação (rádio, música, canal, vídeos da playlist e YouTube) fica calada até ele acabar. */
+    private var spotOn = false
+    private var spotPlayer: androidx.media3.exoplayer.ExoPlayer? = null
+    private var spotGen = 0
+    private val spotsPlayed = LinkedHashSet<String>()
+
+    /** A cada segundo: algum spot toca neste minuto? */
+    private fun checkSpots(c: TelaConfig) {
+        if (spotOn || !scheduleOn || !Engine.clockOk()) return
+        val sig = c.signage ?: return
+        if (sig.spots.isEmpty() || c.stream.muted || c.stream.volume == 0) return
+        val now = Engine.trustedNow() ?: return
+        val l = br.com.digitalisp.telas.core.Signage.local(now, sig.tz)
+        val (s, key) = br.com.digitalisp.telas.core.Spots.pick(sig.spots, l, now % 60_000L, signBlock?.id, spotsPlayed) ?: return
+        spotsPlayed.add(key)
+        while (spotsPlayed.size > 200) spotsPlayed.remove(spotsPlayed.first())
+        startSpot(s, c)
+    }
+
+    private fun startSpot(s: br.com.digitalisp.telas.core.SpotCfg, c: TelaConfig) {
+        val p = try { androidx.media3.exoplayer.ExoPlayer.Builder(this).build() } catch (_: Throwable) { return }
+        val my = ++spotGen
+        spotPlayer = p
+        setSpotSilence(true)
+        p.volume = (c.stream.volume / 100f) * (s.volume / 100f)
+        p.addListener(object : androidx.media3.common.Player.Listener {
+            override fun onPlaybackStateChanged(state: Int) { if (state == androidx.media3.common.Player.STATE_ENDED && my == spotGen) stopSpot() }
+            override fun onPlayerError(error: androidx.media3.common.PlaybackException) {
+                // a faixa com defeito: pula para a próxima (ou termina o spot)
+                if (my != spotGen) return
+                if (p.hasNextMediaItem()) { p.seekToNextMediaItem(); p.prepare(); p.playWhenReady = true } else stopSpot()
+            }
+        })
+        p.setMediaItems(s.tracks.map { mediaItem(it.url) })
+        p.prepare()
+        p.playWhenReady = true
+        // teto: 10 min (faixa que trava não deixa a tela muda)
+        handler.postDelayed({ if (my == spotGen) stopSpot() }, 10 * 60_000L)
+    }
+
+    private fun stopSpot() {
+        spotGen++
+        spotPlayer?.let { try { it.release() } catch (_: Throwable) { } }
+        spotPlayer = null
+        if (spotOn) setSpotSilence(false)
+    }
+
+    private fun setSpotSilence(on: Boolean) {
+        spotOn = on
+        if (::player.isInitialized) player.silence(on) // o vídeo do canal
+        SignVideo.silenceAll(on) // os vídeos da playlist com som
+        youtubeVolume()
+        updateRadio() // a rádio, o áudio próprio ou a lista de músicas
     }
 
     private fun stopRadio() {
@@ -2233,6 +2306,7 @@ class MainActivity : Activity(), Engine.Ui {
         // horário de ligar/desligar (sem hora certa no aparelho, fica ligada)
         val on = !Engine.clockOk() || isOnNow(c)
         if (on != scheduleOn) setScheduleOn(on)
+        try { checkSpots(c) } catch (_: Throwable) { }
 
         refreshAlert()
         refreshCode()

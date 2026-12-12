@@ -334,6 +334,8 @@ export default async function paintMidias(box, ctx) {
   const upOffice = el('select', { 'aria-label': 'De quem é a imagem' }, opt('', 'Empresa toda', true), ...D().offices.map((o) => opt(o.id, o.name)));
   const upload = guard(async (files) => { const n = await sendImages([...files], Number(upOffice.value) || null); if (n) { toast(`${n} arquivo(s) enviado(s). Vídeo leva um tempo para ficar pronto; depois ponha numa playlist.`); await again(); } });
   file.addEventListener('change', () => { const fl = file.files; if (fl?.length) upload(fl).finally(() => { file.value = ''; }); });
+  const videoFile = el('input', { type: 'file', accept: [...VIDEO_ACCEPT, '.mp4', '.mov', '.webm', '.mkv', '.avi'].join(','), multiple: true, hidden: true, 'aria-label': 'Escolher vídeos' });
+  videoFile.addEventListener('change', () => { const fl = videoFile.files; if (fl?.length) upload(fl).finally(() => { videoFile.value = ''; }); });
   const drop = el('div', { class: 'tc-drop', role: 'button', tabindex: '0', 'aria-label': 'Arraste as imagens para cá ou clique para escolher',
     onclick: () => file.click(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } },
     ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
@@ -375,10 +377,13 @@ export default async function paintMidias(box, ctx) {
   put(box,
     note('A biblioteca: imagens, vídeos e slides que entram nas playlists. O vídeo da playlist toca inteiro na zona dela; o canal ao vivo continua na zona de vídeo do layout.'),
     el('div', { class: 'tc-two' }, drop,
-      el('div', { class: 'pf-grid' }, f('As imagens enviadas são de', upOffice), btns(btn('+ Nova página', () => pageBuilder(null, images, again), 'primary'), btn('+ Novo slide', () => slideEditor(null, images, again))),
+      el('div', { class: 'pf-grid' }, f('As imagens enviadas são de', upOffice),
+        // 11/12: os botões à vista (antes só o "arraste aqui"): o vídeo próprio entra na biblioteca e daí nas playlists
+        btns(btn('🎬 Enviar vídeo', () => videoFile.click(), 'primary'), btn('🖼️ Enviar imagem', () => file.click())),
+        btns(btn('+ Nova página', () => pageBuilder(null, images, again), 'primary'), btn('+ Novo slide', () => slideEditor(null, images, again))),
         note('Nova página: monte a tela ou o aviso do seu jeito (fundo de cor, degradê ou foto; texto com cor, negrito, itálico, fonte e tamanho; ícone, imagem, logomarca e QR).'),
         note('PDF ou apresentação: exporte as páginas como imagem no seu programa e envie as imagens.'))),
-    file,
+    file, videoFile,
     el('div', { class: 'pf-bar' }, sel('kind', 'Imagens, vídeos e slides', [['image', 'Só imagens e páginas'], ['video', 'Só vídeos'], ['slide', 'Só slides']]), sel('status', 'Qualquer situação', [['ok', 'Publicados'], ['pending', 'Aguardando aprovação'], ['rejected', 'Devolvidos']]),
       sel('office', 'De todos', [['empresa', 'Empresa toda'], ...D().offices.map((o) => [o.id, o.name])]), el('span', { class: 'dim small', text: `${all.length} de ${r?.max || LIMITS.media}` })),
     label('Páginas e avisos prontos para editar'),
