@@ -397,6 +397,7 @@ dialog.tc-live-cheia .tc-live-palco.port .tvc-previa { width: min(100%, calc((10
 
 /* o comprovante para o anunciante (Relatórios) */
 .tc-proof-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.tc-proof-pick, .tc-proof-pick span { text-transform: none; letter-spacing: normal; font-family: inherit; font-size: 0.95rem; cursor: pointer; }
 .tc-proof-head { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
 .tc-proof-head h2 { margin: 0; }
 .tc-proof-logo { max-height: 56px; max-width: 200px; object-fit: contain; }
