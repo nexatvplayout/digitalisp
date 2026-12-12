@@ -25,22 +25,54 @@ const officeName = (id) => (id == null ? 'Empresa toda' : D().offices.find((o) =
 /** Envia as imagens escolhidas (uma por vez) e devolve quantas entraram. */
 async function sendImages(files, officeId) { return (await enviarArquivos(files, officeId)).length; }
 /** Envia as imagens e os vídeos (um por vez) e devolve as mídias criadas (a tela Início põe a foto na playlist). */
-export async function enviarArquivos(files, officeId) {
+// Migração (12/12): muitos arquivos de uma vez (uma pasta inteira): o que falha não para os outros, e o aviso conta o andamento
+export async function enviarArquivos(arquivos, officeId) {
+  const files = [...(arquivos || [])];
   const ok = [];
-  for (const file of files) {
+  const falhas = [];
+  const muitos = files.length > 3;
+  for (const [n, file] of files.entries()) {
+    if (muitos) toast(`Enviando ${n + 1} de ${files.length}: "${file.name}"…`);
+    try { await enviarUm(file); } catch (e) { falhas.push(file.name); if (!muitos) throw e; }
+  }
+  if (falhas.length) toast(`${falhas.length} arquivo(s) não subiram: ${falhas.slice(0, 5).join(', ')}${falhas.length > 5 ? '…' : ''}. Os outros foram enviados.`, true);
+  return ok;
+  async function enviarUm(file) {
     if (isVideo(file)) {
-      if (file.size > VIDEO_MAX) { toast(`"${file.name}" passa de 500 MB.`, true); continue; }
+      if (file.size > VIDEO_MAX) { toast(`"${file.name}" passa de 500 MB.`, true); return; }
       const vt = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, LIMITS.name);
       toast(`Enviando "${file.name}"… vídeo grande pode levar alguns minutos.`);
       ok.push(await tupload(`/api/tvcorp/media/video?title=${encodeURIComponent(vt)}${officeId ? `&officeId=${officeId}` : ''}`, file, { type: file.type || 'application/octet-stream' }));
-      continue;
+      return;
     }
-    if (!ACCEPT.includes(file.type)) { toast(`"${file.name}": envie imagem (JPEG, PNG ou WebP) ou vídeo (MP4, MOV, WebM).`, true); continue; }
-    if (file.size > LIMITS.imageBytes) { toast(`"${file.name}" passa de 15 MB.`, true); continue; }
+    if (!ACCEPT.includes(file.type)) { toast(`"${file.name}": envie imagem (JPEG, PNG ou WebP) ou vídeo (MP4, MOV, WebM).`, true); return; }
+    if (file.size > LIMITS.imageBytes) { toast(`"${file.name}" passa de 15 MB.`, true); return; }
     const title = file.name.replace(/\.[a-z0-9]+$/i, '').slice(0, LIMITS.name);
     ok.push(await tupload(`/api/tvcorp/media/image?title=${encodeURIComponent(title)}${officeId ? `&officeId=${officeId}` : ''}`, file));
   }
-  return ok;
+}
+
+/**
+ * Os arquivos soltos no quadro, abrindo as pastas (até 5 níveis e 500 arquivos): só imagens e vídeos; o resto (atalhos,
+ * Thumbs.db, documentos) fica de fora em silêncio. As entradas são lidas já no evento (depois do await o navegador as apaga).
+ */
+export async function arquivosDoArraste(dt) {
+  const entradas = [...(dt?.items || [])].map((i) => i.webkitGetAsEntry?.()).filter(Boolean);
+  if (!entradas.some((e) => e.isDirectory)) return [...(dt?.files || [])];
+  const out = [];
+  const midia = (f) => /\.(jpe?g|png|webp|mp4|m4v|mov|webm|mkv|avi)$/i.test(f.name);
+  const andar = async (e, nivel) => {
+    if (out.length >= 500 || nivel > 5) return;
+    if (e.isFile) { const f = await new Promise((ok, err) => e.file(ok, err)).catch(() => null); if (f && midia(f)) out.push(f); return; }
+    const leitor = e.createReader();
+    for (;;) {
+      const lote = await new Promise((ok, err) => leitor.readEntries(ok, err)).catch(() => []);
+      if (!lote.length) break;
+      for (const c of lote) await andar(c, nivel + 1);
+    }
+  };
+  for (const e of entradas) await andar(e, 0);
+  return out.sort((a, b) => a.name.localeCompare(b.name, 'pt-BR', { numeric: true }));
 }
 
 /**
@@ -339,8 +371,8 @@ export default async function paintMidias(box, ctx) {
   const drop = el('div', { class: 'tc-drop', role: 'button', tabindex: '0', 'aria-label': 'Arraste as imagens para cá ou clique para escolher',
     onclick: () => file.click(), onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); file.click(); } },
     ondragover: (e) => { e.preventDefault(); drop.classList.add('over'); }, ondragleave: () => drop.classList.remove('over'),
-    ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); if (e.dataTransfer?.files?.length) upload(e.dataTransfer.files); } },
-  el('b', { text: 'Arraste imagens ou vídeos para cá' }), el('span', { class: 'dim small', text: 'ou clique para escolher. Imagem: JPEG, PNG ou WebP até 15 MB (o servidor ajusta para a tela e tira os dados escondidos). Vídeo: MP4, MOV ou WebM até 500 MB e 10 minutos (o servidor converte para um MP4 que toda TV toca).' }));
+    ondrop: (e) => { e.preventDefault(); drop.classList.remove('over'); arquivosDoArraste(e.dataTransfer).then((fl) => { if (fl.length) upload(fl); else toast('Nenhuma imagem ou vídeo nesta pasta.', true); }); } },
+  el('b', { text: 'Arraste imagens, vídeos ou uma pasta inteira para cá' }), el('span', { class: 'dim small', text: 'ou clique para escolher. Imagem: JPEG, PNG ou WebP até 15 MB (o servidor ajusta para a tela e tira os dados escondidos). Vídeo: MP4, MOV ou WebM até 500 MB e 10 minutos (o servidor converte para um MP4 que toda TV toca).' }));
   const sel = (key, first, options) => el('select', { 'aria-label': first, onchange: (e) => { V[key] = e.target.value; ctx.repaint(); } }, opt('', first, !V[key]), ...options.map(([v, t]) => opt(v, t, V[key] === String(v))));
   const abrirEditor = (m) => (m.kind === 'slide' ? slideEditor(m, images, again) : m.fields?.page ? pageBuilder(m, images, again) : m.kind === 'video' ? editVideo(m, again) : editImage(m, again));
   const cards = shown.map((m, idx) => {
