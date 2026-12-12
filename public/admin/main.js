@@ -227,7 +227,7 @@ const ESSENCIAL = new Set(['#guia', '#inicio', '#tvcorp/telas', '#tvcorp/instala
 const MENU_TUDO_KEY = 'disp.menu.tudo';
 let visivelAntes = null; // o que o plano e a conta deixam ver (antes do essencial), para o "Mostrar todos" voltar a ele
 function menuEssencial() {
-  const links = [...$('.side a[href]')];
+  const links = [...$$('.side a[href]')];
   if (!visivelAntes) visivelAntes = new Map(links.map((a) => [a, a.hidden]));
   const essencial = S.area === 'cliente' && localStorage.getItem(MENU_TUDO_KEY) !== '1';
   for (const a of links) a.hidden = visivelAntes.get(a) || (essencial && !ESSENCIAL.has(a.getAttribute('href')));
@@ -235,7 +235,7 @@ function menuEssencial() {
   const guia = links.find((a) => a.getAttribute('href') === '#guia');
   if (guia && guiaUlt?.completo && S.area === 'cliente') guia.hidden = true;
   // o título da seção some quando nenhum item dela aparece
-  for (const sep of $('.side .sep')) {
+  for (const sep of $$('.side .sep')) {
     if (!sep.dataset.area?.split(' ').includes(S.area)) continue;
     let n = sep.nextElementSibling, algum = false;
     while (n && !n.classList.contains('sep')) { if (n.matches?.('a[href]') && !n.hidden) algum = true; n = n.nextElementSibling; }
@@ -313,7 +313,7 @@ async function start() {
       || Boolean(n.dataset.feature && !liberado(n.dataset.feature)); // ex.: o Totem, com a função "totem" do plano
   }
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)
-  for (const n of $('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
+  for (const n of $$('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
   visivelAntes = null; menuEssencial(); // o menu essencial do cliente final (recalcula a cada entrada)
   pollPrefeitura();
   marcaDoPainel(S.conta?.painel);
