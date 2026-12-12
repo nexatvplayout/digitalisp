@@ -103,11 +103,16 @@ Valor para a revenda (R) e para o cliente PJ (C); esforço.
    - A contagem é a da própria tela, guardada mesmo sem internet. Imprimir gera o PDF.
    - Rota: `GET /api/tvcorp/reports/proof`, guardada pelo módulo do plano.
    - O que ganhamos sobre eles: o comprovante sai com a marca de quem vende e mostra o local de cada tela.
-2. **Link do comprovante para o anunciante.** Valor alto (R), esforço médio.
+2. **Link do comprovante para o anunciante.** Valor alto (R), esforço médio. **Feito em 12/12.**
+   - Feito: "Criar link e copiar" gera `/comprovante/<token>`, sem login, com a marca de quem emite; vale de 30 dias a
+     1 ano, pode ser desligado e para se o plano perde o módulo. Tabela nova `tvcorp_proof_links` (só acrescenta).
    - Como fazer: um endereço sem login, com validade, para o anunciante abrir quando quiser, sempre atualizado. Pede uma
      tabela nova no banco (mudança aditiva).
    - O que ganhamos sobre eles: o anunciante confere sozinho, sem pedir relatório.
-3. **Conteúdos do dia.** Valor alto (C), esforço médio para alto.
+3. **Conteúdos do dia.** Valor alto (C), esforço médio para alto. **Feito em 12/12.**
+   - Feito: as fontes "Você sabia?", "Dica de saúde" e "Charada do dia" em Dados → Notícias
+     (`server/conteudos-dia.js`), com 123 textos próprios e 18 fotos do OpenArt (`public/tvcorp/arte/conteudos/`); 8 novos
+     por dia de cada tema, em rodízio.
    - Temas: curiosidades do Brasil e do mundo, dicas de saúde e bem-estar e charadas, renovados todo dia.
    - Como fazer: entrar como uma fonte pronta na aba Dados, ao lado das agências públicas, no mesmo formato da notícia
      com foto.
@@ -117,7 +122,10 @@ Valor para a revenda (R) e para o cliente PJ (C); esforço.
      - texto próprio, revisado e em português;
      - sem conteúdo de terceiros: nada de memes nem de famosos, que trazem risco de direito de imagem;
      - foto própria em cada tema.
-4. **Política comercial clara no site.** Valor alto (R e C), esforço baixo, mas depende do dono.
+4. **Política comercial clara no site.** Valor alto (R e C), esforço baixo, mas depende do dono. **Em parte em 12/12.**
+   - Feito: o site diz que a demonstração abre sem cadastro, cita os conteúdos do dia e a contagem feita sem internet.
+   - Falta o dono decidir: "sem fidelidade", "cancele quando quiser", teste grátis (hoje a assinatura pelo site não tem
+     dias de teste) e um e-mail de suporte. Não foi escrito nada disso sem a decisão.
    - Itens:
      - "sem fidelidade";
      - "cancele quando quiser";
@@ -126,8 +134,12 @@ Valor para a revenda (R) e para o cliente PJ (C); esforço.
    - O que ganhamos sobre eles: o preço público já está no site; eles não mostram preço.
 5. **Instagram em um clique.** Valor alto (C), esforço alto.
    - Como fazer: "Entrar com Instagram" no painel, no lugar de colar um token. Pede um app no Meta com revisão.
-   - Até lá: um passo a passo com imagens no painel, de esforço baixo.
-6. **Migração de rede.** Valor médio (R), esforço médio.
+   - Até lá: um passo a passo no painel, de esforço baixo. **Feito em 12/12** (6 passos, em Dados → + Notícias →
+     Instagram); o clique único segue como proposta.
+6. **Migração de rede.** Valor médio (R), esforço médio. **Em parte em 12/12.**
+   - Feito: arrastar uma pasta inteira para Mídias (subpastas, só imagens e vídeos, ordem natural); no lote, o andamento
+     e um arquivo que falha não para os outros. O site convida quem vem de outro sistema.
+   - Falta: copiar a programação de uma planilha.
    - Como fazer:
      - importar as mídias em massa (um ZIP);
      - copiar a programação de uma planilha;
@@ -142,6 +154,6 @@ Valor para a revenda (R) e para o cliente PJ (C); esforço.
 
 Ficam como proposta, sem implantar agora:
 
-- os itens 5 e 7 (integração paga ou app externo);
-- o item 3, pelas fotos do OpenArt;
-- o item 4, que depende de decisão comercial do dono.
+- os itens 5 (clique único) e 7 (integração paga ou app externo);
+- o resto do item 4, que depende de decisão comercial do dono;
+- a programação por planilha do item 6.
