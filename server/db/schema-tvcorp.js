@@ -128,12 +128,29 @@ CREATE TABLE IF NOT EXISTS tvcorp_hours (
 );
 CREATE UNIQUE INDEX IF NOT EXISTS idx_tvcorp_hours_key ON tvcorp_hours(tenant_id, device_id, day);
 CREATE INDEX IF NOT EXISTS idx_tvcorp_hours_day ON tvcorp_hours(tenant_id, day);
+-- DIGITAL ISP (12/12): o link do comprovante de exibição para o anunciante (sem login). items: as peças (JSON, ["m12"]);
+-- day_to vazio = até hoje; vale até expires_at; revoked_at = desligado pela empresa
+CREATE TABLE IF NOT EXISTS tvcorp_proof_links (
+  id          ${id},
+  tenant_id   ${big} NOT NULL,
+  token       TEXT NOT NULL,
+  advertiser  TEXT NOT NULL DEFAULT '',
+  items       TEXT NOT NULL DEFAULT '[]',
+  day_from    TEXT NOT NULL,
+  day_to      TEXT,
+  created_at  ${big} NOT NULL,
+  created_by  TEXT NOT NULL DEFAULT '',
+  expires_at  ${big} NOT NULL,
+  revoked_at  ${big}
+);
+CREATE UNIQUE INDEX IF NOT EXISTS idx_tvcorp_proof_links_token ON tvcorp_proof_links(token);
+CREATE INDEX IF NOT EXISTS idx_tvcorp_proof_links_tenant ON tvcorp_proof_links(tenant_id);
 `;
 }
 
 /** Todas as tabelas do pacote A: entram em TELAS_TABLES (a exclusão do cliente apaga as linhas de cada uma). */
-export const TVCORP_TABLES = Object.freeze(['tvcorp_settings', 'tvcorp_media', 'tvcorp_playlists', 'tvcorp_playlist_items', 'tvcorp_layouts', 'tvcorp_schedules', 'tvcorp_plays', 'tvcorp_hours', 'tvcorp_walls']);
+export const TVCORP_TABLES = Object.freeze(['tvcorp_settings', 'tvcorp_media', 'tvcorp_playlists', 'tvcorp_playlist_items', 'tvcorp_layouts', 'tvcorp_schedules', 'tvcorp_plays', 'tvcorp_hours', 'tvcorp_walls', 'tvcorp_proof_links']);
 /** Cópia SQLite -> Postgres (TELAS_COPY): a mesma lista. */
 export const TVCORP_COPY = TVCORP_TABLES;
 /** Tabelas com identidade (TELAS_IDENTITY). */
-export const TVCORP_IDENTITY = Object.freeze(['tvcorp_media', 'tvcorp_playlists', 'tvcorp_playlist_items', 'tvcorp_layouts', 'tvcorp_schedules', 'tvcorp_walls']);
+export const TVCORP_IDENTITY = Object.freeze(['tvcorp_media', 'tvcorp_playlists', 'tvcorp_playlist_items', 'tvcorp_layouts', 'tvcorp_schedules', 'tvcorp_walls', 'tvcorp_proof_links']);

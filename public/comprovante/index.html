@@ -1,0 +1,19 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+  <meta name="robots" content="noindex, nofollow">
+  <meta name="referrer" content="no-referrer">
+  <title>Comprovante de exibição</title>
+  <!-- O COMPROVANTE de exibição pelo link (/comprovante/<token>): o anunciante abre sem login e vê a contagem de agora, com a
+       marca de quem vende o espaço nas telas (white-label: só a marca da revenda). Lê /api/comprovante/<token>. -->
+  <link rel="stylesheet" href="/comprovante-arquivos/comprovante.css">
+</head>
+<body>
+  <header class="cp-topo"><div class="cp-marca" id="marca"></div><div><h1>Comprovante de exibição</h1><p id="quem" class="cp-dim">Carregando…</p></div></header>
+  <main id="conteudo" class="cp-main" aria-live="polite"></main>
+  <footer class="cp-rodape"><button type="button" id="imprimir" class="cp-btn">Imprimir ou salvar em PDF</button><p id="nota" class="cp-dim"></p></footer>
+  <script type="module" src="/comprovante-arquivos/comprovante.js"></script>
+</body>
+</html>

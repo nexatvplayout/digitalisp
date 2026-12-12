@@ -22,7 +22,7 @@ import { mountGuia } from './guia.js';
 import { mountEnderecos } from './enderecos.js';
 import { bindContas, assertNovaTela, contaOf, clientesDe } from './contas.js';
 import { lerPermuta, telaNaPermuta } from './tvcorp-permuta.js'; // a PERMUTA: a propaganda obrigatória da revenda nas telas do cliente final
-import { mountRevenda } from './revenda.js';
+import { mountRevenda, marcaDe } from './revenda.js';
 import { mountIntegracoes } from './integracoes.js';
 import { mountAsaas } from './asaas.js'; // boleto, Pix e cartão pelo Asaas nas faturas da plataforma (chave em Integrações) e o webhook
 import { mountEmail } from './email.js'; // o envio de e-mail (SMTP configurado em Integrações): acesso de parceiros e revendas
@@ -285,6 +285,8 @@ const tvcorp = createTvcorp({
   audioOf, // a rádio de fundo do layout (server/radios.js)
   spotsFor, // os spots da tela (server/spots.js)
   weatherArt: climaArtOf, // a foto de fundo do item de clima
+  // a marca de quem emite o comprovante pelo link (o nome fantasia e a logomarca da conta)
+  marcaOf: async (tid) => { const t = await tenancy.getTenant(tid); return t ? marcaDe(t) : null; },
   originOf: (req) => publicOrigin(req), // o endereço do site no pedido (completa a foto da notícia)
   // a zona de gadget vazia: o gadget do cliente do mesmo tipo; senão relógio, clima, ou o primeiro que houver
   widgetFallback: async (tenantId, sample) => {
@@ -487,9 +489,12 @@ const demoHtml = fs.readFileSync(pub('demo/index.html'), 'utf8')
   .replace(/(href|src)="\/demo-arquivos\//g, `$1="/_v/${ASSET_VER}/demo/`);
 const sendDemo = (_req, res) => res.set({ ...demoHeaders, 'Content-Type': 'text/html; charset=utf-8' }).send(demoHtml);
 app.get(['/demo/:token', '/demo/:token/'], sendDemo);
+// o COMPROVANTE de exibição pelo link (12/12): a página lê /api/comprovante/<token> (server/tvcorp.js). Sem cache e fora das buscas
+app.get(['/comprovante/:token', '/comprovante/:token/'], (_req, res) => res.set({ ...demoHeaders }).sendFile(pub('comprovante/index.html')));
 // a TV ao vivo do site (a seção Ao vivo da página inicial, dentro de um iframe): a mesma página, lendo /api/site-demo
 app.get(['/demo-site', '/demo-site/'], (_req, res) => res.set({ 'Cache-Control': 'no-store', 'Referrer-Policy': 'no-referrer', 'Content-Type': 'text/html; charset=utf-8' }).send(demoHtml));
 app.use('/demo-arquivos', express.static(pub('demo'), { setHeaders: noCache, index: false }));
+app.use('/comprovante-arquivos', express.static(pub('comprovante'), { setHeaders: noCache, index: false }));
 // PARCEIROS COMERCIAIS (server/parceiros.js): o painel do parceiro em www.digitalisp.com.br/revenda/ (pedido do dono; /parceiro/
 // segue valendo), a demonstração dele (a mesma página do link público, lendo /api/parceiro-demo/<token>) e o controle no celular.
 // /revenda (sem /api) não era usado: o site só tem a âncora #revenda e a API da revenda fica em /api/revenda

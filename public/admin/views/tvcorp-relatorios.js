@@ -3,7 +3,7 @@
 // telas (7 e 30 dias). CSV para planilha e Imprimir (o navegador salva em PDF). O vídeo do canal não entra aqui: a
 // audiência do canal fica nos relatórios do canal.
 // Rotas: GET /api/tvcorp/reports/plays?from=&to=&by=&format=csv, GET /api/tvcorp/reports/hours, GET /api/tvcorp/rede/availability.
-import { T, el, guard, tapi, tdownload, put, f, opt, table, label, note, empty, btn, btns, D, isoDay, dayText, pct, officeOf } from './tvcorp-base.js';
+import { T, el, guard, toast, tapi, tdownload, put, f, opt, table, label, note, empty, btn, btns, D, isoDay, dayText, pct, officeOf } from './tvcorp-base.js';
 import { hoursText } from './tvcorp-catalogo.js';
 import { state } from '../lib.js';
 import { BY_KEY } from '../../shared/funcionalidades.js';
@@ -88,13 +88,42 @@ async function paintProof(out) {
     const p = await tapi(`/api/tvcorp/reports/proof?${q2()}&items=${encodeURIComponent(items.join(','))}&advertiser=${encodeURIComponent(V.advertiser.trim())}`);
     put(doc, ...proofDoc(p));
   });
+  // o LINK para o anunciante (12/12): ele abre sozinho, sem login, e vê a contagem de agora (até hoje ou só este período)
+  const validade = el('select', { 'aria-label': 'O link vale por' }, ...[[30, '30 dias'], [90, '90 dias'], [180, '180 dias'], [365, '1 ano']].map(([d, t]) => opt(String(d), t, d === 90)));
+  const aberto = el('input', { type: 'checkbox', checked: true });
+  const links = el('div', { class: 'tc-proof-links' });
+  const urlDe = (x) => `${location.origin}${x.path}`;
+  const copiar = (x) => guard(async () => { await navigator.clipboard?.writeText(urlDe(x)); toast('Link copiado. Mande ao anunciante pelo WhatsApp ou por e-mail.'); });
+  const pintarLinks = guard(async () => {
+    const r = await tapi('/api/tvcorp/reports/proof/links');
+    const ls = r.links || [];
+    put(links, ls.length ? table(['Anunciante', 'Período', 'Vale até', 'Situação', ''], ls.map((x) => el('tr', {},
+      el('td', { text: x.advertiser }), el('td', { text: `${dayText(x.from)} a ${x.to ? dayText(x.to) : 'hoje (atualiza sozinho)'}` }),
+      el('td', { text: new Date(x.expiresAt).toLocaleDateString('pt-BR') }), el('td', { text: x.active ? 'Ativo' : x.revokedAt ? 'Desligado' : 'Vencido' }),
+      el('td', {}, x.active ? btns(btn('Copiar link', copiar(x), 'small'), btn('Abrir', () => window.open(urlDe(x), '_blank', 'noopener'), 'small'), btn('Desligar', guard(async () => { if (!confirm(`Desligar o link de "${x.advertiser}"? Quem tiver o link deixa de ver o comprovante.`)) return; await tapi(`/api/tvcorp/reports/proof/links/${x.id}`, { method: 'DELETE' }); await pintarLinks(); }), 'small danger')) : null))))
+      : note('Nenhum link criado ainda.', 'dim small'));
+  });
+  const criarLink = guard(async () => {
+    const items = rows.map((x) => x.ref).filter((k) => V.picked.has(k));
+    if (!items.length) throw new Error('Marque ao menos uma peça do anunciante.');
+    if (!V.advertiser.trim()) throw new Error('Escreva o nome do anunciante.');
+    const x = await tapi('/api/tvcorp/reports/proof/links', { method: 'POST', body: { items, advertiser: V.advertiser.trim(), from: V.from, to: aberto.checked ? null : V.to, days: Number(validade.value) } });
+    await navigator.clipboard?.writeText(urlDe(x)).catch(() => {});
+    toast('Link criado e copiado. Mande ao anunciante pelo WhatsApp ou por e-mail.');
+    await pintarLinks();
+  });
   // o formulário não sai na impressão (.tc-noprint): só o comprovante
   put(out, el('div', { class: 'tc-noprint' }, el('h3', { text: `Comprovante de exibição · ${dayText(V.from)} a ${dayText(V.to)}` }),
     note('Marque as peças de um anunciante, escreva o nome dele e gere o comprovante. Ele sai com a sua marca, dia a dia e tela a tela; "Imprimir" salva em PDF para mandar ao anunciante.', 'dim'),
     rows.length ? el('div', {}, f('Anunciante', adv), el('fieldset', { class: 'tc-proof-list' }, el('legend', { text: 'Peças que passaram no período' }), ...boxes),
-      btns(btn('Gerar comprovante', gerar, 'primary'), btn('Imprimir ou salvar em PDF', print)))
+      btns(btn('Gerar comprovante', gerar, 'primary'), btn('Imprimir ou salvar em PDF', print)),
+      el('h3', { text: 'Link para o anunciante' }),
+      note('O anunciante abre o link sem senha e vê o comprovante com a sua marca, sempre com a contagem de agora. Você desliga quando quiser.', 'dim'),
+      el('div', { class: 'pf-bar' }, f('Vale por', validade), el('label', { class: 'tc-proof-pick' }, aberto, el('span', { text: ' Do início do período até hoje (atualiza sozinho)' })), btn('Criar link e copiar', criarLink, 'primary')),
+      links)
       : empty('Nada passou neste período (ou as telas ainda não mandaram a contagem).')),
     doc);
+  if (rows.length) await pintarLinks();
 }
 /** A página do comprovante: a marca de quem emite, o anunciante, o período, os totais e as três tabelas. */
 export function proofDoc(p, { brandName = state.me?.tenant?.name || '', logo = document.querySelector('.side .brand img')?.getAttribute('src') || '', now = new Date() } = {}) {

@@ -110,6 +110,7 @@ export function demoApi(path, { method = 'GET', body } = {}) {
   const S = sample(); const t = S.t; const p = pathOf(path); const q = paramsOf(path);
   if (method !== 'GET') {
     if (p === '/api/tvcorp/rede/keys') return { id: 9, key: 'K7PX-2QMA', expiresAt: t + 24 * HOUR };
+    if (p === '/api/tvcorp/reports/proof/links') return { id: 9, token: 'exemplo-do-link-do-anunciante', advertiser: body?.advertiser || 'Anunciante', items: body?.items || [], from: body?.from, to: body?.to || null, createdAt: t, createdBy: 'você', expiresAt: t + (Number(body?.days) || 90) * 24 * HOUR, revokedAt: null, active: true, path: '/comprovante/exemplo-do-link-do-anunciante' };
     if (p === '/api/tvcorp/mobile') return { id: 9, url: `${globalThis.location?.origin || ''}/tvc/exemplo-endereco-do-celular` };
     if (p === '/api/tvcorp/schedules/preview') return { total: 4, online: 3, devices: S.main.devices.slice(0, 4).map((d) => ({ id: d.id, name: d.name, office: S.main.offices.find((o) => o.id === d.officeId)?.name, showing: 'esta grade' })) };
     if (p === '/api/tvcorp/rede/alerts/preview') return { total: 6, offices: 4, online: 5 };
@@ -148,6 +149,7 @@ export function demoApi(path, { method = 'GET', body } = {}) {
         : [{ key: 'm46', label: 'Horário de fim de ano', kind: 'slide', plays: 412, seconds: 4944, devices: 5 }, { key: 'k1', label: 'Produção do mês', kind: 'kpi', plays: 288, seconds: 2880, devices: 2 }, { key: 'm45', label: 'Campanha de vacinação', kind: 'image', plays: 260, seconds: 2600, devices: 5 }, { key: 'w:birthdays', label: 'Aniversariantes', kind: 'birthdays', plays: 199, seconds: 2388, devices: 5 }];
     return { from: q.get('from'), to: q.get('to'), by, rows };
   }
+  if (p === '/api/tvcorp/reports/proof/links') return { links: [{ id: 3, token: 'exemplo-farmacia', advertiser: 'Farmácia Bem Estar', items: ['m45'], from: new Date(t - 20 * DAY).toISOString().slice(0, 10), to: null, createdAt: t - 20 * DAY, createdBy: 'você', expiresAt: t + 70 * DAY, revokedAt: null, active: true, path: '/comprovante/exemplo-farmacia' }] };
   if (p === '/api/tvcorp/reports/proof') {
     const refs = String(q.get('items') || '').split(',').filter(Boolean);
     const devs = S.main.devices.slice(0, 3);

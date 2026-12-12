@@ -27,7 +27,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { createHash, randomUUID } from 'node:crypto';
+import { createHash, randomUUID, randomBytes } from 'node:crypto';
 import express from 'express';
 import {
   TVC_LIMITS as L, TVC_SLIDE_MODEL, TVC_REF_KIND, TVC_APPROVAL_KINDS, TVC_PLAYLIST_ZONES, TVC_ART, isTvcOfficeType, itemRef, parseItemRef, slideOrientOf,
@@ -89,6 +89,7 @@ export function createTvcorp({
   storageCheck = null, // (tenantId, bytes): o 402 do armazenamento do plano antes de aceitar um vídeo
   weatherArt = null, // (cond, req) -> { art, artPort }: a foto de fundo do item de clima
   originOf = null, // (req) -> https://site: completa os endereços relativos dos itens (a foto da notícia)
+  marcaOf = null, // (tenantId) -> { nome, logo }: a marca de quem emite o comprovante pelo link (server/revenda.js marcaDe)
   widgetFallback = null, // (tenantId, sample) -> id de um gadget do cliente: a zona de gadget sem gadget escolhido não fica vazia na TV
   // DIGITAL ISP: o rodízio de DEMONSTRAÇÃO (server/tvcorp-demo-rodizio.js): { layoutDe, ler, salvar, ligada } e o link público:
   // link { ler, novo, desligar, conta(token) }, contaAtiva(tid), nomeConta(tid), canalDe(tid, canalId) -> url, urlConta(tid)
@@ -703,6 +704,58 @@ export function createTvcorp({
   /** Os dados de fonte (pacote B) mudaram: o próximo /config busca de novo, sem esperar os 15 min. */
   function forgetData(tenantId) { hold.clear(`${Number(tenantId)}:`); changed(tenantId); }
 
+  /* ================================================================ o comprovante para o anunciante */
+  /** "m12,m13" -> [ref] (de 1 a 50, sem repetir, todas válidas). */
+  function proofRefs(v) {
+    const refs = [...new Set(String(v ?? '').split(',').map((x) => x.trim()).filter(Boolean))];
+    if (!refs.length) throw fail(400, 'Escolha ao menos uma peça do anunciante.');
+    if (refs.length > 50) throw fail(400, 'No máximo 50 peças por comprovante.');
+    if (refs.some((r) => !parseItemRef(r))) throw fail(400, 'Peça inválida no comprovante.');
+    return refs;
+  }
+  /** O comprovante: as peças, o total, dia a dia e tela a tela (com a unidade e o endereço), no período. */
+  async function proofOf(tenantId, from, to, refs, advertiser = '') {
+    const parsed = refs.map((r) => parseItemRef(r));
+    const where = parsed.map(() => '(p.ref_kind = ? AND p.ref_id = ?)').join(' OR ');
+    const args = [tenantId, from, to, ...parsed.flatMap((p) => [p.refKind, p.refId])];
+    const raw = await db.all(`SELECT p.ref_kind, p.ref_id, p.day, p.device_id, d.name AS device_name, o.name AS office_name, o.address AS office_address, p.plays, p.seconds
+      FROM tvcorp_plays p LEFT JOIN telas_devices d ON d.id = p.device_id AND d.tenant_id = p.tenant_id LEFT JOIN telas_offices o ON o.id = d.office_id AND o.tenant_id = p.tenant_id
+      WHERE p.tenant_id = ? AND p.day >= ? AND p.day <= ? AND (${where})`, args);
+    const names = await namesFor(tenantId, parsed.map((p) => ({ ref_kind: p.refKind, ref_id: p.refId })));
+    const items = new Map(parsed.map((p) => [`${p.refKind}:${p.refId}`, { ref: itemRef(p.refKind, p.refId), kind: p.refKind, name: names.get(`${p.refKind}:${p.refId}`), plays: 0, seconds: 0, devices: new Set() }]));
+    const days = new Map(); const screens = new Map();
+    for (const r of raw) {
+      const n = Number(r.plays); const sec = Number(r.seconds); const dev = Number(r.device_id);
+      const it = items.get(`${r.ref_kind}:${Number(r.ref_id)}`);
+      if (it) { it.plays += n; it.seconds += sec; it.devices.add(dev); }
+      const d = days.get(r.day) || { day: r.day, plays: 0, seconds: 0 }; d.plays += n; d.seconds += sec; days.set(r.day, d);
+      const s = screens.get(dev) || { deviceId: dev, name: r.device_name || `Tela #${dev} (apagada)`, office: r.office_name || '', address: r.office_address || '', plays: 0, seconds: 0, days: new Set() };
+      s.plays += n; s.seconds += sec; s.days.add(r.day); screens.set(dev, s);
+    }
+    const totals = { plays: 0, seconds: 0, devices: screens.size, days: days.size };
+    for (const d of days.values()) { totals.plays += d.plays; totals.seconds += d.seconds; }
+    return {
+      from, to, advertiser, totals,
+      items: [...items.values()].map((x) => ({ ...x, devices: x.devices.size })).sort((a, b) => b.plays - a.plays),
+      days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
+      screens: [...screens.values()].map((x) => ({ ...x, days: x.days.size })).sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name)),
+    };
+  }
+  /** O comprovante pelo link (público): o período do link até hoje (no máximo 400 dias), ou null (link inexistente, vencido, desligado). */
+  async function proofByToken(token) {
+    if (!/^[A-Za-z0-9_-]{20,40}$/.test(String(token || ''))) return null;
+    const r = await db.get('SELECT * FROM tvcorp_proof_links WHERE token = ?', [String(token)]);
+    if (!r || r.revoked_at || Number(r.expires_at) <= now()) return null;
+    const tid = Number(r.tenant_id);
+    if (hasFeature && !(await hasFeature(tid, 'relatorioAnunciante').catch(() => false))) return null;
+    const today = K.localParts(now(), tzOf(await settingsOf(tid))).day;
+    const to = r.day_to && r.day_to < today ? r.day_to : today;
+    let from = r.day_from > to ? to : r.day_from;
+    if (K.daySpan(from, to) >= L.reportDays) from = K.addDays(to, -(L.reportDays - 1));
+    const p = await proofOf(tid, from, to, j(r.items, []), r.advertiser);
+    return { tenantId: tid, proof: { ...p, expiresAt: Number(r.expires_at), aberto: !r.day_to } };
+  }
+
   /* ================================================================ rotas do painel */
   function mountPanel(app, { needs }) {
     const all = (req, res, next) => (req.user?.channels ? res.status(403).json({ error: 'A TV Corporativa pede acesso a todos os canais do cliente.' }) : next());
@@ -1249,35 +1302,47 @@ export function createTvcorp({
       const q = req.query || {};
       const tz = tzOf(await settingsOf(req.tenantId));
       const { from, to } = K.cleanPeriod(q, K.localParts(now(), tz).day);
-      const refs = [...new Set(String(q.items ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
-      if (!refs.length) throw fail(400, 'Escolha ao menos uma peça do anunciante.');
-      if (refs.length > 50) throw fail(400, 'No máximo 50 peças por comprovante.');
-      const parsed = refs.map((r) => parseItemRef(r));
-      if (parsed.some((p) => !p)) throw fail(400, 'Peça inválida no comprovante.');
-      const where = parsed.map(() => '(p.ref_kind = ? AND p.ref_id = ?)').join(' OR ');
-      const args = [req.tenantId, from, to, ...parsed.flatMap((p) => [p.refKind, p.refId])];
-      const raw = await db.all(`SELECT p.ref_kind, p.ref_id, p.day, p.device_id, d.name AS device_name, o.name AS office_name, o.address AS office_address, p.plays, p.seconds
-        FROM tvcorp_plays p LEFT JOIN telas_devices d ON d.id = p.device_id AND d.tenant_id = p.tenant_id LEFT JOIN telas_offices o ON o.id = d.office_id AND o.tenant_id = p.tenant_id
-        WHERE p.tenant_id = ? AND p.day >= ? AND p.day <= ? AND (${where})`, args);
-      const names = await namesFor(req.tenantId, parsed.map((p) => ({ ref_kind: p.refKind, ref_id: p.refId })));
-      const items = new Map(parsed.map((p) => [`${p.refKind}:${p.refId}`, { ref: itemRef(p.refKind, p.refId), kind: p.refKind, name: names.get(`${p.refKind}:${p.refId}`), plays: 0, seconds: 0, devices: new Set() }]));
-      const days = new Map(); const screens = new Map();
-      for (const r of raw) {
-        const n = Number(r.plays); const sec = Number(r.seconds); const dev = Number(r.device_id);
-        const it = items.get(`${r.ref_kind}:${Number(r.ref_id)}`);
-        if (it) { it.plays += n; it.seconds += sec; it.devices.add(dev); }
-        const d = days.get(r.day) || { day: r.day, plays: 0, seconds: 0 }; d.plays += n; d.seconds += sec; days.set(r.day, d);
-        const s = screens.get(dev) || { deviceId: dev, name: r.device_name || `Tela #${dev} (apagada)`, office: r.office_name || '', address: r.office_address || '', plays: 0, seconds: 0, days: new Set() };
-        s.plays += n; s.seconds += sec; s.days.add(r.day); screens.set(dev, s);
-      }
-      const totals = { plays: 0, seconds: 0, devices: screens.size, days: days.size };
-      for (const d of days.values()) { totals.plays += d.plays; totals.seconds += d.seconds; }
-      noStore(res).json({
-        from, to, advertiser: line(q.advertiser, 80), totals,
-        items: [...items.values()].map((x) => ({ ...x, devices: x.devices.size })).sort((a, b) => b.plays - a.plays),
-        days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
-        screens: [...screens.values()].map((x) => ({ ...x, days: x.days.size })).sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name)),
-      });
+      noStore(res).json(await proofOf(req.tenantId, from, to, proofRefs(q.items), line(q.advertiser, 80)));
+    }));
+    // o LINK do comprovante (12/12): o anunciante abre sozinho, sem login, e vê sempre a contagem de agora. O período começa
+    // num dia e vai até um dia ou até hoje (to: null); o link vale até expiresAt e pode ser desligado
+    const proofLinkDto = (r) => ({
+      id: Number(r.id), token: r.token, advertiser: r.advertiser, items: j(r.items, []), from: r.day_from, to: r.day_to || null,
+      createdAt: Number(r.created_at), createdBy: r.created_by, expiresAt: Number(r.expires_at), revokedAt: num(r.revoked_at),
+      active: !r.revoked_at && Number(r.expires_at) > now(), path: `/comprovante/${r.token}`,
+    });
+    app.get(`${B}/reports/proof/links`, M, ah(async (req, res) => {
+      const rows = await db.all('SELECT * FROM tvcorp_proof_links WHERE tenant_id = ? ORDER BY id DESC LIMIT 200', [req.tenantId]);
+      noStore(res).json({ links: rows.map(proofLinkDto) });
+    }));
+    app.post(`${B}/reports/proof/links`, M, ah(async (req, res) => {
+      const b = req.body || {};
+      const refs = proofRefs(Array.isArray(b.items) ? b.items.join(',') : b.items);
+      const advertiser = line(b.advertiser, 80);
+      if (!advertiser) throw fail(400, 'Escreva o nome do anunciante: ele aparece no comprovante.');
+      const tz = tzOf(await settingsOf(req.tenantId));
+      const today = K.localParts(now(), tz).day;
+      const from = K.cleanDay(b.from, 'De') || today;
+      const to = b.to == null || b.to === '' ? null : K.cleanDay(b.to, 'Até');
+      if (to && to < from) throw fail(400, 'O período termina antes de começar.');
+      if (to && K.daySpan(from, to) >= L.reportDays) throw fail(400, `Período de no máximo ${L.reportDays} dias.`);
+      const days = Math.round(Number(b.days ?? 90));
+      if (!Number.isInteger(days) || days < 1 || days > 400) throw fail(400, 'O link vale de 1 a 400 dias.');
+      const n = Number((await db.get('SELECT COUNT(*) AS n FROM tvcorp_proof_links WHERE tenant_id = ? AND revoked_at IS NULL AND expires_at > ?', [req.tenantId, now()])).n);
+      if (n >= 200) throw fail(400, 'No máximo 200 links ativos: desligue os que não usa mais.');
+      const token = randomBytes(18).toString('base64url');
+      const newId = Number(await db.insert(`INSERT INTO tvcorp_proof_links (tenant_id, token, advertiser, items, day_from, day_to, created_at, created_by, expires_at)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`, [req.tenantId, token, advertiser, JSON.stringify(refs), from, to, now(), who(req), now() + days * 86_400_000]));
+      res.locals.audit = `comprovante: link criado para "${advertiser}" (${refs.length} peça(s), ${days} dias)`;
+      const row = await db.get('SELECT * FROM tvcorp_proof_links WHERE id = ? AND tenant_id = ?', [newId, req.tenantId]);
+      noStore(res).status(201).json(proofLinkDto(row));
+    }));
+    app.delete(`${B}/reports/proof/links/:id`, M, ah(async (req, res) => {
+      const row = await db.get('SELECT * FROM tvcorp_proof_links WHERE id = ? AND tenant_id = ?', [idOf(req.params.id), req.tenantId]);
+      if (!row) throw fail(404, 'Link não encontrado.');
+      if (!row.revoked_at) await db.run('UPDATE tvcorp_proof_links SET revoked_at = ? WHERE id = ? AND tenant_id = ?', [now(), row.id, req.tenantId]);
+      res.locals.audit = `comprovante: link de "${row.advertiser}" desligado`;
+      noStore(res).json({ ok: true });
     }));
     app.get(`${B}/reports/hours`, M, ah(async (req, res) => {
       const q = req.query || {};
@@ -1476,14 +1541,28 @@ export function createTvcorp({
     }));
   }
 
+  // o comprovante pelo link: a página /comprovante/<token> (server/index.js) lê daqui. Sem cache, fora das buscas
+  function mountComprovante(app) {
+    const freio = createLimiter({ windowMs: 60_000, max: 60, maxKeys: 50_000, now });
+    app.get('/api/comprovante/:token', ah(async (req, res) => {
+      noStore(res).set({ 'X-Robots-Tag': 'noindex, nofollow', 'Referrer-Policy': 'no-referrer' });
+      if (!freio.hit(String(ipOf(req) || ''))) return res.status(429).json({ error: 'Muitos pedidos deste endereço. Aguarde um minuto.' });
+      const r = await proofByToken(req.params.token);
+      if (!r) return res.status(404).json({ error: 'Este comprovante não existe, venceu ou foi desligado. Peça um link novo a quem mandou.' });
+      const marca = marcaOf ? await Promise.resolve(marcaOf(r.tenantId)).catch(() => null) : null;
+      res.json({ ...r.proof, marca: marca ? { nome: marca.nome || '', logo: marca.logo || null } : null, agora: now() });
+    }));
+  }
+
   function mount(app, { needs }) {
     mountPanel(app, { needs });
     mountApi(app);
     mountDemoPublica(app);
+    mountComprovante(app);
   }
 
   return {
-    mount, mountPanel, mountOffice, mountApi,
+    mount, mountPanel, mountOffice, mountApi, mountComprovante, proofOf, proofByToken,
     /** A demonstração de uma conta (os layouts com o conteúdo, sem dados da conta): o par de links dos parceiros comerciais. */
     demoPublica,
     signageFor, recordPlays, summary, decide, prune, dropOffice, forgetData,
