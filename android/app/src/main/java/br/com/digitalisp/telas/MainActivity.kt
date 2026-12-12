@@ -457,6 +457,10 @@ class MainActivity : Activity(), Engine.Ui {
 
     /** DIGITAL ISP: o vídeo ao vivo do YouTube na zona de vídeo (a página do servidor numa WebView, por cima do player). */
     private var ytView: android.webkit.WebView? = null
+    private var ytPage: String? = null // o endereço do vídeo do YouTube que o ytView toca
+    // na troca de layout o mesmo vídeo segue do ponto em que estava: o WebView sai do layout velho e entra no novo (11/12)
+    private var ytSpare: android.webkit.WebView? = null
+    private var ytSparePage: String? = null
 
     // ------------------------------------------------------------------ ciclo de vida
 
@@ -819,9 +823,12 @@ class MainActivity : Activity(), Engine.Ui {
         val ins = Overscan.insets(sw, sh, Engine.store.overscanPct)
         insets = ins
 
+        ytView?.let { wv -> (wv.parent as? ViewGroup)?.removeView(wv); ytSpare = wv; ytSparePage = ytPage }
         compHost.removeAllViews()
-        ytView?.let { try { it.destroy() } catch (_: Throwable) { } }
         ytView = null
+        ytPage = null
+        // o layout novo não usou o vídeo guardado (outro vídeo ou sem zona de vídeo): fecha depois da montagem
+        handler.post { ytSpare?.let { try { it.destroy() } catch (_: Throwable) { } }; ytSpare = null; ytSparePage = null }
         ticker = null
         clockView = null
         dateView = null
@@ -1065,6 +1072,14 @@ class MainActivity : Activity(), Engine.Ui {
     /** A WebView com a página do YouTube, ocupando a moldura do vídeo (16:9). Sem WebView no aparelho, fica o player. */
     @android.annotation.SuppressLint("SetJavaScriptEnabled")
     private fun buildYoutube(frame: VideoFrame, page: String, c: TelaConfig) {
+        // o mesmo vídeo do layout anterior: o mesmo WebView, sem recarregar (o vídeo não volta ao começo)
+        ytSpare?.takeIf { ytSparePage == page }?.let { wv ->
+            ytSpare = null; ytSparePage = null
+            frame.addView(wv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
+            ytView = wv; ytPage = page
+            youtubeVolume()
+            return
+        }
         val wv = try {
             android.webkit.WebView(this).apply {
                 settings.javaScriptEnabled = true
@@ -1085,6 +1100,7 @@ class MainActivity : Activity(), Engine.Ui {
         frame.addView(wv, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT))
         wv.loadUrl(page + (if (page.contains("?")) "&" else "?") + "vol=" + vol + "&mute=" + (if (mudo) 1 else 0) + youtubeCaptionsQuery())
         ytView = wv
+        ytPage = page
     }
 
     /** O volume do YouTube: o da tela, 10% na chamada da senha e no alerta; mudo como a tela. */

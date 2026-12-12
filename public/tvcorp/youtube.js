@@ -46,6 +46,27 @@
   window.telasLegenda = function (on, lang) { cc = !!on; semLegenda = !on; ccLang = LANG.test(lang || '') ? lang : null; legendaLogo(); };
   window.addEventListener('message', function (e) { var d = e.data; if (d && typeof d === 'object' && 'telasVolume' in d) window.telasVolume(d.telasVolume, d.mudo); });
   window.addEventListener('message', function (e) { var d = e.data; if (d && typeof d === 'object' && 'telasLegenda' in d) window.telasLegenda(d.telasLegenda, d.lang); });
+  // o PONTO do vídeo: na troca de layout a página abre de novo; o vídeo gravado segue de onde estava (11/12, dono). A cada 2 s
+  // o ponto fica no aparelho (localStorage, por vídeo); na volta, se ele foi gravado há pouco, o player pula para lá. A
+  // transmissão ao vivo não: ela já entra no agora.
+  var CHAVE = v ? 'telas-yt-ponto-' + v : null;
+  var PONTO_VALE_MS = 10 * 60000; // depois de 10 min parado, recomeça
+  var retomou = false;
+  function lerPonto() {
+    try { var o = JSON.parse(localStorage.getItem(CHAVE) || 'null'); return o && o.t > 0 && Date.now() - o.em < PONTO_VALE_MS ? o.t : 0; } catch (e) { return 0; }
+  }
+  function aoVivo() { try { var d = player.getVideoData && player.getVideoData(); return !!(d && d.isLive); } catch (e) { return false; } }
+  function retomar() {
+    if (retomou || !CHAVE || !player || !player.seekTo) return;
+    retomou = true;
+    if (aoVivo()) return;
+    var t = lerPonto();
+    if (t > 1) { try { player.seekTo(t, true); } catch (e) { /* nada */ } }
+  }
+  if (CHAVE) setInterval(function () {
+    if (!retomou || !player || !player.getCurrentTime || aoVivo()) return;
+    try { if (player.getPlayerState() === 1) localStorage.setItem(CHAVE, JSON.stringify({ t: player.getCurrentTime(), em: Date.now() })); } catch (e) { /* sem espaço ou sem permissão */ }
+  }, 2000);
   function deNovo(ms) { clearTimeout(tentativa); tentativa = setTimeout(function () { location.reload(); }, ms); }
   if (!v && !c) { avisar('Link do YouTube inválido.'); return; }
   window.onYouTubeIframeAPIReady = function () {
@@ -58,8 +79,8 @@
         onReady: function (e) { avisar(''); aplicarVolume(); try { e.target.playVideo(); } catch (x) { /* nada */ } },
         onApiChange: function () { if (cc || semLegenda) aplicarLegenda(); }, // o módulo da legenda carregou
         onStateChange: function (e) {
-          if (e.data === 1) { avisar(''); if (cc || semLegenda) legendaLogo(); } // tocando: a lista de legendas já pode vir
-          if (e.data === 0) { try { e.target.playVideo(); } catch (x) { deNovo(5000); } } // acabou: de novo (o vídeo gravado vira laço)
+          if (e.data === 1) { avisar(''); retomar(); if (cc || semLegenda) legendaLogo(); } // tocando: a lista de legendas já pode vir
+          if (e.data === 0) { try { if (CHAVE) localStorage.removeItem(CHAVE); } catch (x) { /* nada */ } try { e.target.playVideo(); } catch (x) { deNovo(5000); } } // acabou: de novo (o vídeo gravado vira laço)
         },
         onError: function (e) {
           // 100: não existe ou é privado; 101/150: o dono não deixa tocar fora do YouTube; 2/5: link ou player
