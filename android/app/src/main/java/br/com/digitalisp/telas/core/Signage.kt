@@ -450,7 +450,7 @@ object Signage {
         val m = ISO.matchEntire(s.trim()) ?: return 0L
         val g = m.groupValues
         val zone = when {
-            g[7].isEmpty() -> TimeZone.getTimeZone(tz)
+            g[7].isEmpty() -> Fusos.of(tz)
             g[7] == "Z" -> TimeZone.getTimeZone("UTC")
             else -> TimeZone.getTimeZone("GMT" + g[7].let { if (it.contains(':')) it else it.substring(0, 3) + ":" + it.substring(3) })
         }
@@ -815,7 +815,7 @@ object Signage {
     // ------------------------------------------------------------------ hora e escolha do bloco
 
     fun local(nowMs: Long, tz: String): SignageLocal {
-        val zone = TimeZone.getTimeZone(tz)
+        val zone = Fusos.of(tz)
         val c = Calendar.getInstance(zone, Locale.ROOT).apply { timeInMillis = nowMs }
         val dow = c.get(Calendar.DAY_OF_WEEK) - 1
         val minute = c.get(Calendar.HOUR_OF_DAY) * 60 + c.get(Calendar.MINUTE)
@@ -949,7 +949,7 @@ object Signage {
 
     /** Hora "HH:mm" no fuso pedido. */
     fun hhmm(nowMs: Long, tz: String): String {
-        val c = Calendar.getInstance(TimeZone.getTimeZone(tz), Locale.ROOT).apply { timeInMillis = nowMs }
+        val c = Calendar.getInstance(Fusos.of(tz), Locale.ROOT).apply { timeInMillis = nowMs }
         return String.format(Locale.ROOT, "%02d:%02d", c.get(Calendar.HOUR_OF_DAY), c.get(Calendar.MINUTE))
     }
 }

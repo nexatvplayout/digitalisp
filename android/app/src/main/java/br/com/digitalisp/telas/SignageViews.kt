@@ -1,5 +1,6 @@
 package br.com.digitalisp.telas
 
+import br.com.digitalisp.telas.core.Fusos
 import android.content.Context
 import android.graphics.Bitmap
 import android.graphics.Canvas
@@ -761,7 +762,7 @@ class SignItemView(
     /** Relógio de ponteiros (gadget `clock` com `face: analog`), no fuso do gadget, com a data embaixo. */
     private fun analogClock(r: RectF) {
         val f = item.clockFace!!
-        val tz = TimeZone.getTimeZone(f.tz ?: env.tz)
+        val tz = Fusos.of(f.tz ?: env.tz)
         val fmt = SimpleDateFormat("EEEE, d 'de' MMMM", ptBr).apply { timeZone = tz }
         dynamic = { c ->
             var top = r.top
@@ -1154,7 +1155,7 @@ class SignItemView(
     }
 
     private fun dateTime(ms: Long): String {
-        val f = SimpleDateFormat("d 'de' MMMM 'às' HH:mm", ptBr).apply { timeZone = TimeZone.getTimeZone(env.tz) }
+        val f = SimpleDateFormat("d 'de' MMMM 'às' HH:mm", ptBr).apply { timeZone = Fusos.of(env.tz) }
         return f.format(Date(ms)).replace(" às 00:00", "")
     }
 
@@ -1578,7 +1579,7 @@ class SignItemView(
     }
 
     private fun clock(r: RectF) {
-        val fmt = SimpleDateFormat("EEEE, d 'de' MMMM", ptBr).apply { timeZone = TimeZone.getTimeZone(env.tz) }
+        val fmt = SimpleDateFormat("EEEE, d 'de' MMMM", ptBr).apply { timeZone = Fusos.of(env.tz) }
         dynamic = { c ->
             val ok = env.clockOk()
             val now = env.now()

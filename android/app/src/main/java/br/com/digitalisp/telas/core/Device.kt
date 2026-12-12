@@ -21,11 +21,11 @@ object ClockCheck {
 
     fun wrong(deviceNowMs: Long): Boolean = deviceNowMs < FLOOR_MS
 
-    fun date(ms: Long, zone: TimeZone = TimeZone.getDefault()): String =
+    fun date(ms: Long, zone: TimeZone = Fusos.aparelho()): String =
         SimpleDateFormat("dd/MM/yyyy HH:mm", Locale("pt", "BR")).apply { timeZone = zone }.format(Date(ms))
 
     /** A frase para a tela. */
-    fun message(deviceNowMs: Long, zone: TimeZone = TimeZone.getDefault()): String =
+    fun message(deviceNowMs: Long, zone: TimeZone = Fusos.aparelho()): String =
         "A data deste aparelho está errada (${date(deviceNowMs, zone)}). Com a data errada o endereço seguro (https) não abre. " +
             "Acerte a data e a hora nas configurações do Android, ou ligue a hora automática pela rede."
 

@@ -1,5 +1,6 @@
 package br.com.digitalisp.telas
 
+import br.com.digitalisp.telas.core.Fusos
 import android.app.Activity
 import android.content.Context
 import android.content.Intent
@@ -117,8 +118,8 @@ class MainActivity : Activity(), Engine.Ui {
 
     private val handler = Handler(Looper.getMainLooper())
     private val ptBr = Locale("pt", "BR")
-    private val hourFmt = SimpleDateFormat("HH:mm", ptBr)
-    private val dateFmt = SimpleDateFormat("EEEE, d 'de' MMMM", ptBr)
+    private val hourFmt = SimpleDateFormat("HH:mm", ptBr).apply { timeZone = Fusos.aparelho() }
+    private val dateFmt = SimpleDateFormat("EEEE, d 'de' MMMM", ptBr).apply { timeZone = Fusos.aparelho() }
 
     private lateinit var root: FrameLayout
     private lateinit var stage: FrameLayout
@@ -1378,7 +1379,7 @@ class MainActivity : Activity(), Engine.Ui {
 
     /** Segundos desde a meia-noite no relógio do aparelho (sem correção): o ritmo é o mesmo em todas as telas do prédio. */
     private fun localSecOfDay(): Int {
-        val cal = Calendar.getInstance()
+        val cal = Calendar.getInstance(Fusos.aparelho())
         return cal.get(Calendar.HOUR_OF_DAY) * 3600 + cal.get(Calendar.MINUTE) * 60 + cal.get(Calendar.SECOND)
     }
 
@@ -2248,6 +2249,9 @@ class MainActivity : Activity(), Engine.Ui {
             !scheduleOn -> "idle"
             isPlaying && wd.source == Source.OFFLINE -> "offline-content"
             isPlaying -> "playing"
+            // sem vídeo para tocar, a tela no ar é o layout (fotos, quadros) ou o YouTube da WebView: no ar, não "sem
+            // imagem" (11/12: o painel mostrava "Ligada, sem imagem" com o layout passando)
+            c.stream.youtube != null || (signage != null && !wd.hasMain && !wd.hasBackup && !wd.hasOffline) -> "playing"
             player.isBuffering -> "buffering"
             else -> "error"
         }
@@ -2282,7 +2286,7 @@ class MainActivity : Activity(), Engine.Ui {
         }
     }
 
-    private fun nowCal(): Calendar = Calendar.getInstance().apply { timeInMillis = Engine.now() }
+    private fun nowCal(): Calendar = Calendar.getInstance(Fusos.aparelho()).apply { timeInMillis = Engine.now() }
 
     private fun isOnNow(c: TelaConfig): Boolean {
         val cal = nowCal()
@@ -2502,7 +2506,7 @@ class MainActivity : Activity(), Engine.Ui {
     fun diagnostics(): List<Pair<String?, String?>> {
         val store = Engine.store
         val c = Engine.config
-        val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", ptBr)
+        val fmt = SimpleDateFormat("dd/MM/yyyy HH:mm:ss", ptBr).apply { timeZone = Fusos.aparelho() }
         val out = ArrayList<Pair<String?, String?>>()
         fun sec(t: String) = out.add(null to t)
         fun line(k: String, v: String?) = out.add(k to v)

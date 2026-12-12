@@ -225,7 +225,7 @@ object QueueReducer {
         return (fresh + older).take(MAX_LAST)
     }
 
-    private fun dayOf(ms: Long): Long = Math.floorDiv(ms + java.util.TimeZone.getDefault().getOffset(ms), 86_400_000L)
+    private fun dayOf(ms: Long): Long = Math.floorDiv(ms + Fusos.aparelho().getOffset(ms), 86_400_000L)
 
     fun highlighted(s: QueueState, now: Long): Boolean = s.current != null && now < s.highlightUntil
 

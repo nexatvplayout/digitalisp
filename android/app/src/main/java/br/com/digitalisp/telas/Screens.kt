@@ -1,5 +1,6 @@
 package br.com.digitalisp.telas
 
+import br.com.digitalisp.telas.core.Fusos
 import android.graphics.Color
 import android.os.Build
 import android.view.Gravity
@@ -478,7 +479,7 @@ class SettingsScreen(act: MainActivity) : Screen(act) {
     private val info = Ui.label(act, "", 16f, Color.WHITE)
     private val note = Ui.label(act, "", 16f, 0xFFFFD166.toInt())
     private val close = Ui.button(act, "Voltar ao canal") { act.closeScreen() }
-    private val fmt = SimpleDateFormat("dd/MM HH:mm:ss", Locale("pt", "BR"))
+    private val fmt = SimpleDateFormat("dd/MM HH:mm:ss", Locale("pt", "BR")).apply { timeZone = Fusos.aparelho() }
 
     // O que só muda com uma ação fora desta tela (consultas ao Android, que custam): lido ao abrir e a cada 10 s, e não a
     // cada segundo, para as setas responderem na hora numa TV box fraca (22/11).

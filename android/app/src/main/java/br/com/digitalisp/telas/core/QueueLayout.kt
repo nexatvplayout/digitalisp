@@ -118,7 +118,7 @@ enum class QueueLayout(val key: String, val video: Boolean, val ticker: Boolean)
         }
 
         /** "14:32" da hora da chamada (epoch ms) no fuso do aparelho; 0 = "". */
-        fun hhmm(at: Long, zone: java.util.TimeZone = java.util.TimeZone.getDefault()): String {
+        fun hhmm(at: Long, zone: java.util.TimeZone = Fusos.aparelho()): String {
             if (at <= 0L) return ""
             val cal = java.util.Calendar.getInstance(zone).apply { timeInMillis = at }
             return "%02d:%02d".format(cal.get(java.util.Calendar.HOUR_OF_DAY), cal.get(java.util.Calendar.MINUTE))
