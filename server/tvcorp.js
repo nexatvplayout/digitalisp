@@ -1242,6 +1242,43 @@ export function createTvcorp({
       }
       noStore(res).json({ from, to, by, rows });
     }));
+    // DIGITAL ISP (11/12): o comprovante de exibição para o anunciante (módulo relatorioAnunciante; a guarda do plano está
+    // em public/shared/funcionalidades.js, routes). Só os itens escolhidos (as peças de um anunciante), no período: o total,
+    // dia a dia e tela a tela (com a unidade e o endereço), contados pela própria tela, mesmo sem internet.
+    app.get(`${B}/reports/proof`, M, ah(async (req, res) => {
+      const q = req.query || {};
+      const tz = tzOf(await settingsOf(req.tenantId));
+      const { from, to } = K.cleanPeriod(q, K.localParts(now(), tz).day);
+      const refs = [...new Set(String(q.items ?? '').split(',').map((s) => s.trim()).filter(Boolean))];
+      if (!refs.length) throw fail(400, 'Escolha ao menos uma peça do anunciante.');
+      if (refs.length > 50) throw fail(400, 'No máximo 50 peças por comprovante.');
+      const parsed = refs.map((r) => parseItemRef(r));
+      if (parsed.some((p) => !p)) throw fail(400, 'Peça inválida no comprovante.');
+      const where = parsed.map(() => '(p.ref_kind = ? AND p.ref_id = ?)').join(' OR ');
+      const args = [req.tenantId, from, to, ...parsed.flatMap((p) => [p.refKind, p.refId])];
+      const raw = await db.all(`SELECT p.ref_kind, p.ref_id, p.day, p.device_id, d.name AS device_name, o.name AS office_name, o.address AS office_address, p.plays, p.seconds
+        FROM tvcorp_plays p LEFT JOIN telas_devices d ON d.id = p.device_id AND d.tenant_id = p.tenant_id LEFT JOIN telas_offices o ON o.id = d.office_id AND o.tenant_id = p.tenant_id
+        WHERE p.tenant_id = ? AND p.day >= ? AND p.day <= ? AND (${where})`, args);
+      const names = await namesFor(req.tenantId, parsed.map((p) => ({ ref_kind: p.refKind, ref_id: p.refId })));
+      const items = new Map(parsed.map((p) => [`${p.refKind}:${p.refId}`, { ref: itemRef(p.refKind, p.refId), kind: p.refKind, name: names.get(`${p.refKind}:${p.refId}`), plays: 0, seconds: 0, devices: new Set() }]));
+      const days = new Map(); const screens = new Map();
+      for (const r of raw) {
+        const n = Number(r.plays); const sec = Number(r.seconds); const dev = Number(r.device_id);
+        const it = items.get(`${r.ref_kind}:${Number(r.ref_id)}`);
+        if (it) { it.plays += n; it.seconds += sec; it.devices.add(dev); }
+        const d = days.get(r.day) || { day: r.day, plays: 0, seconds: 0 }; d.plays += n; d.seconds += sec; days.set(r.day, d);
+        const s = screens.get(dev) || { deviceId: dev, name: r.device_name || `Tela #${dev} (apagada)`, office: r.office_name || '', address: r.office_address || '', plays: 0, seconds: 0, days: new Set() };
+        s.plays += n; s.seconds += sec; s.days.add(r.day); screens.set(dev, s);
+      }
+      const totals = { plays: 0, seconds: 0, devices: screens.size, days: days.size };
+      for (const d of days.values()) { totals.plays += d.plays; totals.seconds += d.seconds; }
+      noStore(res).json({
+        from, to, advertiser: line(q.advertiser, 80), totals,
+        items: [...items.values()].map((x) => ({ ...x, devices: x.devices.size })).sort((a, b) => b.plays - a.plays),
+        days: [...days.values()].sort((a, b) => a.day.localeCompare(b.day)),
+        screens: [...screens.values()].map((x) => ({ ...x, days: x.days.size })).sort((a, b) => b.plays - a.plays || a.name.localeCompare(b.name)),
+      });
+    }));
     app.get(`${B}/reports/hours`, M, ah(async (req, res) => {
       const q = req.query || {};
       const tz = tzOf(await settingsOf(req.tenantId));

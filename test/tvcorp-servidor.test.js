@@ -364,6 +364,21 @@ async function roteiro(db, label) {
     assert.equal((await call('GET', '/api/tvcorp/reports/plays?by=mes')).status, 400);
     assert.equal((await call('GET', '/api/tvcorp/reports/plays?from=2020-01-01&to=2026-01-01')).status, 400);
     assert.deepEqual((await ok('GET', '/api/tvcorp/reports/plays', { tenant: 2 })).rows, [], 'outro cliente não vê');
+    // o comprovante para o anunciante (11/12): só as peças escolhidas; total, dia a dia e tela a tela
+    const proof = await ok('GET', `/api/tvcorp/reports/proof?from=${day}&to=${day}&items=m${img.id},m${slide.id}&advertiser=${encodeURIComponent('Farmácia Bem Estar')}`);
+    assert.equal(proof.advertiser, 'Farmácia Bem Estar');
+    assert.deepEqual(proof.totals, { plays: 8, seconds: 84, devices: 1, days: 1 }, 'os aniversariantes ficam de fora');
+    assert.deepEqual(proof.items.map((r) => [r.ref, r.name, r.plays, r.devices]), [[`m${img.id}`, 'Campanha de vacinação', 6, 1], [`m${slide.id}`, 'Férias de fim de ano', 2, 1]]);
+    assert.deepEqual(proof.days, [{ day, plays: 8, seconds: 84 }]);
+    assert.deepEqual(proof.screens.map((r) => [r.name, r.office, r.plays, r.days]), [['TV do refeitório', 'Fábrica Jundiaí', 8, 1]]);
+    const proofOne = await ok('GET', `/api/tvcorp/reports/proof?items=m${slide.id}`);
+    assert.equal(proofOne.totals.plays, 2); assert.equal(proofOne.advertiser, '');
+    const proofNone = await ok('GET', '/api/tvcorp/reports/proof?items=m999999');
+    assert.deepEqual([proofNone.totals.plays, proofNone.items[0].plays, proofNone.screens.length], [0, 0, 0], 'peça sem exibição: zerada, não some');
+    assert.equal((await call('GET', '/api/tvcorp/reports/proof')).status, 400, 'sem peça');
+    assert.equal((await call('GET', '/api/tvcorp/reports/proof?items=xyz')).status, 400, 'peça inválida');
+    assert.equal((await call('GET', `/api/tvcorp/reports/proof?items=${Array.from({ length: 51 }, (_, i) => `m${i + 1}`).join(',')}`)).status, 400, 'no máximo 50');
+    assert.equal((await ok('GET', `/api/tvcorp/reports/proof?items=m${img.id}`, { tenant: 2 })).totals.plays, 0, 'outro cliente não vê');
     const hours = await ok('GET', '/api/tvcorp/reports/hours');
     assert.equal(hours.total, 60); assert.equal(hours.rows[0].name, 'TV do refeitório');
     assert.match((await call('GET', '/api/tvcorp/reports/hours?format=csv')).data, /TV do refeitório;Fábrica Jundiaí;1;60;0 h 01 min/);

@@ -3,10 +3,14 @@
 // telas (7 e 30 dias). CSV para planilha e Imprimir (o navegador salva em PDF). O vídeo do canal não entra aqui: a
 // audiência do canal fica nos relatórios do canal.
 // Rotas: GET /api/tvcorp/reports/plays?from=&to=&by=&format=csv, GET /api/tvcorp/reports/hours, GET /api/tvcorp/rede/availability.
-import { el, guard, tapi, tdownload, put, f, opt, table, label, note, empty, btn, btns, D, isoDay, dayText, pct, officeOf } from './tvcorp-base.js';
+import { T, el, guard, tapi, tdownload, put, f, opt, table, label, note, empty, btn, btns, D, isoDay, dayText, pct, officeOf } from './tvcorp-base.js';
 import { hoursText } from './tvcorp-catalogo.js';
+import { state } from '../lib.js';
+import { BY_KEY } from '../../shared/funcionalidades.js';
 
-const V = { from: null, to: null, by: 'item', sec: 'exibicao' };
+const V = { from: null, to: null, by: 'item', sec: 'exibicao', advertiser: '', picked: new Set() };
+/** O plano tem o comprovante para o anunciante? Sem a lista do plano (servidor antigo, dados de exemplo): tem. */
+const hasProof = () => T.demo || !state.me?.planFeatures || Boolean(state.me.planFeatures.relatorioAnunciante);
 const BY = [['item', 'Por item'], ['device', 'Por tela'], ['office', 'Por unidade']];
 const KIND = { media: 'Imagem ou slide', posts: 'Comunicados em vigor', card: 'Cartão', image: 'Imagem', slide: 'Slide', post: 'Comunicado', kpi: 'Indicador', birthdays: 'Aniversariantes', news: 'Notícias', quotes: 'Cotações', widget: 'Widget', menu: 'Cardápio' };
 const print = () => { document.body.classList.add('tc-printing-report'); window.print(); setTimeout(() => document.body.classList.remove('tc-printing-report'), 500); };
@@ -37,6 +41,8 @@ export default async function paintRelatorios(box, ctx) {
       put(out, el('h3', { text: `Horas em exibição · ${dayText(V.from)} a ${dayText(V.to)}` }),
         rows.length ? table(['Tela', 'Unidade', 'Horas em exibição', 'Dias com sinal'], rows.map((x) => el('tr', {}, el('td', { text: x.name || x.device || `#${x.deviceId}` }), el('td', { text: x.office || officeOf(x.officeId)?.name || '—' }), el('td', { text: hoursText(x.seconds) }), el('td', { text: String(x.days ?? '—') }))))
           : empty('Sem horas registradas neste período.'));
+    } else if (V.sec === 'anunciante') {
+      await paintProof(out);
     } else {
       const r = await tapi('/api/tvcorp/rede/availability');
       const byId = new Map((r.devices || []).map((x) => [x.id, x]));
@@ -49,10 +55,65 @@ export default async function paintRelatorios(box, ctx) {
   const csv = guard(async () => { read(); await tdownload(V.sec === 'horas' ? `/api/tvcorp/reports/hours?${q()}&format=csv` : `/api/tvcorp/reports/plays?${q()}&by=${V.by}&format=csv`, `${V.sec === 'horas' ? 'horas-em-exibicao' : 'relatorio-de-exibicao'}-${V.from}-a-${V.to}.csv`); });
   const seg = (id, text) => el('button', { class: `btn small${V.sec === id ? ' primary' : ''}`, type: 'button', 'aria-pressed': String(V.sec === id), onclick: () => { V.sec = id; paintRelatorios(box, ctx); } }, text);
   put(box,
-    el('div', { class: 'pf-btns left tc-seg' }, seg('exibicao', 'Relatório de exibição'), seg('horas', 'Horas em exibição'), seg('disponibilidade', 'Disponibilidade das telas')),
+    el('div', { class: 'pf-btns left tc-seg' }, seg('exibicao', 'Relatório de exibição'), seg('horas', 'Horas em exibição'), seg('disponibilidade', 'Disponibilidade das telas'), seg('anunciante', 'Comprovante para o anunciante')),
     V.sec === 'disponibilidade' ? null : el('div', { class: 'pf-bar' }, f('De', from), f('Até', to), V.sec === 'exibicao' ? f('Agrupar', by) : null,
-      btn('Ver', show, 'primary'), btn('Baixar CSV', csv), btn('Imprimir ou salvar em PDF', print)),
+      btn('Ver', show, 'primary'), V.sec === 'anunciante' ? null : btn('Baixar CSV', csv), V.sec === 'anunciante' ? null : btn('Imprimir ou salvar em PDF', print)),
     V.sec === 'disponibilidade' ? btns(btn('Imprimir ou salvar em PDF', print)) : null,
     out);
   await show();
+}
+
+/* ------------------------------------------------------------------ o comprovante para o anunciante (11/12) */
+// A revenda (ou o cliente que vende espaço nas telas) escolhe as peças de um anunciante e o período; sai uma página com a
+// marca dela: o total, dia a dia e tela a tela (unidade e endereço), contado pela própria tela, mesmo sem internet. Imprimir
+// salva em PDF. Rota: GET /api/tvcorp/reports/proof?from=&to=&items=m12,m13&advertiser= (módulo relatorioAnunciante).
+const q2 = () => `from=${encodeURIComponent(V.from)}&to=${encodeURIComponent(V.to)}`;
+async function paintProof(out) {
+  if (!hasProof()) {
+    const m = BY_KEY.relatorioAnunciante;
+    put(out, el('div', { class: 'card pf-empty tc-off' }, el('h3', { text: `${m?.label || 'Relatório para anunciante'}: não incluído no seu plano` }),
+      note(m?.desc || '', 'dim'), note('Para liberar, peça o módulo "Relatório para anunciante" no seu plano.', 'dim')));
+    return;
+  }
+  // as peças que passaram no período (as mais vistas primeiro); as marcadas continuam marcadas ao trocar o período
+  const r = await tapi(`/api/tvcorp/reports/plays?${q2()}&by=item`);
+  const rows = (r.rows || []).map((x) => ({ ref: x.ref || x.key, name: x.name || x.label || x.ref || x.key, plays: x.plays || 0 })).filter((x) => x.ref);
+  const adv = el('input', { type: 'text', value: V.advertiser, maxlength: '80', placeholder: 'Ex.: Farmácia Bem Estar', 'aria-label': 'Anunciante', oninput: (e) => { V.advertiser = e.target.value; } });
+  const doc = el('div', { class: 'tc-report tc-proof' });
+  const boxes = rows.map((x) => el('label', { class: 'tc-proof-pick' }, el('input', { type: 'checkbox', value: x.ref, checked: V.picked.has(x.ref), onchange: (e) => { if (e.target.checked) V.picked.add(x.ref); else V.picked.delete(x.ref); } }),
+    el('span', { text: ` ${x.name} · ${x.plays.toLocaleString('pt-BR')} vezes` })));
+  const gerar = guard(async () => {
+    const items = rows.map((x) => x.ref).filter((k) => V.picked.has(k));
+    if (!items.length) throw new Error('Marque ao menos uma peça do anunciante.');
+    const p = await tapi(`/api/tvcorp/reports/proof?${q2()}&items=${encodeURIComponent(items.join(','))}&advertiser=${encodeURIComponent(V.advertiser.trim())}`);
+    put(doc, ...proofDoc(p));
+  });
+  // o formulário não sai na impressão (.tc-noprint): só o comprovante
+  put(out, el('div', { class: 'tc-noprint' }, el('h3', { text: `Comprovante de exibição · ${dayText(V.from)} a ${dayText(V.to)}` }),
+    note('Marque as peças de um anunciante, escreva o nome dele e gere o comprovante. Ele sai com a sua marca, dia a dia e tela a tela; "Imprimir" salva em PDF para mandar ao anunciante.', 'dim'),
+    rows.length ? el('div', {}, f('Anunciante', adv), el('fieldset', { class: 'tc-proof-list' }, el('legend', { text: 'Peças que passaram no período' }), ...boxes),
+      btns(btn('Gerar comprovante', gerar, 'primary'), btn('Imprimir ou salvar em PDF', print)))
+      : empty('Nada passou neste período (ou as telas ainda não mandaram a contagem).')),
+    doc);
+}
+/** A página do comprovante: a marca de quem emite, o anunciante, o período, os totais e as três tabelas. */
+export function proofDoc(p, { brandName = state.me?.tenant?.name || '', logo = document.querySelector('.side .brand img')?.getAttribute('src') || '', now = new Date() } = {}) {
+  const n = (v) => Number(v || 0).toLocaleString('pt-BR');
+  const t = p.totals || { plays: 0, seconds: 0, devices: 0, days: 0 };
+  const stat = (k, v) => el('div', { class: 'tc-proof-stat' }, el('b', { text: v }), el('span', { class: 'dim small', text: k }));
+  return [
+    el('header', { class: 'tc-proof-head' }, logo ? el('img', { src: logo, alt: brandName, class: 'tc-proof-logo' }) : null,
+      el('div', {}, el('h2', { text: 'Comprovante de exibição' }), brandName ? el('div', { class: 'dim', text: `Emitido por ${brandName}` }) : null)),
+    el('p', {}, p.advertiser ? el('b', { text: `Anunciante: ${p.advertiser}. ` }) : null, `Período: ${dayText(p.from)} a ${dayText(p.to)}.`),
+    el('div', { class: 'tc-proof-stats' }, stat('exibições', n(t.plays)), stat('tempo na tela', hoursText(t.seconds)), stat(t.devices === 1 ? 'tela' : 'telas', n(t.devices)), stat(t.days === 1 ? 'dia com exibição' : 'dias com exibição', n(t.days))),
+    el('h3', { text: 'Peças' }),
+    table(['Peça', 'Exibições', 'Tempo na tela', 'Telas'], (p.items || []).map((x) => el('tr', {}, el('td', { text: x.name || x.ref }), el('td', { text: n(x.plays) }), el('td', { text: hoursText(x.seconds) }), el('td', { text: n(x.devices) })))),
+    el('h3', { text: 'Dia a dia' }),
+    (p.days || []).length ? table(['Dia', 'Exibições', 'Tempo na tela'], p.days.map((x) => el('tr', {}, el('td', { text: dayText(x.day) }), el('td', { text: n(x.plays) }), el('td', { text: hoursText(x.seconds) }))))
+      : empty('Nenhuma exibição destas peças no período.'),
+    el('h3', { text: 'Tela a tela' }),
+    (p.screens || []).length ? table(['Tela', 'Local', 'Exibições', 'Tempo na tela', 'Dias'], p.screens.map((x) => el('tr', {}, el('td', { text: x.name }), el('td', { text: [x.office, x.address].filter(Boolean).join(' · ') || '—' }), el('td', { text: n(x.plays) }), el('td', { text: hoursText(x.seconds) }), el('td', { text: n(x.days) }))))
+      : empty('Nenhuma tela exibiu estas peças no período.'),
+    note(`Contagem feita pela própria tela a cada exibição, guardada mesmo sem internet e enviada ao voltar a conexão. Emitido em ${now.toLocaleString('pt-BR')}.`, 'dim small'),
+  ];
 }

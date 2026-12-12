@@ -148,6 +148,18 @@ export function demoApi(path, { method = 'GET', body } = {}) {
         : [{ key: 'm46', label: 'Horário de fim de ano', kind: 'slide', plays: 412, seconds: 4944, devices: 5 }, { key: 'k1', label: 'Produção do mês', kind: 'kpi', plays: 288, seconds: 2880, devices: 2 }, { key: 'm45', label: 'Campanha de vacinação', kind: 'image', plays: 260, seconds: 2600, devices: 5 }, { key: 'w:birthdays', label: 'Aniversariantes', kind: 'birthdays', plays: 199, seconds: 2388, devices: 5 }];
     return { from: q.get('from'), to: q.get('to'), by, rows };
   }
+  if (p === '/api/tvcorp/reports/proof') {
+    const refs = String(q.get('items') || '').split(',').filter(Boolean);
+    const devs = S.main.devices.slice(0, 3);
+    const days = Array.from({ length: 7 }, (_, i) => ({ day: new Date(t - (6 - i) * DAY).toISOString().slice(0, 10), plays: 52 + i * 3, seconds: (52 + i * 3) * 12 }));
+    const plays = days.reduce((a, d) => a + d.plays, 0);
+    return {
+      from: q.get('from'), to: q.get('to'), advertiser: q.get('advertiser') || '', totals: { plays, seconds: plays * 12, devices: devs.length, days: 7 },
+      items: refs.map((r, i) => ({ ref: r, kind: 'media', name: i ? `Peça ${i + 1}` : 'Campanha de vacinação', plays: Math.round(plays / refs.length), seconds: Math.round(plays / refs.length) * 12, devices: devs.length })),
+      days,
+      screens: devs.map((d, i) => ({ deviceId: d.id, name: d.name, office: S.main.offices.find((o) => o.id === d.officeId)?.name || '', address: '', plays: Math.round(plays / devs.length), seconds: Math.round(plays / devs.length) * 12, days: 7 - i })),
+    };
+  }
   if (p === '/api/tvcorp/reports/hours') return { rows: S.main.devices.map((d, i) => ({ deviceId: d.id, device: d.name, office: S.main.offices.find((o) => o.id === d.officeId)?.name, seconds: [43, 41, 60, 22, 38, 0, 40][i] * 3600, days: 7 })) };
   if (p === '/api/tvcorp/feeds') return { items: S.feeds };
   if (p === '/api/tvcorp/people') return { items: S.people, total: S.people.length };

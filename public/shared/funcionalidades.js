@@ -75,7 +75,7 @@ export const SECTIONS = [
     id: 'revenda', label: 'Revenda e integração',
     menus: [
       { key: 'marcaPropria', label: 'Marca própria', legacy: 'customDomain', desc: 'Logo, cores e domínio da revenda no painel, nos links e na abertura das telas (white-label).' },
-      { key: 'relatorioAnunciante', label: 'Relatório para anunciante', desc: 'A revenda vende espaço nas telas e manda ao anunciante o relatório de exibição em PDF, com a marca dela.' },
+      { key: 'relatorioAnunciante', label: 'Relatório para anunciante', routes: ['GET /api/tvcorp/reports/proof'], desc: 'A revenda vende espaço nas telas e manda ao anunciante o comprovante de exibição em PDF, com a marca dela: as peças dele, dia a dia e tela a tela (Relatórios → Comprovante para o anunciante).' },
       { key: 'avisosWhatsapp', label: 'Avisos por WhatsApp', desc: 'Aviso quando uma tela cai ou volta, para a revenda e, se ela quiser, para o cliente final.' },
       { key: 'api', label: 'API e webhooks', legacy: 'api', desc: 'Publicar mensagens, campanhas, preços e indicadores pelo sistema da empresa; avisos automáticos de tela caiu e voltou.' },
     ],

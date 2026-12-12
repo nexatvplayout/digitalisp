@@ -152,6 +152,7 @@ tr.tc-sel td { background: var(--c-panel-3); }
   body.tc-printing-report * { visibility: hidden; }
   body.tc-printing-report .tc-report, body.tc-printing-report .tc-report * { visibility: visible; color: #000; }
   body.tc-printing-report .tc-report { position: absolute; left: 0; top: 0; width: 100%; }
+  body.tc-printing-report .tc-report .tc-noprint { display: none; }
 }
 
 /* a imagem que veio com a sugestão do celular (aba Celular) */
@@ -393,3 +394,12 @@ dialog.tc-live-cheia .tc-live-palco.port .tvc-previa { width: min(100%, calc((10
 /* o mapa do ponto no cadastro da unidade */
 .tc-un-mapa { height: 280px; margin: 6px 0 10px; }
 .tc-un-mapa[hidden] { display: none; }
+
+/* o comprovante para o anunciante (Relatórios) */
+.tc-proof-list { display: flex; flex-direction: column; gap: 4px; max-height: 320px; overflow: auto; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 12px; margin: 8px 0; }
+.tc-proof-head { display: flex; align-items: center; gap: 16px; margin-top: 16px; }
+.tc-proof-head h2 { margin: 0; }
+.tc-proof-logo { max-height: 56px; max-width: 200px; object-fit: contain; }
+.tc-proof-stats { display: flex; flex-wrap: wrap; gap: 12px; margin: 12px 0; }
+.tc-proof-stat { display: flex; flex-direction: column; border: 1px solid var(--line, #ddd); border-radius: 8px; padding: 8px 14px; min-width: 120px; }
+.tc-proof-stat b { font-size: 1.4em; }
