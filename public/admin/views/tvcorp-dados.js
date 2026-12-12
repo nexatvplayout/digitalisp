@@ -64,7 +64,7 @@ function editFeed(x, reload, kindKey = 'rss') {
       // Instagram (29/11): o token de acesso da conta profissional; o servidor guarda e renova sozinho (nunca volta para o painel)
       const token = el('input', { type: 'password', autocomplete: 'off', maxlength: '600', placeholder: c.hasToken ? 'Token guardado (cole outro para trocar)' : 'Cole o token de acesso' });
       const tokenF = f('Token do Instagram', token, 'No Meta for Developers, crie um app com a "API do Instagram com login do Instagram", ligue a sua conta profissional e gere o token. A tela mostra a foto e a primeira linha da legenda dos últimos posts e o servidor renova o token sozinho.');
-      const sync = () => { const ig = src.value === 'instagram'; tokenF.hidden = !ig; url.closest?.('label') && (url.closest('label').hidden = ig); const own = src.value === 'own' || ig; url.disabled = src.value !== 'own'; credit.disabled = !own; const p = CAT.news.find((y) => y.key === src.value); hint.textContent = p ? `Uso livre com o crédito. Na tela: "Fonte: ${p.credit}".` : ig ? 'Só o Instagram da própria empresa. No crédito, ponha o @ do perfil (ex.: @minhaloja).' : 'Só o RSS da própria empresa (intranet, blog). Portais comerciais de notícia pedem contrato de licença: não cadastre.'; if (p && !name.value) name.value = p.name; };
+      const sync = () => { const ig = src.value === 'instagram'; tokenF.hidden = !ig; url.closest?.('label') && (url.closest('label').hidden = ig); const own = src.value === 'own' || ig; url.disabled = src.value !== 'own'; credit.disabled = !own; const p = CAT.news.find((y) => y.key === src.value); hint.textContent = p ? (p.credit ? `Uso livre com o crédito. Na tela: "Fonte: ${p.credit}".` : 'Conteúdo pronto: texto e foto próprios, livres de direitos. Troca sozinho todo dia (8 novos por dia).') : ig ? 'Só o Instagram da própria empresa. No crédito, ponha o @ do perfil (ex.: @minhaloja).' : 'Só o RSS da própria empresa (intranet, blog). Portais comerciais de notícia pedem contrato de licença: não cadastre.'; if (p && !name.value) name.value = p.name; };
       src.addEventListener('change', sync); sync();
       const each = el('input', { type: 'number', min: '5', max: '120', value: String(c.secondsEach ?? 12) });
       put(box, f('Fonte', src), f('Endereço', url), tokenF, f('Crédito na tela', credit), f('Cada notícia fica na tela (segundos, 5 a 120)', each), hint);
@@ -168,6 +168,8 @@ export default async function paintDados(box, ctx) {
     rows.length ? table(['Fonte', 'Tipo', 'Atualiza', 'Última busca', 'Situação', ''], rows) : empty('Nenhuma fonte ainda. Comece pelas notícias da Agência Brasil ou pelas cotações.'),
     ...list.filter((x) => x.kind === 'rss').map((x) => newsCards(x)),
     label('Fontes de notícias liberadas'),
-    el('ul', { class: 'pf-plain' }, ...CAT.news.map((p) => el('li', { text: `${p.name}: uso livre com o crédito (na tela: "Fonte: ${p.credit}")` }))),
+    el('ul', { class: 'pf-plain' }, ...CAT.news.filter((p) => p.credit).map((p) => el('li', { text: `${p.name}: uso livre com o crédito (na tela: "Fonte: ${p.credit}")` }))),
+    label('Conteúdos do dia (prontos, sem crédito)'),
+    note(`${CAT.news.filter((p) => !p.credit).map((p) => p.name).join(', ')}: textos e fotos próprios, novos todo dia, para a sala de espera não ficar só com propaganda. Em "+ Notícias", escolha um deles como fonte e ponha na playlist.`),
     note('Notícias: só título, fonte, hora e o QR code para a matéria, sempre com o crédito. Esportes, celebridades e horóscopo não entram: falta direito de uso e qualidade de fonte.'));
 }

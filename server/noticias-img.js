@@ -21,7 +21,8 @@ export function sniffImage(b) {
 }
 
 // toJpeg(buf) -> JPEG: a foto em WebP vira JPEG (as TVs mais antigas não desenham WebP; o resto das imagens já é JPEG)
-export function createNewsImages({ dir, fetcher = safeFetch, now = Date.now, toJpeg = null } = {}) {
+// localDir (12/12): as fotos dos conteúdos do dia (image: 'local:<tema>-<n>.jpg'), lidas da pasta do próprio servidor
+export function createNewsImages({ dir, fetcher = safeFetch, now = Date.now, toJpeg = null, localDir = null } = {}) {
   const failed = new Map(); // endereço -> quando falhou (não tenta de novo por 6 h)
   const known = new Map(); // endereço -> { file, sha256, bytes }
   let ready = null;
@@ -38,9 +39,16 @@ export function createNewsImages({ dir, fetcher = safeFetch, now = Date.now, toJ
     const f = failed.get(url);
     if (f && now() - f < NEWS_IMG_LIMITS.failMs) return null;
     try {
-      const r = await fetcher(url, { timeout: NEWS_IMG_LIMITS.timeoutMs, maxBytes: NEWS_IMG_LIMITS.maxBytes, headers: { accept: 'image/jpeg, image/png, image/webp' } });
-      if (r.status >= 400) throw new Error(`HTTP ${r.status}`);
-      let buf = r.body;
+      let buf;
+      const local = /^local:([a-z0-9-]{1,60}\.(?:jpg|png))$/.exec(url);
+      if (url.startsWith('local:')) {
+        if (!local || !localDir) throw new Error('foto local inválida');
+        buf = await fs.readFile(path.join(localDir, local[1]));
+      } else {
+        const r = await fetcher(url, { timeout: NEWS_IMG_LIMITS.timeoutMs, maxBytes: NEWS_IMG_LIMITS.maxBytes, headers: { accept: 'image/jpeg, image/png, image/webp' } });
+        if (r.status >= 400) throw new Error(`HTTP ${r.status}`);
+        buf = r.body;
+      }
       let ext = sniffImage(buf);
       if (!ext) throw new Error('não é JPG, PNG nem WebP');
       if (ext === 'webp' && toJpeg) { buf = await toJpeg(buf); ext = sniffImage(buf); if (ext !== 'jpg') throw new Error('a conversão do WebP falhou'); }
@@ -68,7 +76,7 @@ export function createNewsImages({ dir, fetcher = safeFetch, now = Date.now, toJ
    * Só as com foto vão para o cache da fonte (o banco), na ordem da fonte, até perFeed (15). Olha no máximo 3 × perFeed.
    */
   async function enrich(items) {
-    const list = (Array.isArray(items) ? items : []).filter((i) => /^https?:\/\//i.test(String(i?.image || ''))).slice(0, NEWS_IMG_LIMITS.perFeed * 3).map((i) => ({ ...i }));
+    const list = (Array.isArray(items) ? items : []).filter((i) => /^(?:https?:\/\/|local:)/i.test(String(i?.image || ''))).slice(0, NEWS_IMG_LIMITS.perFeed * 3).map((i) => ({ ...i }));
     let next = 0; let comFoto = 0;
     const worker = async () => {
       while (next < list.length && comFoto < NEWS_IMG_LIMITS.perFeed) { const it = list[next++]; const got = await fetchOne(it.image); if (got) { it.img = got; comFoto += 1; } }

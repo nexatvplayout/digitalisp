@@ -12,6 +12,7 @@
    server/tvcorp-dados.js guarda, segura e serve. */
 import { safeFetch } from './web/net.js';
 import { fail, line, cleanHttpsUrl } from './tvcorp-rh.js';
+import { TEMAS, conteudosDoDia } from './conteudos-dia.js';
 
 export const FEED_KINDS = Object.freeze({ rss: 'Notícias (RSS)', quotes: 'Cotações', weather: 'Clima', traffic: 'Trânsito' });
 export const FEED_LIMITS = Object.freeze({ feeds: 50, name: 60, refreshMin: 15, refreshMax: 1440, items: 15, title: 160, staleMs: 6 * 3600_000, maxBytes: 2 * 1024 * 1024, timeoutMs: 10_000, trafficLines: 10, trafficLine: 120 });
@@ -25,6 +26,8 @@ export const NEWS_CATALOG = Object.freeze([
   { key: 'agencia-senado', name: 'Agência Senado', credit: 'Agência Senado', url: 'https://www12.senado.leg.br/noticias/feed/todasnoticias/RSS' },
   { key: 'agencia-camara', name: 'Agência Câmara', credit: 'Agência Câmara de Notícias', url: 'https://www.camara.leg.br/noticias/rss/ultimas-noticias' },
   { key: 'gov-br', name: 'gov.br', credit: 'gov.br · Governo Federal', url: 'https://www.gov.br/pt-br/noticias/RSS' },
+  // os CONTEÚDOS DO DIA (12/12, server/conteudos-dia.js): texto próprio com foto própria, novo a cada dia; sem crédito na tela
+  ...Object.entries(TEMAS).map(([key, t]) => ({ key, name: t.nome, credit: '', builtin: true })),
 ]);
 const NEWS = new Map(NEWS_CATALOG.map((n) => [n.key, n]));
 
@@ -90,7 +93,7 @@ export function cleanFeed(kind, b, { partial = false, cur = null } = {}) {
 }
 /** O crédito que vai à tela ("Fonte: …"). */
 export function feedCredit(kind, config) {
-  if (kind === 'rss') return config.source === 'own' || config.source === 'instagram' ? (config.credit || (config.source === 'instagram' ? 'Instagram' : 'Comunicação da empresa')) : NEWS.get(config.source)?.credit || 'Notícias';
+  if (kind === 'rss') return config.source === 'own' || config.source === 'instagram' ? (config.credit || (config.source === 'instagram' ? 'Instagram' : 'Comunicação da empresa')) : NEWS.get(config.source)?.builtin ? '' : NEWS.get(config.source)?.credit || 'Notícias';
   if (kind === 'quotes') return QUOTE_PROVIDERS[config.provider] || 'Cotações';
   return '';
 }
@@ -145,6 +148,10 @@ export async function fetchFeed(feed, deps = {}) {
     }).filter((i) => i.image).slice(0, FEED_LIMITS.items);
     if (!items.length) throw fail(502, 'Instagram: nenhum post com foto nesta conta.');
     return { source: feedCredit('rss', config), at: t, items, ...(renewed ? { _token: renewed } : {}) };
+  }
+  if (feed.kind === 'rss' && NEWS.get(config.source)?.builtin) {
+    // os conteúdos do dia: sem busca fora; a foto local entra pelo server/noticias-img.js (image: 'local:<arquivo>')
+    return { source: '', at: t, items: conteudosDoDia(config.source, t) };
   }
   if (feed.kind === 'rss') {
     const url = config.source === 'own' ? config.url : NEWS.get(config.source)?.url;

@@ -228,7 +228,7 @@ const graphicsFiles = (...prefixes) => ({
   list: async () => (await Promise.all(prefixes.map((p) => storage.list('graphics', p)))).flat().map((f) => ({ name: f.name, mtime: f.mtimeMs })),
 });
 
-const newsImages = createNewsImages({ dir: path.join(config.dataDir, 'telas', 'noticias'), toJpeg: (buf) => prepareMediaImage(buf, { ffmpeg: config.ffmpeg, orientation: 'land', fit: 'cover' }).then((o) => o.buf) });
+const newsImages = createNewsImages({ dir: path.join(config.dataDir, 'telas', 'noticias'), localDir: pub('tvcorp/arte/conteudos'), toJpeg: (buf) => prepareMediaImage(buf, { ffmpeg: config.ffmpeg, orientation: 'land', fit: 'cover' }).then((o) => o.buf) });
 setInterval(() => { newsImages.prune().catch(() => {}); }, 3600_000).unref();
 const tvcorpDados = createTvcorpDados({
   forget: (tenantId) => telas?.forget(tenantId), // tirar uma notícia da programação muda o que as telas recebem
