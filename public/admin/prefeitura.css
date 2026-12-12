@@ -237,3 +237,5 @@
 .sn-ped-cfg > summary { cursor: pointer; }
 .sn-ped-pv { display: grid; gap: 10px; }
 @media (max-width: 800px) { .sn-ped-cols { grid-template-columns: 1fr; } .sn-ped { grid-template-columns: auto 1fr; } .sn-ped .pf-btns { grid-column: 1 / -1; } }
+.pf-grid .pf-ig-guia { grid-column: 1 / -1; }
+.pf-ig-guia ol { margin: 6px 0 0; padding-left: 20px; display: grid; gap: 4px; }
