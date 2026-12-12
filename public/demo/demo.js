@@ -66,7 +66,9 @@ async function passo() {
   try {
     try { atual?.parar(); } catch { /* já parou */ }
     palco.classList.toggle('port', v.l.orientation === 'port');
+    // manterVideo: o YouTube segue tocando na troca de layout (o mesmo vídeo não recarrega)
     atual = await montarPalco(palco, v.l, {
+      manterVideo: true,
       itens: v.l.itens || {}, audio: v.l.audio || null, canalUrl: v.l.canal || dados.canal || null,
       theme: dados.theme || { color: '#1d4ed8', mode: 'dark' }, clima: dados.clima || null, ticker: faixa, som: () => som,
       legenda, velocidadeFaixa, tickerFonte: v.l.fonteFaixa || null, simular: v.l.simular ? { senha: v.l.senha || 'A' } : null, // a senha chamando e as cotações oscilando, como numa tela de verdade

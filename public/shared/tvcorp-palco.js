@@ -171,13 +171,70 @@ function simularDados(raiz, { senha = 'A' } = {}) {
   return () => { timers.forEach(clearTimeout); clearInterval(iv); };
 }
 
+/* ------------------------------------------------------------------ o YouTube contínuo na troca de layout (12/12, dono) */
+// O iframe do YouTube não pode mudar de lugar no DOM (mudar de pai recarrega a página dele: o vídeo parava e voltava). Ele fica
+// numa CAMADA própria do palco, por cima do desenho, posta sobre a zona de vídeo; na troca de layout com o MESMO vídeo, a camada
+// só muda de posição e tamanho e o vídeo segue sem parar. As zonas de sobreposição (relógio, clima, QR) que caem sobre o vídeo
+// sobem para um segundo SVG por cima da camada, como na TV. Com o tamanho de verdade da tela, o player não sai ampliado.
+const CAMADA = new WeakMap(); // palco -> { caixa, f, src, alvo, pv, obs, aoMudarTamanho }
+function soltarYoutube(palco) {
+  const c = CAMADA.get(palco); if (!c) return;
+  CAMADA.delete(palco);
+  window.removeEventListener('resize', c.aoMudarTamanho); c.obs?.disconnect();
+  c.caixa.remove();
+}
+/** Põe a camada do vídeo exatamente sobre a zona (em px, relativo ao palco). */
+function encaixar(palco, c) {
+  if (!c.alvo?.isConnected) return;
+  const p = palco.getBoundingClientRect(); const r = c.alvo.getBoundingClientRect();
+  Object.assign(c.caixa.style, { left: `${(r.left - p.left - palco.clientLeft).toFixed(1)}px`, top: `${(r.top - p.top - palco.clientTop).toFixed(1)}px`, width: `${r.width.toFixed(1)}px`, height: `${r.height.toFixed(1)}px` });
+}
+/** O iframe do YouTube da zona: o que já está tocando (mesmo endereço) ou um novo. alvo: o foreignObject da zona. */
+function youtubeNaZona(palco, url, alvo, pv, { legenda = null } = {}) {
+  const novo = iframeYoutube(url, { classe: 'tc-live-video tc-yt-palco', legenda });
+  let c = CAMADA.get(palco);
+  // outro vídeo, ou a camada que saiu do palco (a demonstração limpa o palco ao parar): começa de novo
+  if (c && (c.src !== novo.getAttribute('src') || !c.caixa.isConnected)) { soltarYoutube(palco); c = null; }
+  if (!c) {
+    if (getComputedStyle(palco).position === 'static') palco.style.position = 'relative';
+    const caixa = tag('div', { class: 'tc-yt-camada' });
+    Object.assign(caixa.style, { position: 'absolute', zIndex: '1', overflow: 'hidden', pointerEvents: 'none' });
+    caixa.append(novo);
+    palco.append(caixa);
+    c = { caixa, f: novo, src: novo.getAttribute('src') };
+    c.aoMudarTamanho = () => encaixar(palco, c);
+    window.addEventListener('resize', c.aoMudarTamanho);
+    if (typeof ResizeObserver === 'function') { c.obs = new ResizeObserver(c.aoMudarTamanho); c.obs.observe(palco); }
+    CAMADA.set(palco, c);
+  }
+  c.alvo = alvo; c.pv = pv;
+  if (c.obs) c.obs.observe(pv);
+  encaixar(palco, c);
+  requestAnimationFrame(() => encaixar(palco, c));
+  return c;
+}
+const cruza = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+/** As zonas de sobreposição que caem sobre o vídeo vão para um SVG por cima da camada do vídeo (dentro do próprio desenho). */
+function sobreposicoesPorCima(pv, layout, zonaVideo) {
+  const de = (layout.zones || []).filter((z) => z.overlay && z.id !== zonaVideo.id && cruza(z, zonaVideo));
+  const svg = pv.querySelector('svg.tvc-svg');
+  if (!de.length || !svg) return;
+  const topo = svg.cloneNode(false);
+  topo.setAttribute('class', 'tvc-svg tc-yt-topo');
+  Object.assign(topo.style, { position: 'absolute', left: '0', top: '0', width: '100%', height: '100%', zIndex: '2', pointerEvents: 'none' });
+  for (const z of de) { const g = svg.querySelector(`[data-zone="${CSS.escape(z.id)}"]`); if (g) topo.append(g); }
+  pv.style.position = 'relative';
+  pv.append(topo);
+}
+
 /**
  * Monta o layout dentro de `palco` e põe tudo para andar. Devolve { parar, aplicaSom, zonas } (zonas: [{ itens, i, ir(d), mostrar() }]).
  * opts: itens { zona: [itens como a TV recebe] }, audio { url, volume }, canalUrl, theme { color, mode }, clima (o bloco que
  * a TV recebe), ticker ['…'], som() -> bool, pausado() -> bool, aviso (nó para os avisos), aoMudar() (um item trocou).
  */
 export async function montarPalco(palco, layout, opts = {}) {
-  const { itens = {}, audio = null, canalUrl = null, theme = { color: '#1d4ed8', mode: 'dark' }, clima = null, ticker = [], som = () => false, pausado = () => false, aviso = null, aoMudar = () => {}, simular = null } = opts;
+  // manterVideo (a demonstração): o parar() não tira o YouTube; a próxima montagem com o mesmo vídeo segue com ele
+  const { manterVideo = false, itens = {}, audio = null, canalUrl = null, theme = { color: '#1d4ed8', mode: 'dark' }, clima = null, ticker = [], som = () => false, pausado = () => false, aviso = null, aoMudar = () => {}, simular = null } = opts;
   const paradas = [];
   const parar = () => { while (paradas.length) { try { paradas.pop()(); } catch { /* já parou */ } } };
   const aplicaSom = () => {
@@ -186,7 +243,11 @@ export async function montarPalco(palco, layout, opts = {}) {
     palco.querySelectorAll('iframe.tc-yt').forEach((f) => { try { f.contentWindow.postMessage({ telasVolume: 100, mudo: !ligado }, location.origin); } catch { /* ainda carregando */ } });
   };
   const pv = layoutPreview(layout, { theme: { ...theme, mode: layout.background === '#eef2f7' ? 'light' : theme.mode }, labels: false, ticker, weather: clima, tickerFonte: opts.tickerFonte || null });
-  palco.replaceChildren(pv);
+  // troca o desenho sem tirar a camada do YouTube do lugar (tirar recarregaria o vídeo)
+  const camada = CAMADA.get(palco)?.caixa;
+  for (const n of [...palco.childNodes]) if (n !== camada) n.remove();
+  palco.prepend(pv);
+  let usouYoutube = false;
   // os relógios e contadores andam sozinhos, como na TV (a zona Relógio também: a hora e o dia de agora, a cada segundo)
   const andar = () => { tickWidgets(pv); acertarRelogios(pv); };
   andar();
@@ -202,10 +263,21 @@ export async function montarPalco(palco, layout, opts = {}) {
     const box = zonaEl(z.id); if (!box) continue;
     // sem canal: fica o desenho "AO VIVO" da zona (como no editor), com o aviso
     if (!canalUrl) { dizer(aviso, 'Nenhum canal ao vivo cadastrado (aba Ao vivo).'); continue; }
+    if (ehYoutube(canalUrl)) {
+      const alvo = box.closest('foreignObject') || box;
+      box.replaceChildren(); // a zona fica vazia: o vídeo está na camada por cima
+      youtubeNaZona(palco, canalUrl, alvo, pv, { legenda: opts.legenda ?? null });
+      sobreposicoesPorCima(pv, layout, z);
+      usouYoutube = true;
+      continue;
+    }
     const video = tag('video', { class: `tc-live-video${z.fit === 'cover' ? ' cobrir' : ''}`, playsinline: true, autoplay: true, muted: true });
     box.replaceChildren(video);
     paradas.push(await tocarCanal(video, canalUrl, aviso, { legenda: opts.legenda ?? null }));
   }
+  // o layout novo sem o YouTube (ou com outro vídeo, já trocado acima): o anterior sai; sem manterVideo, o parar() também tira
+  if (!usouYoutube) soltarYoutube(palco);
+  if (!manterVideo) paradas.push(() => soltarYoutube(palco));
   // a rádio de fundo do layout (sem vídeo), como a TV toca
   if (audio?.url) {
     const a = tag('audio', { src: audio.url, autoplay: true, muted: true });
