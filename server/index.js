@@ -468,6 +468,10 @@ app.use('/admin', panelStatic);
 app.use('/superadmin', panelStatic);
 const cacheAge = config.production ? '5m' : 0; // em desenvolvimento, sempre o arquivo novo
 app.use('/shared', express.static(pub('shared'), { setHeaders: noCache }));
+// a página do vídeo do YouTube das telas: sem cache, e o script com a versão no endereço. Com o cache de 4 h da Cloudflare em
+// /tvcorp, as telas ficavam horas com o youtube.js velho depois de publicar (11/12)
+const youtubeHtml = fs.readFileSync(pub('tvcorp/youtube.html'), 'utf8').replace('src="youtube.js"', `src="youtube.js?v=${ASSET_VER}"`);
+app.get('/tvcorp/youtube.html', (_req, res) => res.set({ 'Cache-Control': 'no-cache', 'Content-Type': 'text/html; charset=utf-8' }).send(youtubeHtml));
 app.use('/tvcorp', express.static(pub('tvcorp'), { maxAge: cacheAge }));
 // o LINK PÚBLICO da demonstração: a página (sem o painel) lê /api/demo-publica/<token> (server/tvcorp.js). Sem cache, fora das
 // buscas e sem mandar o endereço (com o token) para os sites das mídias

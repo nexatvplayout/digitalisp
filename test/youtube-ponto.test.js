@@ -62,3 +62,13 @@ test('ponto velho (mais de 10 min) e transmissão ao vivo não pulam', () => {
   b.tocar();
   assert.deepEqual(b.player.pulos, [], 'ao vivo entra no agora');
 });
+
+test('a página do player sai sem cache e chama o script com a versão (a Cloudflare guarda /tvcorp por 4 h)', { timeout: 120000 }, async (t) => {
+  const { boot } = await import('./helpers/srv.js');
+  const s = await boot();
+  t.after(async () => { await s.stop?.(); });
+  const r = await fetch(`${s.base}/tvcorp/youtube.html?v=dQw4w9WgXcQ`);
+  assert.equal(r.status, 200);
+  assert.equal(r.headers.get('cache-control'), 'no-cache');
+  assert.match(await r.text(), /src="youtube\.js\?v=[a-z0-9]+"/);
+});
