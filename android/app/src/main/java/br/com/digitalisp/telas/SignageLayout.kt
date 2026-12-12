@@ -113,8 +113,10 @@ object SignageLayout {
             }
             val e = edge(z, ins0)
             // a zona por cima (gadget sobre a imagem ou o vídeo): fundo escuro translúcido e o texto claro
-            val zEnv = if (z.overlay) overlayEnv(env, z.opacity) else env
-            val zQuiet = if (z.overlay) overlayEnv(quiet, z.opacity) else quiet
+            // o fundo do quadro escolhido no layout (a arte e/ou a cor): o quadro fica transparente por cima, com o texto do tom
+            val fundo = Fundos.of(z)
+            val zEnv = if (fundo != null) Fundos.env(env, fundo.light) else if (z.overlay) overlayEnv(env, z.opacity) else env
+            val zQuiet = if (fundo != null) Fundos.env(quiet, fundo.light) else if (z.overlay) overlayEnv(quiet, z.opacity) else quiet
             val items = block.zones[z.id].orEmpty().map { if (it.kind == "logo") it.copy(file = s.brand.logo) else it }
             val v: View? = when {
                 z.kind == Signage.ZONE_VIDEO -> frame
@@ -124,15 +126,16 @@ object SignageLayout {
                 else -> fixed(z, s, hooks)?.let { SignPlaylistView(ctx, listOf(it), zQuiet, e).also { p -> lists.add(p) } }
             }
             if (v == null) continue
+            val vb: View = if (fundo != null && v !== frame) Fundos.wrap(ctx, v, fundo) else v
             if (v === frame) frame.cover = z.cover // proporcional por padrão; cortando as bordas só com `fit: 'cover'`
             if (z.shape.isEmpty()) {
-                root.addView(v, lp)
+                root.addView(vb, lp)
             } else {
                 // recorte não retangular e o filete: a moldura recorta o que está dentro (o vídeo usa TextureView)
                 if (v === frame) frame.forceTexture = true
-                (v.parent as? android.view.ViewGroup)?.removeView(v)
+                if (vb === v) (v.parent as? android.view.ViewGroup)?.removeView(v)
                 val sf = ShapeFrame(ctx, z.shape, z.edgeColor, z.edgeWidth / 100f * sh)
-                sf.addView(v, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
+                sf.addView(vb, FrameLayout.LayoutParams(FrameLayout.LayoutParams.MATCH_PARENT, FrameLayout.LayoutParams.MATCH_PARENT))
                 root.addView(sf, lp)
             }
         }
@@ -204,5 +207,65 @@ class ShapeFrame(ctx: Context, private val shape: String, edgeColor: Int, privat
             paint.strokeWidth = edgePx
             canvas.drawPath(edge, paint)
         }
+    }
+}
+
+/**
+ * O fundo do quadro escolhido no layout (zone.bg / zone.bgColor, public/shared/tvcorp-fundos.js): as 20 artes do OpenArt vêm
+ * dentro do APK (assets/fundos/fundo-NN.webp); f01 a f10 são escuras (texto claro), f11 a f20 claras (texto escuro). "cor":
+ * só a cor, com o texto pela luminância dela.
+ */
+object Fundos {
+    class Fundo(val asset: String?, val color: Int, val light: Boolean)
+
+    fun of(z: SignageZone): Fundo? {
+        if (z.bg.isEmpty()) return null
+        if (z.bg == "cor") {
+            if (z.bgColor == 0) return null
+            return Fundo(null, z.bgColor, claro(z.bgColor))
+        }
+        val n = z.bg.drop(1).toIntOrNull()?.takeIf { it in 1..20 } ?: return null
+        return Fundo("fundos/fundo-%02d.webp".format(n), z.bgColor, n > 10)
+    }
+
+    /** A cor é clara (o texto por cima fica escuro)? Pela luminância, como o corClara de tvcorp-fundos.js. */
+    fun claro(c: Int): Boolean {
+        val r = (c shr 16 and 0xFF) / 255.0
+        val g = (c shr 8 and 0xFF) / 255.0
+        val b = (c and 0xFF) / 255.0
+        return 0.2126 * r + 0.7152 * g + 0.0722 * b > 0.6
+    }
+
+    /** O quadro transparente (a arte aparece) com o texto escuro no fundo claro e claro no escuro. */
+    fun env(env: SignEnv, light: Boolean): SignEnv {
+        val look = if (light) env.look.copy(bg = 0, text = 0xFF0F172A.toInt(), dim = 0xFF334155.toInt(), panel = 0x66FFFFFF, line = 0x330F172A, light = true)
+        else env.look.copy(bg = 0, text = 0xFFF8FAFC.toInt(), dim = 0xFFE2E8F0.toInt(), panel = 0x33000000, line = 0x33FFFFFF, light = false)
+        return SignEnv(look, env.tz, env.now, env.clockOk, env.weather, env.file, env.onShown, env.onTime, env.volume)
+    }
+
+    private val cache = HashMap<String, android.graphics.Bitmap?>()
+
+    private fun bitmap(ctx: Context, asset: String): android.graphics.Bitmap? = synchronized(cache) {
+        cache.getOrPut(asset) {
+            try {
+                ctx.assets.open(asset).use {
+                    android.graphics.BitmapFactory.decodeStream(it, null, android.graphics.BitmapFactory.Options().apply { inPreferredConfig = android.graphics.Bitmap.Config.RGB_565 })
+                }
+            } catch (_: Throwable) { null }
+        }
+    }
+
+    /** A zona com o fundo por baixo: a cor, a arte cobrindo (centerCrop) com um véu leve, e o quadro por cima. */
+    fun wrap(ctx: Context, v: View, f: Fundo): View {
+        (v.parent as? android.view.ViewGroup)?.removeView(v)
+        val box = FrameLayout(ctx)
+        box.setBackgroundColor(if (f.color != 0) f.color or (0xFF shl 24) else 0xFF0B1220.toInt())
+        val match = FrameLayout.LayoutParams.MATCH_PARENT
+        f.asset?.let { bitmap(ctx, it) }?.let { bmp ->
+            box.addView(android.widget.ImageView(ctx).apply { scaleType = android.widget.ImageView.ScaleType.CENTER_CROP; setImageBitmap(bmp) }, FrameLayout.LayoutParams(match, match))
+            box.addView(View(ctx).apply { setBackgroundColor(if (f.light) 0x2EFFFFFF else 0x40020617) }, FrameLayout.LayoutParams(match, match))
+        }
+        box.addView(v, FrameLayout.LayoutParams(match, match))
+        return box
     }
 }

@@ -12,7 +12,7 @@
 })(typeof self !== 'undefined' ? self : this, function () {
   'use strict';
 
-  var VERSAO = '1.0.47';
+  var VERSAO = '1.0.48';
   var TZ_PADRAO = 'America/Sao_Paulo';
   var SHA = /^[0-9a-f]{64}$/;
   var DIA = /^\d{4}-\d{2}-\d{2}$/;
@@ -276,7 +276,15 @@
     // 29/11: a TV digital (o sintonizador da TV) no lugar do HDMI, com o canal "7" ou "7.1"
     var tvDigital = kind === 'hdmi' && str(o, 'source') === 'tv';
     var canalTv = tvDigital && /^\d{1,4}(\.\d{1,3})?$/.test(str(o, 'tvChannel') || '') ? str(o, 'tvChannel') : null;
-    return { id: id.slice(0, 32), kind: kind, x: x, y: y, w: w, h: h, qr: str(o, 'qr'), overlay: ov, opacidade: op, forma: forma, filete: filete, preencher: preencher, entrada: entrada, tvDigital: tvDigital, canalTv: canalTv,
+    // 12/12: o fundo do quadro (zone.bg: f01 a f20, as artes do pacote, ou 'cor') e a cor (zone.bgColor); o tom diz a cor do texto
+    var fundo = null, bg = str(o, 'bg') || '', bgCor = /^#[0-9a-f]{6}$/i.test(str(o, 'bgColor') || '') ? str(o, 'bgColor').toLowerCase() : null;
+    var nFundo = /^f(\d{2})$/.test(bg) ? Number(bg.slice(1)) : 0;
+    if (nFundo >= 1 && nFundo <= 20) fundo = { chave: bg, cor: bgCor, claro: nFundo > 10 };
+    else if (bg === 'cor' && bgCor) {
+      var rgb = [1, 3, 5].map(function (i) { return parseInt(bgCor.substr(i, 2), 16) / 255; });
+      fundo = { chave: 'cor', cor: bgCor, claro: 0.2126 * rgb[0] + 0.7152 * rgb[1] + 0.0722 * rgb[2] > 0.6 };
+    }
+    return { id: id.slice(0, 32), kind: kind, x: x, y: y, w: w, h: h, qr: str(o, 'qr'), overlay: ov, fundo: fundo, opacidade: op, forma: forma, filete: filete, preencher: preencher, entrada: entrada, tvDigital: tvDigital, canalTv: canalTv,
       title: umaLinha(str(o, 'title') || '', TETO.titulo), text: limpar(str(o, 'text') || '', TETO.texto) };
   }
 

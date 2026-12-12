@@ -5,6 +5,7 @@
 import { qrKind } from '../public/shared/qr-conteudo.js';
 import * as W from '../public/shared/tvcorp-wall.js';
 import { ZONE_SHAPE_KEYS, EDGE_LIMITS } from '../public/shared/tvcorp-formas.js';
+import { TVC_FUNDO_KEYS, TVC_FUNDO_ZONES } from '../public/shared/tvcorp-fundos.js';
 import {
   TVC_LIMITS as L, TVC_ZONE, TVC_ZONE_KEYS, TVC_ZONE_ID_RE, TVC_PLAYLIST_ZONES, TVC_ORIENTATION_KEYS, TVC_LAYOUT_MODEL, TVC_SLIDE_MODEL,
   TVC_REF_KIND, TVC_SCOPE, TVC_SCOPE_KEYS, TVC_ITEM_KINDS, TVC_FIT_KEYS, TVC_POST_CATEGORY_KEYS, itemRef, parseItemRef, tvcScopeHits,
@@ -173,6 +174,16 @@ export function cleanZone(z, i = 0) {
     }
   }
   if (TVC_PLAYLIST_ZONES.includes(kind) && z.hint && TVC_REF_KIND[z.hint]) out.hint = z.hint;
+  // DIGITAL ISP (12/12): o fundo do quadro (uma das 20 artes ou só a cor) e a cor (#rrggbb, embaixo da arte ou sozinha)
+  if (TVC_FUNDO_ZONES.includes(kind) && z.bg != null && z.bg !== '') {
+    if (!TVC_FUNDO_KEYS.includes(z.bg)) throw fail(400, `${what}: fundo desconhecido.`);
+    out.bg = z.bg;
+    const cor = String(z.bgColor || '').toLowerCase();
+    if (cor) {
+      if (!/^#[0-9a-f]{6}$/.test(cor)) throw fail(400, `${what}: a cor do fundo é #rrggbb.`);
+      out.bgColor = cor;
+    } else if (z.bg === 'cor') throw fail(400, `${what}: escolha a cor do fundo.`);
+  }
   return out;
 }
 const overlap = (a, b) => a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;

@@ -14,6 +14,7 @@
 // items[{name,price}|"texto"]}; countdown{title,target,text}; safety{since,record,goal}; worldclock{clocks[{label,tz}]}; text{title,text}.
 import { qrSvg } from './telas-previa.js';
 import { shapeCommands, edgeCommands, toPathD } from './tvcorp-formas.js';
+import { tomDoFundo } from './tvcorp-fundos.js';
 import { TVC_ART, TVC_PALETTES, TVC_SIZE_FIELDS } from './tvcorp-tipos.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -482,7 +483,18 @@ export function layoutPreview(layout = {}, opts = {}) {
     // a zona bem mais larga que alta (uma barra): relógio e clima lado a lado e maiores (tvc-largo)
     // e a zona estreita e alta (uma coluna): a contagem regressiva ocupa a largura toda (tvc-alto)
     const largo = hh > 0 && w / hh > 2.2 ? ' tvc-largo' : hh > 0 && w / hh < 1.3 ? ' tvc-alto' : '';
-    fo.append(h('div', (zone.overlay ? `tvc-z tvc-ov tvc-op-${Math.round(Math.max(0, Math.min(100, zone.opacity ?? 60)) / 20) * 20}` : 'tvc-z') + largo, zoneContent(zone, opts)));
+    // o fundo do quadro escolhido no layout (public/shared/tvcorp-fundos.js): a arte e a cor; o texto claro ou escuro pelo tom
+    const tom = tomDoFundo(zone);
+    const fundo = tom ? ` tvc-fundo tvc-fundo-${zone.bg} tvc-fundo-${tom === 'light' ? 'claro' : 'escuro'}` : '';
+    const zdiv = h('div', (zone.overlay ? `tvc-z tvc-ov tvc-op-${Math.round(Math.max(0, Math.min(100, zone.opacity ?? 60)) / 20) * 20}` : 'tvc-z') + largo + fundo, zoneContent(zone, opts));
+    // a cor do fundo: um retângulo do SVG por baixo da zona (fill é atributo; o painel não põe estilo pelo script). A zona
+    // com arte cobre a cor; com bg 'cor' a zona fica transparente e a cor aparece
+    if (tom && zone.bgColor) {
+      const r = s('rect', { class: 'tvc-fundo-rect', x: x.toFixed(2), y: y.toFixed(2), width: w.toFixed(2), height: hh.toFixed(2), fill: zone.bgColor });
+      if (fo.getAttribute('clip-path')) r.setAttribute('clip-path', fo.getAttribute('clip-path'));
+      g.append(r);
+    }
+    fo.append(zdiv);
     g.append(fo, cut ? s('path', { class: 'tvc-zb', d: toPathD(cut) }) : s('rect', { class: 'tvc-zb', x: (x + 0.3).toFixed(2), y: (y + 0.3).toFixed(2), width: Math.max(0, w - 0.6).toFixed(2), height: Math.max(0, hh - 0.6).toFixed(2), rx: 0.8 }));
     // o filete: largura em % da altura da tela
     if (cut && zone.edge) g.append(s('path', { class: 'tvc-edge', d: toPathD(edgeCommands(zone.shape, w, hh, x, y)), stroke: zone.edge.color, 'stroke-width': ((Number(zone.edge.width) || 1) / 100 * fr.h).toFixed(2) }));

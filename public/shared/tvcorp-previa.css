@@ -833,3 +833,32 @@
 .look-fuel .tvc-bd-tab { font-size: 5cqw; } .look-fuel .tvc-bd-tab td:last-child { font-size: 6cqw; }
 .look-football .tvc-bd-tab.c5 td:first-child { width: 8%; text-align: center; }
 .look-football .tvc-bd-tab.c4 td:nth-child(2) { text-align: center; font-weight: 800; } .look-football .tvc-bd-tab.c4 td:last-child { font-weight: 600; font-size: 2.8cqw; }
+
+/* DIGITAL ISP (12/12): o FUNDO do quadro escolhido no layout (zone.bg: as 20 artes do OpenArt ou só a cor; zone.bgColor por
+ baixo ou sozinha). Ele vence os fundos por tipo de quadro (relógio, QR…): o conteúdo da zona fica transparente por cima. O texto
+ fica escuro no fundo claro e claro no escuro (tvc-fundo-claro / tvc-fundo-escuro). */
+.tvc-z.tvc-fundo { background-color: var(--tvc-fundo-cor, #0b1220) !important; background-size: cover !important; background-position: center !important; background-repeat: no-repeat !important; }
+.tvc-z.tvc-fundo-cor { background: transparent !important; }
+.tvc-z.tvc-fundo > *, .tvc-z.tvc-fundo .tvc-it, .tvc-z.tvc-fundo .tvc-sl { background: transparent !important; }
+.tvc-z.tvc-fundo-claro, .tvc-z.tvc-fundo-claro * { color: #0f172a !important; text-shadow: none !important; }
+.tvc-z.tvc-fundo-escuro, .tvc-z.tvc-fundo-escuro * { color: #f8fafc !important; }
+.tvc-z.tvc-fundo-f01 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-01.webp) !important; }
+.tvc-z.tvc-fundo-f02 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-02.webp) !important; }
+.tvc-z.tvc-fundo-f03 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-03.webp) !important; }
+.tvc-z.tvc-fundo-f04 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-04.webp) !important; }
+.tvc-z.tvc-fundo-f05 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-05.webp) !important; }
+.tvc-z.tvc-fundo-f06 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-06.webp) !important; }
+.tvc-z.tvc-fundo-f07 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-07.webp) !important; }
+.tvc-z.tvc-fundo-f08 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-08.webp) !important; }
+.tvc-z.tvc-fundo-f09 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-09.webp) !important; }
+.tvc-z.tvc-fundo-f10 { background-image: linear-gradient(rgba(2,6,23,0.25), rgba(2,6,23,0.25)), url(/tvcorp/arte/fundo-10.webp) !important; }
+.tvc-z.tvc-fundo-f11 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-11.webp) !important; }
+.tvc-z.tvc-fundo-f12 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-12.webp) !important; }
+.tvc-z.tvc-fundo-f13 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-13.webp) !important; }
+.tvc-z.tvc-fundo-f14 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-14.webp) !important; }
+.tvc-z.tvc-fundo-f15 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-15.webp) !important; }
+.tvc-z.tvc-fundo-f16 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-16.webp) !important; }
+.tvc-z.tvc-fundo-f17 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-17.webp) !important; }
+.tvc-z.tvc-fundo-f18 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-18.webp) !important; }
+.tvc-z.tvc-fundo-f19 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-19.webp) !important; }
+.tvc-z.tvc-fundo-f20 { background-image: linear-gradient(rgba(255,255,255,0.18), rgba(255,255,255,0.18)), url(/tvcorp/arte/fundo-20.webp) !important; }

@@ -22,6 +22,7 @@ import { state } from '../lib.js';
 import { wifiQr, vcardQr, qrKind, qrLabel } from '../../shared/qr-conteudo.js';
 import { quadroPx, formatoDe, FORMATO_TXT, dicaArte, quadrosDoLayout } from './tvcorp-quadros.js';
 import { ZONE_SHAPES, EDGE_COLORS } from '../../shared/tvcorp-formas.js';
+import { TVC_FUNDOS, TVC_FUNDO_ZONES } from '../../shared/tvcorp-fundos.js'; // os 20 fundos dos quadros e a cor
 import { WALL_GRIDS, WALL_MODES, bezelPct, platformOf, WALL_UNSUPPORTED, PLATFORM_LABEL } from '../../shared/tvcorp-wall.js';
 
 const NS = 'http://www.w3.org/2000/svg';
@@ -202,6 +203,20 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
     const layer = (z) => (z.kind === 'video' || z.kind === 'hdmi' ? null : el('span', { class: 'tc-layer' },
       el('label', { class: 'pf-check' }, el('input', { type: 'checkbox', checked: Boolean(z.overlay), 'aria-label': `Zona ${z.id} por cima`, onchange: (e) => { if (e.target.checked) { z.overlay = true; z.opacity ??= 60; } else { delete z.overlay; delete z.opacity; } canvas.paint(); paintRows(); paintPv(); } }), el('span', { text: 'Por cima' })),
       z.overlay ? el('select', { 'aria-label': `Fundo da zona ${z.id}`, onchange: (e) => { z.opacity = Number(e.target.value); paintPv(); } }, ...[0, 20, 40, 60, 80, 100].map((v) => opt(v, v ? `fundo ${v}%` : 'sem fundo', (z.opacity ?? 60) === v))) : null));
+    // o fundo do quadro (relógio, QR, clima, texto…): uma das 20 artes (escuras e claras) ou só uma cor; a cor também fica
+    // por baixo da arte. Sem escolha, o fundo padrão do tema
+    const bgPick = (z) => {
+      if (!TVC_FUNDO_ZONES.includes(z.kind)) return null;
+      const cor = el('input', { type: 'color', value: z.bgColor || '#1e3a8a', title: 'Cor do fundo', 'aria-label': `Cor do fundo da zona ${z.id}`, hidden: !z.bg,
+        oninput: (e) => { z.bgColor = e.target.value; paintPv(); } });
+      const grupo = (tone, rot) => el('optgroup', { label: rot }, ...TVC_FUNDOS.filter((x) => x.tone === tone).map((x) => opt(x.key, x.label, z.bg === x.key)));
+      const sel = el('select', { 'aria-label': `Fundo da zona ${z.id}`, onchange: (e) => {
+        const v = e.target.value;
+        if (v) { z.bg = v; if (v === 'cor' && !z.bgColor) z.bgColor = cor.value; } else { delete z.bg; delete z.bgColor; }
+        cor.hidden = !v; paintPv();
+      } }, opt('', 'Fundo: o padrão do tema', !z.bg), opt('cor', 'Fundo: só a cor escolhida', z.bg === 'cor'), grupo('dark', 'Fundos escuros'), grupo('light', 'Fundos claros'));
+      return el('span', { class: 'tc-layer' }, sel, cor);
+    };
     // o formato da zona (recorte) e o filete na borda do recorte
     const shapePick = (z) => el('span', { class: 'tc-layer' },
       el('select', { 'aria-label': `Formato da zona ${z.id}`, onchange: (e) => { if (e.target.value) z.shape = e.target.value; else { delete z.shape; delete z.edge; } canvas.paint(); paintRows(); paintPv(); } },
@@ -247,7 +262,7 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
       opt('tv', 'TV digital (antena da própria TV)', z.source === 'tv'));
       return el('span', { class: 'tc-hdmi-pick' }, sel, ' ', canal);
     };
-    const params = (z) => [hdmiPick(z), tickPick(z), chPick(z), fitPick(z), plPick(z), shapePick(z), layer(z), ...(ZONE_KIND[z.kind]?.params || []).map((k) => (k === 'widget' ? widgetPick(z) : k === 'qr' ? qrField(z) : el('input', { type: k === 'qr' ? 'url' : 'text', maxlength: String(PARAM[k][1]), value: z[k] || '', placeholder: PARAM[k][0], 'aria-label': `${PARAM[k][0]} da zona ${z.id}`, onchange: (e) => { z[k] = e.target.value.trim(); paintPv(); } })))];
+    const params = (z) => [hdmiPick(z), tickPick(z), chPick(z), fitPick(z), plPick(z), shapePick(z), bgPick(z), layer(z), ...(ZONE_KIND[z.kind]?.params || []).map((k) => (k === 'widget' ? widgetPick(z) : k === 'qr' ? qrField(z) : el('input', { type: k === 'qr' ? 'url' : 'text', maxlength: String(PARAM[k][1]), value: z[k] || '', placeholder: PARAM[k][0], 'aria-label': `${PARAM[k][0]} da zona ${z.id}`, onchange: (e) => { z[k] = e.target.value.trim(); paintPv(); } })))];
     const tam = (z) => { const px = quadroPx(st, z); return el('td', { class: 'small', title: z.kind === 'playlist' ? dicaArte({ px }) : '' }, el('b', { text: `${px.w}×${px.h}` }), el('div', { class: 'dim', text: FORMATO_TXT[formatoDe(px)] })); };
     const dicas = st.zones.filter((z) => z.kind === 'playlist').map((z) => note(`Quadro "${z.id}": ${dicaArte({ px: quadroPx(st, z) })}`, 'small'));
     put(rowsBox, table(['Zona', 'O que mostra', 'Esquerda %', 'Alto %', 'Largura %', 'Altura %', 'Na TV (px)', 'Conteúdo fixo', ''], st.zones.map((z, i) => el('tr', { class: st.sel === i ? 'tc-sel' : '' },

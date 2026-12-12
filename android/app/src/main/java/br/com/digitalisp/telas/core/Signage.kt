@@ -36,6 +36,10 @@ data class SignageZone(
     val overlay: Boolean = false, val opacity: Int = 60,
     /** Zona de vídeo: preencher cortando as bordas (`fit: 'cover'`); falso = proporcional, sem cortar (o padrão). */
     val cover: Boolean = false,
+    /** O fundo do quadro escolhido no layout (12/12): "f01" a "f20" (assets/fundos/fundo-NN.webp), "cor" (só a cor) ou "". */
+    val bg: String = "",
+    /** A cor do fundo (por baixo da arte, ou sozinha com bg "cor"); 0 = sem cor. */
+    val bgColor: Int = 0,
 )
 
 data class SignageLayoutCfg(val portrait: Boolean, val background: Int?, val zones: List<SignageZone>, val audio: SignAudio? = null) {
@@ -227,6 +231,8 @@ object Signage {
     const val ZONE_PLAYLIST = "playlist"
     const val ZONE_TICKER = "ticker"
     const val ZONE_QUEUE = "queue"
+    /** As zonas que aceitam o fundo (public/shared/tvcorp-fundos.js TVC_FUNDO_ZONES). */
+    val BG_ZONES = setOf("clock", "weather", "qr", "logo", "text", "news", "quotes", "countdown", "safety", "worldclock", "queue", "widget")
     val ZONE_KINDS = setOf(
         ZONE_VIDEO, ZONE_PLAYLIST, ZONE_TICKER, "clock", "weather", "qr", "logo", "text", "news", "quotes",
         "countdown", "safety", "worldclock", ZONE_QUEUE, "widget",
@@ -385,6 +391,8 @@ object Signage {
             shape = shape, edgeColor = edgeColor, edgeWidth = edgeWidth,
             overlay = overlay, opacity = int(o, "opacity", 60).coerceIn(0, 100),
             cover = kind == ZONE_VIDEO && ConfigParser.str(o, "fit")?.lowercase() == "cover",
+            bg = ConfigParser.str(o, "bg")?.takeIf { (it == "cor" || Regex("f(0[1-9]|1[0-9]|20)").matches(it)) && kind in BG_ZONES }.orEmpty(),
+            bgColor = color(ConfigParser.str(o, "bgColor")) ?: 0,
         )
     }
 

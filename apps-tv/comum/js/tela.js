@@ -1071,6 +1071,11 @@
         c.style.left = zona.x + '%'; c.style.top = zona.y + '%'; c.style.width = zona.w + '%'; c.style.height = zona.h + '%';
         // a zona por cima: acima da camada do ao vivo (z-index 1) e com o vidro translúcido da prévia (.tvc-ov.tvc-op-N)
         if (zona.overlay) { c.style.zIndex = '3'; c._ov = ' tvc-ov tvc-op-' + zona.opacidade; c.className += ' zona-ov'; }
+        // o fundo do quadro escolhido no layout: as classes da prévia (tvc-fundo-fNN, a arte vem no pacote) e a cor pela variável
+        if (zona.fundo) {
+          c._ov = (c._ov || '') + ' tvc-fundo tvc-fundo-' + zona.fundo.chave + (zona.fundo.claro ? ' tvc-fundo-claro' : ' tvc-fundo-escuro');
+          if (zona.fundo.cor) { c.style.setProperty('--tvc-fundo-cor', zona.fundo.cor); c.style.backgroundColor = zona.fundo.cor; } // só a cor: a zona transparente mostra a da caixa
+        }
         // a zona com formato entra na vizinha (que pode ser o vídeo): fica acima da camada do ao vivo, abaixo das de cima
         else if (zona.forma && zona.kind !== 'video') c.style.zIndex = '2';
         alvo.appendChild(c);
