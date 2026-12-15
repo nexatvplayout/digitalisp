@@ -3,6 +3,48 @@
 Criado em 22/11/2026 pela sessão coordenadora do NEXA Broadcast. Daqui para frente, este projeto tem **sessão própria**.
 Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o NEXA Broadcast não mexe aqui.
 
+**Atualizado em 15/12/2026: o sistema já roda em produção** — site em **www.digitalisp.com.br** e painel em
+**painel.digitalisp.com.br**. Os trechos datados de 22/11/2026 abaixo ficam como histórico; onde eles dizem que algo
+"falta" ou "não roda ainda", vale a seção "Estado atual" e os commits do `main`.
+
+## Estado atual (15/12/2026)
+
+- **Produção no ar:** servidor próprio (`server/index.js`), painel com marca DIGITAL ISP
+  (`public/admin/index.html`, `main.js`, `digitalisp.css`) e site de vendas (`site/`, publicado no Cloudflare Pages a
+  partir do `main`, pasta `site/`). Há também o site de vendas do cliente final em `site-final/` (ver
+  `site-final/LEIAME.md` e a variável `SITE_FINAL_HOSTS`).
+- **GitHub ligado:** remoto `origin` = `https://github.com/nexatvplayout/digitalisp.git`. O `main` é a branch de
+  produção; o servidor de produção é um checkout dele.
+- **Infraestrutura de produção:** VPS KingHost (Ubuntu 24.04), entrada pelo **Caddy** do servidor — o antigo túnel
+  `digitalisp-tunel` (cloudflared) foi trocado e **não deve ser religado**; manter `CF_TUNNEL=1` no ambiente do
+  servidor (é isso que mantém certo o IP do visitante). PostgreSQL 16 local, backup diário às 03:30 (14 dias),
+  domínios dos clientes com proxy da **Cloudflare ligado** e TLS sob demanda do Caddy, acesso root só por chave.
+  Detalhes operacionais em `docs/SERVIDOR.md`; variáveis em `.env.exemplo`.
+- **E-mail funcionando** desde 05/12/2026: SMTP configurado pelo dono em Configurações → Integrações → E-mail.
+  Avisos novos usam `enviar()`/`emailDeAcesso()` de `server/email.js`; a senha do SMTP nunca vai para o chat nem
+  para o repositório.
+- **Publicar automático:** trabalho feito e verificado vai para produção **sem pedir OK** — juntar a branch da
+  sessão, rodar os testes, conferir no navegador, merge para o `main`, push e `scripts/publicar.sh`; depois só avisar
+  o dono o que subiu (e a versão nova dos apps de TV). Nunca publicar com teste falhando ou problema no navegador.
+  O rodapé do painel mostra a versão viva (major.minor do `package.json` + número de commits do `main`, gravados no
+  arquivo `VERSAO` pelo `scripts/publicar.sh`).
+- **Apps de TV** (versões do commit 0967543, 12/12/2026): Android **0.3.23** (pacote `br.com.digitalisp.telas`,
+  já renomeado para a marca, white-label pela logo da revenda); Samsung/LG **1.0.48** (`apps-tv/`). Instalador pelo
+  celular em `apps-celular/instalador/`. Contratos em `docs/CONTRATO-APP-MARCA.md`, `docs/CONTRATO-APP-SLIDES.md`,
+  `docs/APP-ANDROID.md` e pendências em `docs/APP-ANDROID-PENDENTE.md`.
+- **Modelo revenda → cliente final vigente:** plataforma → revenda (cliente do DIGITAL ISP, PJ) → cliente final →
+  telas, com planos por funcionalidades e número de telas, links de controle, mapa/gestão remota e cobrança dentro
+  do sistema (Asaas: boleto/Pix) ou registrada só como plano. A prefeitura **continua no código**
+  (`server/prefeitura*.js`, desaparecidos, segurança, malha do IBGE) — o corte previsto em 22/11 não foi feito;
+  trate esses módulos como estão hoje, não os remova sem decisão nova do dono.
+- **Como rodar local:** `npm install` e `npm run dev` (ou `npm start`), abre em `http://localhost:3000/admin/`,
+  com SQLite e arquivos locais em `./data` quando não há `DATABASE_URL`/R2 no `.env`. Testes: `npm test` (unidade)
+  e `npm run test:servidor` (sobe o servidor). Uma bateria pesada por vez.
+- **Novidades recentes no `main`:** fundos de quadros por zona (20 artes do OpenArt, commit 0967543), conteúdos do
+  dia (curiosidades, saúde, charadas), comprovante de exibição para o anunciante (inclusive por link público),
+  YouTube contínuo na troca de layout, migração arrastando pasta inteira de mídias e passo a passo de token do
+  Instagram. Comparação viva com o concorrente em `docs/CONCORRENCIA-YELOO.md`.
+
 ## De onde veio o código
 
 - Copiado do NEXA Broadcast no commit **c51d2469** (main, 22/11/2026), **sem o histórico** e sem vínculo de git.
@@ -14,8 +56,8 @@ Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o N
     (`public/tvc/`) e as artes.
   - App: o NEXA Telas 1.3.1 inteiro (`android/`), com as vozes da chamada.
   - Testes: `test/telas*` e `test/tvcorp*`.
-- **Não roda ainda.** Falta o `server/index.js` próprio, e o painel ainda depende da casca do NEXA Broadcast
-  (`public/admin/index.html` e `main.js`, que não vieram).
+- ~~**Não roda ainda.** Falta o `server/index.js` próprio...~~ Resolvido em 22–23/11/2026: o servidor ganhou
+  `server/index.js` próprio e casca de painel própria (ver "Andamento" abaixo); hoje roda em produção.
 
 ## Decisões do dono (22/11/2026)
 
@@ -32,7 +74,7 @@ Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o N
 7. **App Android** com as mesmas características do NEXA Telas (abre sozinho ao ligar, quiosque, vigia, atualização
    automática). Depois: **apps Samsung e LG** e um **instalador pelo celular** (instala na TV por fora da loja).
 8. **Site** simples e objetivo em www.digitalisp.com.br, sem preços até o dono definir.
-9. GitHub: o dono já criou o repositório. **Falta o endereço** para ligar o remoto (`git remote add origin ...`).
+9. GitHub: repositório criado e remoto ligado (`origin` = `github.com/nexatvplayout/digitalisp`). ~~Falta o endereço.~~
 10. **Nomes (definição do dono):**
     - **revenda** = o cliente do DIGITAL ISP: o provedor, sempre pessoa jurídica, que tem clientes;
     - **cliente final** = o cliente da revenda, pessoa física ou jurídica.
@@ -43,16 +85,18 @@ Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o N
     - O nome do app no aparelho é neutro (por exemplo "Telas").
     - Um APK só para todas as revendas: a marca vem do servidor no cadastro da tela.
 
-## Primeiros passos
+## Primeiros passos (histórico de 22/11/2026 — já cumpridos, mantidos como referência)
 
-1. Ligar o remoto do GitHub e subir o `main`.
+1. Ligar o remoto do GitHub e subir o `main`. ✅
 2. Fazer o sistema subir sozinho:
-   - `server/index.js` próprio;
-   - casca do painel com a marca DIGITAL ISP;
+   - `server/index.js` próprio; ✅
+   - casca do painel com a marca DIGITAL ISP; ✅
    - tirar o que é só do NEXA Broadcast: provedor Railway, motor do canal, prefeitura (desaparecidos, segurança, IBGE).
-3. Revenda em três níveis, com planos por telas, links de controle e mapa.
-4. App Android com outro pacote (por exemplo `br.com.digitalisp.telas`), nome e ícone da marca, e o próprio endereço de
-   atualização. Publicar **sempre o build de release** (`assembleRelease`): o de depuração é lento na TV box.
+     ✅ Railway/motor do canal fora; ⚠️ **prefeitura ainda presente no código** (ver "Estado atual").
+3. Revenda em três níveis, com planos por telas, links de controle e mapa. ✅ (modelo vigente; ver `server/plataforma.js`,
+   `server/revenda.js`/`revendas.js`)
+4. App Android com outro pacote (`br.com.digitalisp.telas`), nome e ícone da marca, e o próprio endereço de
+   atualização. Publicar **sempre o build de release** (`assembleRelease`): o de depuração é lento na TV box. ✅
 5. Seguir a ordem de `docs/FUNCIONALIDADES.md`.
 
 ## Andamento (22/11/2026)
@@ -75,16 +119,19 @@ Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o N
 - Testes: `npm test` roda os 98 testes de unidade, todos passando. `npm run test:servidor` roda os que sobem o servidor;
   esses ainda criam canais do NEXA (`POST /api/channels`) e falham até o passo 3. Quatro testes que conferiam o painel e
   o banco do NEXA saíram, e o teste de migração da 0.5.188 também. Em cada lugar ficou um comentário dizendo isso.
+  *(Contagem de 22/11/2026; hoje há mais testes — confira com `npm test`.)*
 
 **Ainda não feito (vai junto com o passo 3):** tirar a prefeitura de `server/telas.js`. Desaparecidos
 (`telas-desaparecidos.js`), botão de pânico (`telas-seguranca.js`), município e malha do IBGE (`telas-malha.js`), tipos de
 repartição (Polícia, Defesa Civil), aprovação da SECOM, modo eleitoral e EAS estão entrelaçados no módulo das telas.
 O passo 3 troca "repartição" por "cliente final", e esse corte se faz no mesmo movimento, com os testes de servidor
 reescritos para o modelo revenda → cliente final.
+*(Nota de 15/12/2026: o modelo revenda → cliente final já vigora e a prefeitura **continua** no código
+— `server/prefeitura.js`, `server/prefeitura-contas.js`, `server/telas-malha.js` etc. Não remova sem decisão nova.)*
 
 **Sessões paralelas abertas (22/11/2026), cada uma no seu branch:** site (`site/`), app Android white-label (`android/`,
 que escreve `docs/CONTRATO-APP-MARCA.md`, o contrato que o servidor vai seguir), apps Samsung/LG (`apps-tv/`) e
-instalador pelo celular (`apps-celular/instalador/`).
+instalador pelo celular (`apps-celular/instalador/`). *(Todas já entregues e publicadas; ver "Estado atual".)*
 
 ## Regras herdadas que continuam valendo
 
@@ -96,3 +143,7 @@ instalador pelo celular (`apps-celular/instalador/`).
 - Uma bateria de testes pesada por vez.
 - Nunca usar `git stash`.
 - O JDK e o SDK Android ficam em `C:\Projetos\nexa-ferramentas` (`jdk-21.0.13+9`, `android-sdk`).
+- **Publicar automático** (decisão do dono em 23/11/2026): feito e verificado, publica sem pedir OK (site, painel
+  e versões novas dos apps de TV) e só avisa o que subiu. Nunca com teste falhando.
+- **Não religue o túnel** `digitalisp-tunel`: a entrada pública é o Caddy; mantenha `CF_TUNNEL=1` no servidor.
+- Artes e imagens novas são criadas no **OpenArt**, nunca desenhadas com código.
