@@ -3,9 +3,10 @@
 Criado em 22/11/2026 pela sessão coordenadora do NEXA Broadcast. Daqui para frente, este projeto tem **sessão própria**.
 Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o NEXA Broadcast não mexe aqui.
 
-**Atualizado em 15/12/2026: o sistema já roda em produção** — site em **www.digitalisp.com.br** e painel em
-**painel.digitalisp.com.br**. Os trechos datados de 22/11/2026 abaixo ficam como histórico; onde eles dizem que algo
-"falta" ou "não roda ainda", vale a seção "Estado atual" e os commits do `main`.
+**Atualizado em 15/12/2026 (leitura completa do código): o sistema roda em produção** — site em
+**www.digitalisp.com.br** e painel em **painel.digitalisp.com.br** (conferido: ambos HTTP 200 e `/healthz` ok).
+Os trechos datados de 22/11/2026 abaixo ficam como histórico; onde eles dizem que algo "falta" ou "não roda ainda",
+vale a seção "Estado atual" e os commits do `main`.
 
 ## Estado atual (15/12/2026)
 
@@ -44,6 +45,38 @@ Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o N
   dia (curiosidades, saúde, charadas), comprovante de exibição para o anunciante (inclusive por link público),
   YouTube contínuo na troca de layout, migração arrastando pasta inteira de mídias e passo a passo de token do
   Instagram. Comparação viva com o concorrente em `docs/CONCORRENCIA-YELOO.md`.
+- **Mapa do código (leitura de 15/12/2026):**
+  - `server/index.js` (~557 linhas): montagem central — guarda de plano (`createPlanGate`, antes das rotas), plataforma
+    (`plataforma.js`), revenda (`revenda.js`), integrações/e-mail/Asaas (`integracoes.js`, `email.js`, `asaas.js`),
+    domínios automáticos + ask do Caddy (`dominios.js`, porta 3401), QR codes, rádios/spots, telas (`telas.js`, contrato
+    dos players em `/api/telas/*`), TV Corporativa (`tvcorp.js` + `tvcorp-dados.js`), parceiros comerciais (`parceiros.js`,
+    painel em `/parceiro/`), prefeitura/município (`prefeitura.js`), HLS (`hls.js`), assinatura pelo site
+    (`assinatura.js`, `POST /api/site/assinar`), compra de telas (`compra-telas.js`), site-final por host
+    (`SITE_FINAL_HOSTS`, ver `site-final/LEIAME.md`), estáticos versionados em `/_v/<versão>/` e `/healthz`.
+  - `server/funcionalidades.js`: o catálogo `public/shared/funcionalidades.js` vira guardas de rota (403
+    `feature_unavailable`); permissões de usuário continuam nos `needs()` de cada rota. Perfis e planos sugeridos ficam
+    em `server/plataforma.js`/`revendas.js`.
+  - Banco: `server/db.js` escolhe Postgres (`DATABASE_URL`) ou SQLite local; esquemas aditivos em `server/db/schema*.js`
+    (base, telas, tvcorp, tvcorp-dados, digital, funcionalidades, asaas). Em produção: só mudanças aditivas.
+  - Painel: casca em `public/admin/main.js` (duas portas: `/admin/` revenda e `/superadmin/` plataforma) carrega sob
+    demanda as views de TV Corporativa (`public/admin/views/tvcorp*.js`, layouts em `tvcorp-layouts.js`), prefeitura e
+    senhas. Player web da TV em `public/tvcorp/` (mais artes em `public/tvcorp/arte/`).
+  - Apps: Android/TV box em `android/` (Kotlin, `br.com.digitalisp.telas`, **0.3.23**/vc 26 — o `docs/APP-ANDROID.md`
+    ainda cita 0.2.0, está defasado); Samsung Tizen + LG webOS empacotados de um player web comum em `apps-tv/comum/`
+    (**1.0.48** nos dois manifestos); instalador do técnico pelo celular em `apps-celular/instalador/`
+    (`br.com.digitalisp.instalador`, **0.2.0**, APK em `/instalador`). Os três players falam o mesmo contrato
+    `/api/telas/*` (ativação, `/config` com `rev`, sinal de vida, comandos, offline total).
+  - Testes: `npm test` (unidade, `scripts/testes.mjs unidade`) e `npm run test:servidor` (sobe o servidor). Há ~90
+    arquivos em `test/` (telas, tvcorp, layouts, fundos, migração, domínios, e-mail, Asaas, parceiros, prefeitura,
+    instalador, Instagram etc.) e testes próprios em `apps-tv/teste/`. Rode **uma bateria pesada por vez**.
+- **Pendente nesta cópia (não publicado):** edição não commitada em `public/admin/views/tvcorp-layouts.js` — posição
+  da zona suspensa (canto/meio/centro, a 2% da borda, mantendo o tamanho). Segue sem commit até ser verificada e
+  publicada pelo fluxo normal; a pasta `entregas/` (não rastreada) também ficou de fora.
+- **Outras pendências reais:** Samsung exige DUID por TV no certificado para assinar/publicar o `.wgt` (ou certificado
+  partner); LG depende da conta Developer Mode por TV (sessão que vence e o instalador renova); chave própria do
+  instalador e jurídico da LGPL do spake2-java (`apps-celular/instalador/LEIAME.md`). 5.000 templates por segmento,
+  relatório para anunciante/publicidade paga, WhatsApp, API/webhooks e fase 2 (redes sociais, videowall, toque, SSO)
+  constam do plano em `docs/FUNCIONALIDADES.md` conforme o estágio atual de cada um — confira lá antes de prometer.
 
 ## De onde veio o código
 
