@@ -107,7 +107,7 @@ const officeDto = (o) => ({
   ...(o.n_users === undefined ? {} : { users: Number(o.n_users) || 0 }), // quantos usuários o painel da repartição tem (só na leitura geral)
 });
 const liveOf = (d) => ({
-  lastSeen: num(d.last_seen), onlineSince: num(d.online_since), state: d.state || null, source: d.source || null, net: d.net || null, lastError: d.last_error || null,
+  lastSeen: num(d.last_seen), onlineSince: num(d.online_since), bootSec: num(d.boot_sec), lastCrash: d.last_crash || null, lastCrashAt: num(d.last_crash_at), state: d.state || null, source: d.source || null, net: d.net || null, lastError: d.last_error || null,
   uptimeSec: num(d.uptime_sec), locked: d.locked == null ? null : Boolean(d.locked), appVersion: d.app_version || '', revSeen: d.rev_seen || null, shotAt: num(d.shot_at),
 });
 const deviceDto = (d, groups = []) => ({
@@ -597,8 +597,8 @@ export function createTelas({
       const dev = req.dev; const tenantId = req.tenantId; const t = now();
       const hb = C.cleanHeartbeat(req.body);
       const since = dev.last_seen && dev.online_since && t - Number(dev.last_seen) <= OFFLINE_MS ? Number(dev.online_since) : t;
-      await db.run('UPDATE telas_devices SET last_seen = ?, online_since = ?, state = ?, source = ?, net = ?, last_error = ?, uptime_sec = ?, locked = ?, rev_seen = ?, app_version = ? WHERE id = ? AND tenant_id = ?',
-        [t, since, hb.state, hb.source, hb.net, hb.lastError, hb.uptimeSec, hb.locked, hb.rev, hb.appVersion || dev.app_version || '', dev.id, tenantId]);
+      await db.run('UPDATE telas_devices SET last_seen = ?, online_since = ?, state = ?, source = ?, net = ?, last_error = ?, uptime_sec = ?, locked = ?, rev_seen = ?, app_version = ?, boot_sec = ?, last_crash = COALESCE(?, last_crash), last_crash_at = COALESCE(?, last_crash_at) WHERE id = ? AND tenant_id = ?',
+        [t, since, hb.state, hb.source, hb.net, hb.lastError, hb.uptimeSec, hb.locked, hb.rev, hb.appVersion || dev.app_version || '', hb.bootSec, hb.lastCrash, hb.lastCrashAt, dev.id, tenantId]);
       // a TV box ativada antes do vínculo (§32) manda o hwid no sinal de vida: a tela ganha o vínculo uma vez (nunca troca o que já tem)
       const hw = C.cleanHwid(req.body?.hwid);
       if (hw && !dev.hwid_hash) {

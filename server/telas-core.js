@@ -354,6 +354,10 @@ export function cleanHeartbeat(b) {
     appVersion: line(b?.appVersion, 40), uptimeSec: Number.isFinite(up) && up >= 0 ? Math.min(Math.round(up), 4e9) : null,
     lastError: b?.lastError == null ? null : line(b.lastError, 300) || null,
     locked: typeof b?.locked === 'boolean' ? (b.locked ? 1 : 0) : null,
+    // 15/12: há quanto tempo o aparelho está ligado e a última queda do app (resumo e hora), para o diagnóstico remoto
+    bootSec: Number.isFinite(Number(b?.bootSec)) && Number(b.bootSec) >= 0 ? Math.min(Math.round(Number(b.bootSec)), 4e9) : null,
+    lastCrash: b?.lastCrash == null ? null : line(b.lastCrash, 500) || null,
+    lastCrashAt: Number.isFinite(Number(b?.lastCrashAt)) && Number(b.lastCrashAt) > 0 ? Math.round(Number(b.lastCrashAt)) : null,
   };
 }
 export const cleanDeviceInfo = (d) => ({ model: line(d?.model, 80), android: line(d?.android, 40), appVersion: line(d?.appVersion, 40), serial: line(d?.serial, 80) });

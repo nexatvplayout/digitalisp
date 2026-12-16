@@ -257,6 +257,15 @@ class Store(ctx: Context) {
         get() = p.getLong("updAt", 0L)
         set(v) { p.edit().putLong("updAt", v).apply() }
 
+    /** A última queda do app (15/12): "Tipo: mensagem | onde (arquivo:linha) < quem chamou…", para o diagnóstico remoto. */
+    var lastCrash: String
+        get() = p.getString("lastCrash", "") ?: ""
+        set(v) { p.edit().putString("lastCrash", v.take(500)).commit() }
+
+    var lastCrashAt: Long
+        get() = p.getLong("lastCrashAt", 0L)
+        set(v) { p.edit().putLong("lastCrashAt", v).commit() }
+
     /** Quedas recentes do app (epoch ms), para não reabrir em laço quando cai na partida. */
     var crashTimes: List<Long>
         get() = (p.getString("crashes", "") ?: "").split(',').mapNotNull { it.toLongOrNull() }

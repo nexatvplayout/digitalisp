@@ -85,7 +85,10 @@ CREATE TABLE IF NOT EXISTS telas_devices (
   internal      INTEGER NOT NULL DEFAULT 0,
   sector_id     ${big},
   hwid_hash     TEXT,
-  recovered_at  ${big}
+  recovered_at  ${big},
+  boot_sec      ${big},
+  last_crash    TEXT,
+  last_crash_at ${big}
 );
 CREATE INDEX IF NOT EXISTS idx_telas_devices_tenant ON telas_devices(tenant_id, office_id);
 CREATE UNIQUE INDEX IF NOT EXISTS idx_telas_devices_token ON telas_devices(token_hash);
@@ -669,6 +672,10 @@ export const TELAS_IDENTITY = Object.freeze(['telas_regions', 'telas_offices', '
  *     alert_reach (JSON do "Alcance dos alertas" das repartições de emergência; NULL = o de fábrica do tipo).
  */
 export const TELAS_ADDED_COLS = Object.freeze([
+  // 15/12: o diagnóstico remoto da TV box (há quanto tempo o aparelho está ligado e a última queda do app)
+  ['telas_devices', 'boot_sec', 'INTEGER', 'BIGINT'],
+  ['telas_devices', 'last_crash', 'TEXT', 'TEXT'],
+  ['telas_devices', 'last_crash_at', 'INTEGER', 'BIGINT'],
   ['telas_missing', 'qr_mode', "TEXT NOT NULL DEFAULT 'default'", "TEXT NOT NULL DEFAULT 'default'"],
   ['telas_missing', 'qr_data', 'TEXT', 'TEXT'],
   ['telas_missing', 'qr_label', 'TEXT', 'TEXT'],

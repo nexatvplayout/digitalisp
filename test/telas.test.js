@@ -210,10 +210,10 @@ test('alerta: campos limpos, prazo obrigatório (1 min a 7 dias), alcance só en
 
 test('sinal de vida e cadastro: só valores conhecidos, textos cortados, ponto no mapa conferido', () => {
   assert.deepEqual(C.cleanHeartbeat({ rev: 'abc', state: 'playing', source: 'hls', net: 'wifi', appVersion: '1.0.0', uptimeSec: 3600.4, lastError: null, locked: true }),
-    { rev: 'abc', state: 'playing', source: 'hls', net: 'wifi', appVersion: '1.0.0', uptimeSec: 3600, lastError: null, locked: 1 });
+    { rev: 'abc', state: 'playing', source: 'hls', net: 'wifi', appVersion: '1.0.0', uptimeSec: 3600, lastError: null, locked: 1, bootSec: null, lastCrash: null, lastCrashAt: null });
   assert.deepEqual(C.cleanHeartbeat({ rev: {}, state: '<script>', source: 'usb', net: 5, appVersion: 'x'.repeat(100), uptimeSec: -1, lastError: 'e'.repeat(999), locked: 'sim' }),
-    { rev: null, state: null, source: null, net: null, appVersion: 'x'.repeat(40), uptimeSec: null, lastError: 'e'.repeat(300), locked: null });
-  assert.deepEqual(C.cleanHeartbeat(undefined), { rev: null, state: null, source: null, net: null, appVersion: '', uptimeSec: null, lastError: null, locked: null });
+    { rev: null, state: null, source: null, net: null, appVersion: 'x'.repeat(40), uptimeSec: null, lastError: 'e'.repeat(300), locked: null, bootSec: null, lastCrash: null, lastCrashAt: null });
+  assert.deepEqual(C.cleanHeartbeat(undefined), { rev: null, state: null, source: null, net: null, appVersion: '', uptimeSec: null, lastError: null, locked: null, bootSec: null, lastCrash: null, lastCrashAt: null });
   assert.deepEqual(C.cleanDeviceInfo({ model: ' B13\n', android: 13, appVersion: '1.0.0', serial: null }), { model: 'B13', android: '13', appVersion: '1.0.0', serial: '' });
   assert.deepEqual(C.cleanPoint(-22.90684999, '-43.1729'), { lat: -22.90685, lng: -43.1729 }); assert.deepEqual(C.cleanPoint(null, ''), { lat: null, lng: null });
   for (const [a, b] of [[-22, null], [null, -43], [91, 0], [0, 181], ['x', 'y'], [Infinity, 0]]) assert.equal(status(() => C.cleanPoint(a, b)), 400, `${a},${b}`);

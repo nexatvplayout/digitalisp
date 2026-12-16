@@ -2,7 +2,9 @@ import { DatabaseSync } from 'node:sqlite';
 import path from 'node:path';
 import { sqliteDDL, sqliteIndexes } from './schema.js';
 // domínios automáticos (server/dominios.js): o estado na Cloudflare, o teste do https e quem cadastrou
-const SQLITE_ADDED_COLS = [['domains', 'cf_state', 'TEXT'], ['domains', 'https_status', 'TEXT'], ['domains', 'created_by', 'INTEGER']];
+const SQLITE_ADDED_COLS = [['domains', 'cf_state', 'TEXT'], ['domains', 'https_status', 'TEXT'], ['domains', 'created_by', 'INTEGER'],
+  // 15/12: o diagnóstico remoto da TV box
+  ['telas_devices', 'boot_sec', 'INTEGER'], ['telas_devices', 'last_crash', 'TEXT'], ['telas_devices', 'last_crash_at', 'INTEGER']];
 
 /** Acima disto (no Windows) o SQLite costuma falhar com "unable to open database file": MAX_PATH = 260, menos "-wal"/"-shm". */
 export const WIN_SQLITE_PATH_MAX = 240;

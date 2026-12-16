@@ -632,9 +632,15 @@ object Engine {
             .put("source", playerSource)
             .put("appVersion", BuildConfig.VERSION_NAME)
             .put("uptimeSec", uptimeSec())
+            // 15/12: há quanto tempo o APARELHO está ligado (uptimeSec é desde a abertura do app) e a última queda do
+            // app (das últimas 24 h): separa "o app caiu e reabriu" de "o Android reiniciou" sem precisar de cabo
+            .put("bootSec", SystemClock.elapsedRealtime() / 1000)
             .put("net", net())
             .put("lastError", store.lastError.ifEmpty { null } ?: JSONObject.NULL)
             .put("locked", locked)
+        store.lastCrash.takeIf { it.isNotEmpty() && System.currentTimeMillis() - store.lastCrashAt < 24 * 3600_000L }?.let {
+            body.put("lastCrash", it).put("lastCrashAt", store.lastCrashAt)
+        }
         // o vínculo da licença com o aparelho para a tela ativada antes dele (§32); o servidor grava uma vez
         hwid()?.let { body.put("hwid", it) }
         // TV Corporativa (§4.3): o relatório de exibição; só é descontado depois do 200
@@ -765,6 +771,12 @@ object Engine {
             val times = (s.crashTimes + now).filter { now - it < 5 * 60_000L }
             s.crashTimes = times
             s.lastError = PREFIX_QUEDA + e.javaClass.simpleName
+            // o resumo da queda (o tipo, a mensagem e os primeiros pontos do código), guardado à parte: o lastError é
+            // trocado pelo próximo aviso, e sem ele não dá para saber de longe por que o app caiu
+            val raiz = generateSequence(e) { it.cause?.takeIf { c -> c !== it } }.last()
+            val onde = raiz.stackTrace.take(6).joinToString(" < ") { "${it.fileName ?: it.className.substringAfterLast('.')}:${it.lineNumber}" }
+            s.lastCrash = "${raiz.javaClass.simpleName}: ${raiz.message.orEmpty().take(160)} | $onde"
+            s.lastCrashAt = now
             Alarms.scheduleRestart(ctx.applicationContext, if (times.size >= 5) 60_000L else 2_000L)
         } catch (_: Throwable) {
         }
