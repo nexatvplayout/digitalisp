@@ -165,14 +165,11 @@ Pacotes prontos ficam em `C:\Projetos\digital-isp-pacotes\tv-<versão>\` (o `.ip
 
 ### Trabalho em andamento quando esta passagem foi escrita
 
-- **Posição da zona suspensa** (pedido do dono em 15/12): "em layouts que têm relógio ou gadgets suspensos (sobre a
-  imagem), permita escolher onde ele vai aparecer (inferior esquerdo/direito, superior esquerdo/direito etc.)".
-  Feito no editor (`public/admin/views/tvcorp-layouts.js`: `POSICOES`, `posXY`, `posPick`, um seletor "Posição"
-  ao lado do "fundo N%" quando a zona está "por cima"; 9 posições, a 2% da borda, mantendo o tamanho). Só muda
-  `x`/`y` da zona, que os três players já leem: **não precisa de versão nova dos apps**.
-  Está no commit **WIP** da branch `claude/digital-isp-setup-c10b7c` (worktree `digital-isp-setup-c10b7c`).
-  **Falta:** conferir no painel local (marcar uma zona como "por cima", trocar a posição e ver a prévia e o
-  quadro), rodar `npm test`, trocar a mensagem do commit WIP por uma de verdade e publicar.
+- **Nada em andamento.** A última entrega foi a **posição da zona suspensa** (15/12, commit `f541923`, publicado e
+  conferido no painel local): em Layouts, a zona "por cima" tem o seletor "Posição" com 9 lugares (cantos, meios e
+  centro, a 2% da borda, mantendo o tamanho). Só muda `x`/`y`; os apps não precisaram de versão nova.
+- Próximos passos sugeridos: as duas branches fora do main (tabela abaixo) e as decisões do dono em
+  `docs/CONCORRENCIA-YELOO.md` ("sem fidelidade", teste grátis, e-mail de suporte no site).
 
 ### Branches com trabalho que NÃO está no `main` (conferido em 15/12 com `git cherry main <branch>`)
 
@@ -182,7 +179,7 @@ Pacotes prontos ficam em `C:\Projetos\digital-isp-pacotes\tv-<versão>\` (o `.ip
 | `claude/competent-mahavira-0a5b45` | `37f6627` tipos de negócio em ordem alfabética no controle da demonstração (`public/parceiro/controle.js`, 3 linhas) | **não está no main**. Aplicar com `git cherry-pick 37f6627`, testar e publicar |
 | `claude/windows-whatsapp-100-instances-2dc2cb` | 40 commits da **Central WhatsApp** (app Windows, até a 1.0.39) | projeto à parte, por decisão; continua na própria sessão "App Windows 100 instâncias WhatsApp". Não juntar ao main sem pedido |
 | `backup-yt-d638687` | cópia de segurança antiga (YouTube contínuo, fusos, demo no site) | já publicado no main por outros commits; pode ser apagada quando o dono quiser |
-| `claude/digital-isp-setup-c10b7c` | o WIP da posição da zona suspensa (acima) | terminar e publicar |
+| `claude/digital-isp-setup-c10b7c` | nada além do main (tudo publicado até `f541923`) | — |
 
 As outras branches `claude/*` das worktrees (`sad-yalow`, `sharp-kilby`, `zealous-galileo`, `friendly-murdock`,
 `relaxed-mcclintock`, `photo-improvement`, `telecom-event-experience-design`, `video-correcao-dia-17-27`) **já estão no main**.
