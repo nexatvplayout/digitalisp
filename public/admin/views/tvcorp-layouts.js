@@ -200,9 +200,25 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
       return s;
     };
     // por cima da imagem: a zona fica sobre as outras, com o fundo translúcido
+    // a zona suspensa (por cima da imagem): o canto ou o meio da tela onde ela aparece, mantendo o tamanho, a 2 % da borda
+    const POSICOES = [['sup-esq', 'Superior esquerdo'], ['sup-centro', 'Superior centro'], ['sup-dir', 'Superior direito'],
+      ['meio-esq', 'Meio à esquerda'], ['centro', 'Centro da tela'], ['meio-dir', 'Meio à direita'],
+      ['inf-esq', 'Inferior esquerdo'], ['inf-centro', 'Inferior centro'], ['inf-dir', 'Inferior direito']];
+    const MARGEM = 2;
+    const posXY = (z, k) => {
+      const ao = (lado, tam) => (lado === 0 ? Math.min(MARGEM, 100 - tam) : lado === 2 ? Math.max(0, 100 - tam - MARGEM) : Math.max(0, Math.round((100 - tam) / 2)));
+      const col = /esq$/.test(k) ? 0 : /dir$/.test(k) ? 2 : 1;
+      const lin = /^sup/.test(k) ? 0 : /^inf/.test(k) ? 2 : 1;
+      return { x: ao(col, z.w), y: ao(lin, z.h) };
+    };
+    const posDe = (z) => POSICOES.find(([k]) => { const p = posXY(z, k); return p.x === z.x && p.y === z.y; })?.[0] || '';
+    const posPick = (z) => el('select', { 'aria-label': `Posição da zona ${z.id} na tela`, onchange: (e) => {
+      if (!e.target.value) return;
+      Object.assign(z, posXY(z, e.target.value)); canvas.paint(); paintRows(); paintPv();
+    } }, opt('', posDe(z) ? 'Posição' : 'Posição: livre (arrastada)', !posDe(z)), ...POSICOES.map(([k, t]) => opt(k, `Posição: ${t.toLowerCase()}`, posDe(z) === k)));
     const layer = (z) => (z.kind === 'video' || z.kind === 'hdmi' ? null : el('span', { class: 'tc-layer' },
       el('label', { class: 'pf-check' }, el('input', { type: 'checkbox', checked: Boolean(z.overlay), 'aria-label': `Zona ${z.id} por cima`, onchange: (e) => { if (e.target.checked) { z.overlay = true; z.opacity ??= 60; } else { delete z.overlay; delete z.opacity; } canvas.paint(); paintRows(); paintPv(); } }), el('span', { text: 'Por cima' })),
-      z.overlay ? el('select', { 'aria-label': `Fundo da zona ${z.id}`, onchange: (e) => { z.opacity = Number(e.target.value); paintPv(); } }, ...[0, 20, 40, 60, 80, 100].map((v) => opt(v, v ? `fundo ${v}%` : 'sem fundo', (z.opacity ?? 60) === v))) : null));
+      z.overlay ? el('select', { 'aria-label': `Fundo da zona ${z.id}`, onchange: (e) => { z.opacity = Number(e.target.value); paintPv(); } }, ...[0, 20, 40, 60, 80, 100].map((v) => opt(v, v ? `fundo ${v}%` : 'sem fundo', (z.opacity ?? 60) === v))) : null, z.overlay ? posPick(z) : null));
     // o fundo do quadro (relógio, QR, clima, texto…): uma das 20 artes (escuras e claras) ou só uma cor; a cor também fica
     // por baixo da arte. Sem escolha, o fundo padrão do tema
     const bgPick = (z) => {
@@ -210,7 +226,7 @@ export function layoutEditor(lay, reload, factoryKey = null, copyOf = null, { ao
       const cor = el('input', { type: 'color', value: z.bgColor || '#1e3a8a', title: 'Cor do fundo', 'aria-label': `Cor do fundo da zona ${z.id}`, hidden: !z.bg,
         oninput: (e) => { z.bgColor = e.target.value; paintPv(); } });
       const grupo = (tone, rot) => el('optgroup', { label: rot }, ...TVC_FUNDOS.filter((x) => x.tone === tone).map((x) => opt(x.key, x.label, z.bg === x.key)));
-      const sel = el('select', { 'aria-label': `Fundo da zona ${z.id}`, onchange: (e) => {
+      const sel = el('select', { 'aria-label': `Arte de fundo da zona ${z.id}`, onchange: (e) => {
         const v = e.target.value;
         if (v) { z.bg = v; if (v === 'cor' && !z.bgColor) z.bgColor = cor.value; } else { delete z.bg; delete z.bgColor; }
         cor.hidden = !v; paintPv();
