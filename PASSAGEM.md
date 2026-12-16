@@ -69,14 +69,157 @@ vale a seção "Estado atual" e os commits do `main`.
   - Testes: `npm test` (unidade, `scripts/testes.mjs unidade`) e `npm run test:servidor` (sobe o servidor). Há ~90
     arquivos em `test/` (telas, tvcorp, layouts, fundos, migração, domínios, e-mail, Asaas, parceiros, prefeitura,
     instalador, Instagram etc.) e testes próprios em `apps-tv/teste/`. Rode **uma bateria pesada por vez**.
-- **Pendente nesta cópia (não publicado):** edição não commitada em `public/admin/views/tvcorp-layouts.js` — posição
-  da zona suspensa (canto/meio/centro, a 2% da borda, mantendo o tamanho). Segue sem commit até ser verificada e
-  publicada pelo fluxo normal; a pasta `entregas/` (não rastreada) também ficou de fora.
+- **Pendente:** ver "Trabalho em andamento" e "Branches com trabalho que NÃO está no `main`" na seção
+  "Passagem completa (15/12/2026)" abaixo.
 - **Outras pendências reais:** Samsung exige DUID por TV no certificado para assinar/publicar o `.wgt` (ou certificado
   partner); LG depende da conta Developer Mode por TV (sessão que vence e o instalador renova); chave própria do
   instalador e jurídico da LGPL do spake2-java (`apps-celular/instalador/LEIAME.md`). 5.000 templates por segmento,
   relatório para anunciante/publicidade paga, WhatsApp, API/webhooks e fase 2 (redes sociais, videowall, toque, SSO)
   constam do plano em `docs/FUNCIONALIDADES.md` conforme o estágio atual de cada um — confira lá antes de prometer.
+
+## Passagem completa (15/12/2026): acessos, como atualizar, aparelhos, sessões e branches
+
+> **Segredos:** nenhuma senha, chave ou token está escrito aqui nem em lugar nenhum do repositório (regra do dono).
+> Abaixo está **onde** cada segredo mora e **como usar sem ver o valor**. A sessão nova roda neste mesmo PC
+> (usuário `mikro`), então todos esses arquivos já estão acessíveis a ela. Nunca copie os valores para o chat, para
+> commits, para docs nem para mensagens.
+
+### Onde ficam os acessos (só os nomes)
+
+| Acesso | Onde fica | Como usar |
+|---|---|---|
+| SSH do servidor de produção (VPS KingHost, usuário `digitalisp`, sem sudo) | `~/.ssh/config` (atalho `digitalisp-servidor`) e a chave `~/.ssh/digitalisp_servidor` | `ssh digitalisp-servidor` |
+| Variáveis do servidor (`SESSION_SECRET`, `SUPERADMIN_USER`, `SUPERADMIN_PASSWORD`, `ADMIN_USER`, `ADMIN_PASSWORD`, `DATABASE_URL`, `R2_*`, `CLOUDFLARE_ACCOUNT_ID`, `CLOUDFLARE_API_TOKEN`, `CF_TUNNEL`, `SITE_FINAL_HOSTS`, `SERVER_IPV4/6`, `CADDY_ASK_PORT`…) | no servidor: `~/.config/digitalisp/digitalisp.env` (permissão 600) | ler só o NOME com `grep -oE '^[A-Z_0-9]+=' ~/.config/digitalisp/digitalisp.env`; mudar valor só se o dono pedir |
+| Banco de produção (PostgreSQL 16, banco `digitalisp`) | no servidor, socket local sem senha | `ssh digitalisp-servidor 'psql digitalisp -c "…"'` — **só leitura ou mudança aditiva** |
+| Login do painel (superadmin e admin) | as senhas são as do `.env` do servidor; o dono as tem | **nunca digitar a senha do dono**; peça para ele entrar quando precisar |
+| SMTP (e-mail) e Asaas | gravados no banco pelo painel (Configurações → Integrações) | usar `server/email.js` / `server/asaas.js`; nunca ler a senha |
+| GitHub (`origin` = `github.com/nexatvplayout/digitalisp`) | credencial do Git deste PC (usuário `nexatvplayout`) | `git push origin main` |
+| Assinatura do app Samsung (Tizen) | perfil **NEXA** do Tizen Studio (`C:\tizen-studio-data\profile\profiles.xml`) | `--perfil=NEXA` no empacotador (abaixo) |
+| Assinatura do APK Android | build assinado com a chave de debug (`-Ptelas.assinarComDebug=true`) | ver "Atualizar o app Android" |
+| OpenArt (imagens, sempre `gpt-image-2`, no máx. 1080/2K) | conector OpenArt do Claude | projeto `seMp4Wfswn54EQCJUBu7` (Personal Project), pasta `42RWkwahAzGJzCiy8lQP` ("DIGITAL ISP") |
+| Cloudflare (DNS, proxy, Pages do site) | painel da Cloudflare do dono; token só no `.env` do servidor | proxy LIGADO; não abrir 80/443; não religar o túnel |
+| Outras chaves no `~/.ssh` (`radar_vps`, `nexa_sp2`) | são de outros projetos | **não usar aqui** (o Radar divide a máquina: não mexer em nada dele) |
+
+### Como atualizar o sistema (fluxo usado em todas as publicações)
+
+Trabalhe numa worktree própria (`C:\Projetos\digital-isp\.claude\worktrees\<nome>`). Outras sessões também publicam
+no `main`: **sempre rebase antes**.
+
+```sh
+# 1) testes (uma bateria pesada por vez); precisa dar "fail 0"
+timeout 560 npm test > /tmp/t.log; grep "^ℹ fail" /tmp/t.log
+# 2) commit (mensagem em português, explicando o que muda para o dono), terminando com:
+#    Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>
+git commit -q -F msg.txt
+# 3) rebase no main, merge rápido no checkout principal, push e publicar
+git rebase -q main
+cd /c/Projetos/digital-isp && git merge -q --ff-only refs/heads/<sua-branch> && git push -q origin main && sh scripts/publicar.sh
+# 4) conferir no ar
+curl -s https://www.digitalisp.com.br/api/versao     # o "commit" tem que ser o seu
+```
+
+- `scripts/publicar.sh` empurra o `main` para `digitalisp-servidor:/opt/digitalisp/repo.git`, faz o checkout em
+  `/opt/digitalisp/app`, grava `VERSAO`, roda `npm ci`, reinicia `systemctl --user restart digitalisp`, espera o
+  `/healthz` e aquece o cache da Cloudflare. Log do servidor: `/opt/digitalisp/logs/servidor.log`.
+- A Cloudflare guarda `/tvcorp/*` por 4 h: arquivo novo nessa pasta precisa de nome novo ou `?v=` com a versão.
+- Nunca usar `git stash` (a pilha é compartilhada entre worktrees). Para guardar trabalho, faça um commit `WIP`.
+- Rodar local: `npm install` e `npm run dev` → `http://localhost:3000/admin/` (SQLite em `./data`).
+
+### Atualizar o app Android (TV box / stick) — hoje 0.3.23 (versionCode 26)
+
+```sh
+# subir versionCode e versionName em android/app/build.gradle.kts
+export JAVA_HOME=/c/Projetos/nexa-ferramentas/jdk-21.0.13+9      # com Java 8 o Gradle falha
+cd android && ./gradlew.bat --no-daemon -q testReleaseUnitTest assembleRelease -Ptelas.assinarComDebug=true
+cd .. && node scripts/telas-app-publicar.mjs   # copia o APK para server/assets/telas-app + latest.json
+# commitar server/assets/telas-app e publicar: as TVs se atualizam sozinhas por /telas/app/latest.json
+```
+
+Instalar direto no stick da bancada (Android 9, Wi-Fi):
+
+```sh
+A=/c/Projetos/nexa-ferramentas/android-sdk/platform-tools/adb.exe
+$A connect 192.168.100.122:5555
+$A -s 192.168.100.122:5555 install -r -g server/assets/telas-app/*.apk
+$A -s 192.168.100.122:5555 shell monkey -p br.com.digitalisp.telas -c android.intent.category.LEANBACK_LAUNCHER 1
+$A -s 192.168.100.122:5555 exec-out screencap -p > tela.png    # ver a tela
+```
+
+O stick tem tabela de fuso antiga (horário de verão): o app corrige com `core/Fusos.kt`; não mexer no fuso do aparelho.
+
+### Atualizar os apps Samsung/LG — hoje 1.0.48
+
+```sh
+# subir a versão nos 5 lugares: apps-tv/comum/js/nucleo.js (VERSAO), apps-tv/package.json, package-lock.json,
+# apps-tv/tizen/config.xml e apps-tv/webos/appinfo.json
+node apps-tv/scripts/previa.js                      # regera a prévia das TVs a partir de public/shared/tvcorp-previa.*
+(cd apps-tv && npm test)                            # fail 0
+export PATH="$PATH:/c/tizen-studio/tools/ide/bin:/c/tizen-studio/tools"
+node apps-tv/scripts/empacotar.js tizen --perfil=NEXA --saida=C:/Projetos/digital-isp-pacotes/tv-<versão>
+sdb.exe connect 192.168.100.107                     # a TV Samsung da bancada (UN58TU7020GXZD); o IP já foi .131
+tizen.bat install -n DigitalISP-<versão>.wgt -t UN58TU7020GXZD   # rodar dentro de .../tv-<versão>/tizen (o -s dá erro 116)
+tizen.bat run -p DgIspTela1.Telas -t UN58TU7020GXZD
+```
+
+Pacotes prontos ficam em `C:\Projetos\digital-isp-pacotes\tv-<versão>\` (o `.ipk` da LG sai com `empacotar.js webos`).
+
+### Trabalho em andamento quando esta passagem foi escrita
+
+- **Posição da zona suspensa** (pedido do dono em 15/12): "em layouts que têm relógio ou gadgets suspensos (sobre a
+  imagem), permita escolher onde ele vai aparecer (inferior esquerdo/direito, superior esquerdo/direito etc.)".
+  Feito no editor (`public/admin/views/tvcorp-layouts.js`: `POSICOES`, `posXY`, `posPick`, um seletor "Posição"
+  ao lado do "fundo N%" quando a zona está "por cima"; 9 posições, a 2% da borda, mantendo o tamanho). Só muda
+  `x`/`y` da zona, que os três players já leem: **não precisa de versão nova dos apps**.
+  Está no commit **WIP** da branch `claude/digital-isp-setup-c10b7c` (worktree `digital-isp-setup-c10b7c`).
+  **Falta:** conferir no painel local (marcar uma zona como "por cima", trocar a posição e ver a prévia e o
+  quadro), rodar `npm test`, trocar a mensagem do commit WIP por uma de verdade e publicar.
+
+### Branches com trabalho que NÃO está no `main` (conferido em 15/12 com `git cherry main <branch>`)
+
+| Branch | O que tem | O que fazer |
+|---|---|---|
+| `origin/claude/kind-mendel-1zuw18` (só no GitHub) | `3b0a6cd` "Esqueci minha senha" por e-mail na revenda e no cliente final; `npm run admin:reset` | **não está no main**. Revisar contra o main atual (o e-mail já funciona), testar e publicar se o dono quiser |
+| `claude/competent-mahavira-0a5b45` | `37f6627` tipos de negócio em ordem alfabética no controle da demonstração (`public/parceiro/controle.js`, 3 linhas) | **não está no main**. Aplicar com `git cherry-pick 37f6627`, testar e publicar |
+| `claude/windows-whatsapp-100-instances-2dc2cb` | 40 commits da **Central WhatsApp** (app Windows, até a 1.0.39) | projeto à parte, por decisão; continua na própria sessão "App Windows 100 instâncias WhatsApp". Não juntar ao main sem pedido |
+| `backup-yt-d638687` | cópia de segurança antiga (YouTube contínuo, fusos, demo no site) | já publicado no main por outros commits; pode ser apagada quando o dono quiser |
+| `claude/digital-isp-setup-c10b7c` | o WIP da posição da zona suspensa (acima) | terminar e publicar |
+
+As outras branches `claude/*` das worktrees (`sad-yalow`, `sharp-kilby`, `zealous-galileo`, `friendly-murdock`,
+`relaxed-mcclintock`, `photo-improvement`, `telecom-event-experience-design`, `video-correcao-dia-17-27`) **já estão no main**.
+
+### Sessões do Claude ligadas ao DIGITAL ISP (grupo "DIGITAL ISP" na barra lateral)
+
+| Sessão | Pasta | Situação |
+|---|---|---|
+| **Coordenadora / setup** (esta; id `local_c0accf7e-51db-4d87-a1d2-7e8a13f5b9df`) | worktree `digital-isp-setup-c10b7c` | instalação do stick e da Samsung, fundos dos quadros, YouTube contínuo, demo no site, login, fusos. Abriu as sessões abaixo |
+| Comparar com o Yeloo Player e implantar o que falta | `sharp-kilby-61a466` | terminada e publicada; decisões pendentes do dono em `docs/CONCORRENCIA-YELOO.md` |
+| Agenda por telas, playlist de áudios e vinhetas por cima | `sad-yalow-397fc5` | terminada e publicada (APK 0.3.22, TVs 1.0.47) |
+| Painel de revenda com comissão no superadmin | `zealous-galileo-9a7959` | terminada e publicada |
+| 100 modelos de slides com GPT Image nas Mídias | `friendly-murdock-956ae7` | terminada e publicada (hoje são 400 artes) |
+| Planos e módulos da revenda e gestão remota | `C:\Projetos\digital-isp` | terminada e publicada |
+| Ligar o Cloudflare R2 no servidor | `digital-isp-setup-c10b7c` | terminada |
+| Biblioteca de 5.000 templates por segmento | `relaxed-mcclintock-1c97a6` | terminada e publicada |
+| Tipos de negócio em ordem alfabética na demonstração | `competent-mahavira-0a5b45` | **commit fora do main** (ver tabela de branches) |
+| App Windows 100 instâncias WhatsApp | `windows-whatsapp-100-instances-2dc2cb` | projeto à parte (Central WhatsApp 1.0.39) |
+| Experiência interativa para evento telecom | `telecom-event-experience-design-891fc2` | parada desde 12/12 |
+| Melhoria de fotos / Vídeo correção dia 17/27 | `photo-improvement-42d9d9`, `video-correcao-dia-17-27-62f5bd` | antigas, já no main |
+
+Outros projetos do dono (NEXA Broadcast, Radar de Leads, OMNIEVENTS, StudioFy) têm sessões próprias: **não mexer
+neles a partir daqui**.
+
+### Como uma sessão nova lê as conversas anteriores (para nada se perder)
+
+Cada conversa do Claude Code fica gravada neste PC como `.jsonl` (uma linha JSON por mensagem):
+
+- Pasta de cada worktree: `C:\Users\mikro\.claude\projects\C--Projetos-digital-isp--claude-worktrees-<nome-da-worktree>\`
+- Esta conversa (coordenadora, a mais longa):
+  `C:\Users\mikro\.claude\projects\C--Projetos-digital-isp--claude-worktrees-digital-isp-setup-c10b7c\a44ad457-d2bf-47d3-9848-efc5b22d8b7d.jsonl`
+  (a mesma pasta tem mais 3 conversas antigas desta worktree)
+- Memória que vale para todas as sessões do projeto: `C:\Users\mikro\.claude\projects\C--Projetos-digital-isp\memory\`
+  (`MEMORY.md` e um arquivo por regra: publicar automático, Samsung, OpenArt, túnel, Cloudflare, e-mail etc.)
+- Para procurar um assunto: `grep -l "palavra" C:/Users/mikro/.claude/projects/C--Projetos-digital-isp*/*.jsonl`, ou
+  pela ferramenta de busca de conversas do app (`search_session_transcripts`).
+- Os `.jsonl` podem ter trechos de saída de comandos: **não copie dali nenhum segredo** para lugar nenhum.
 
 ## De onde veio o código
 
