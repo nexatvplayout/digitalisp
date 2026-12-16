@@ -61,6 +61,21 @@ function editFeed(x, reload, kindKey = 'rss') {
       const url = el('input', { type: 'url', maxlength: '500', value: c.url || '', placeholder: 'https://…/feed' });
       const credit = el('input', { type: 'text', maxlength: '60', value: c.credit || '', placeholder: 'Ex.: Blog da empresa' });
       const hint = note('');
+      const btConectar = btn('Conectar com Instagram', async () => {
+        try {
+          const r = await tapi('/api/tvcorp/instagram/url', { method: 'GET' });
+          if (!r?.url) throw new Error(r?.error || 'Não deu para ligar o Instagram.');
+          window.open(r.url, '_blank', 'width=900,height=700');
+          const ouvir = async (ev) => {
+            if (ev.origin !== window.location.origin) return;
+            window.removeEventListener('message', ouvir);
+            if (ev.data && ev.data.instagram === 'ok') { toast('Instagram conectado. A fonte está pronta.'); await reload(); }
+            else if (ev.data && ev.data.instagram) toast(ev.data.instagram.replace('erro', 'Não deu para conectar o Instagram: ').replace('expirado', 'O código expirou: ').replace('nao-configurado', 'O dono ainda não ligou o Instagram no servidor: '));
+          };
+          window.addEventListener('message', ouvir);
+        } catch (e) { toast(e.message); }
+      }, 'small primary');
+      btConectar.title = 'Liga a conta do Instagram da empresa ao painel da DIGITAL ISP (o app do Meta precisa estar cadastrado pelo dono).';
       // Instagram (29/11): o token de acesso da conta profissional; o servidor guarda e renova sozinho (nunca volta para o painel)
       const token = el('input', { type: 'password', autocomplete: 'off', maxlength: '600', placeholder: c.hasToken ? 'Token guardado (cole outro para trocar)' : 'Cole o token de acesso' });
       const tokenF = f('Token do Instagram', token, 'No Meta for Developers, crie um app com a "API do Instagram com login do Instagram", ligue a sua conta profissional e gere o token. A tela mostra a foto e a primeira linha da legenda dos últimos posts e o servidor renova o token sozinho.');
@@ -72,12 +87,12 @@ function editFeed(x, reload, kindKey = 'rss') {
         el('li', { text: 'Volte ao app e abra "API do Instagram" → "Configuração da API com login do Instagram". Em "Gerar tokens de acesso", clique em "Adicionar conta", entre com o Instagram da empresa e aceite.' }),
         el('li', { text: 'Ao lado da conta, clique em "Gerar token", copie o texto inteiro e cole no campo acima. O app pode ficar em modo de desenvolvimento: para ler a própria conta, a Meta não pede revisão.' }),
         el('li', { text: 'Salve e clique em "Testar" na lista de fontes: aparecem os últimos posts com foto. O token vale 60 dias e o servidor renova sozinho; se a senha do Instagram mudar, gere outro e cole aqui.' })));
-      const sync = () => { const ig = src.value === 'instagram'; tokenF.hidden = !ig; igGuia.hidden = !ig; url.closest?.('label') && (url.closest('label').hidden = ig); const own = src.value === 'own' || ig; url.disabled = src.value !== 'own'; credit.disabled = !own; const p = CAT.news.find((y) => y.key === src.value); hint.textContent = p ? (p.credit ? `Uso livre com o crédito. Na tela: "Fonte: ${p.credit}".` : 'Conteúdo pronto: texto e foto próprios, livres de direitos. Troca sozinho todo dia (8 novos por dia).') : ig ? 'Só o Instagram da própria empresa. No crédito, ponha o @ do perfil (ex.: @minhaloja).' : 'Só o RSS da própria empresa (intranet, blog). Portais comerciais de notícia pedem contrato de licença: não cadastre.'; if (p && (!name.value || CAT.news.some((y) => y.name === name.value))) name.value = p.name; }; // o nome que veio do catálogo acompanha a troca da fonte
+      const sync = () => { const ig = src.value === 'instagram'; tokenF.hidden = !ig; igGuia.hidden = !ig; btConectar.hidden = !ig; url.closest?.('label') && (url.closest('label').hidden = ig); const own = src.value === 'own' || ig; url.disabled = src.value !== 'own'; credit.disabled = !own; const p = CAT.news.find((y) => y.key === src.value); hint.textContent = p ? (p.credit ? `Uso livre com o crédito. Na tela: "Fonte: ${p.credit}".` : 'Conteúdo pronto: texto e foto próprios, livres de direitos. Troca sozinho todo dia (8 novos por dia).') : ig ? 'Só o Instagram da própria empresa. No crédito, ponha o @ do perfil (ex.: @minhaloja).' : 'Só o RSS da própria empresa (intranet, blog). Portais comerciais de notícia pedem contrato de licença: não cadastre.'; if (p && (!name.value || CAT.news.some((y) => y.name === name.value))) name.value = p.name; }; // o nome que veio do catálogo acompanha a troca da fonte
       src.addEventListener('change', sync); sync();
       const each = el('input', { type: 'number', min: '5', max: '120', value: String(c.secondsEach ?? 12) });
-      put(box, f('Fonte', src), f('Endereço', url), tokenF, igGuia, f('Crédito na tela', credit), f('Cada notícia fica na tela (segundos, 5 a 120)', each), hint);
+      put(box, f('Fonte', src), f('Endereço', url), tokenF, btConectar, igGuia, f('Crédito na tela', credit), f('Cada notícia fica na tela (segundos, 5 a 120)', each), hint);
       const segs = () => Math.max(5, Math.min(120, Math.round(Number(each.value) || 12)));
-      read = () => { if (src.value === 'instagram') { if (!token.value.trim() && !c.hasToken) throw new Error('Cole o token de acesso do Instagram.'); return { source: 'instagram', ...(token.value.trim() ? { token: token.value.trim() } : {}), credit: credit.value.trim(), secondsEach: segs() }; } if (src.value !== 'own') return { source: src.value, secondsEach: segs() }; if (!/^https:\/\//.test(url.value.trim())) throw new Error('O endereço precisa começar com https://'); return { source: 'own', url: url.value.trim(), credit: credit.value.trim(), secondsEach: segs() }; };
+      read = () => { if (src.value === 'instagram') { if (!token.value.trim() && !c.hasToken) throw new Error('Cole o token de acesso do Instagram ou use "Conectar com Instagram".'); return { source: 'instagram', ...(token.value.trim() ? { token: token.value.trim() } : {}), credit: credit.value.trim(), secondsEach: segs() }; } if (src.value !== 'own') return { source: src.value, secondsEach: segs() }; if (!/^https:\/\//.test(url.value.trim())) throw new Error('O endereço precisa começar com https://'); return { source: 'own', url: url.value.trim(), credit: credit.value.trim(), secondsEach: segs() }; };
     } else if (k === 'quotes') {
       const picks = new Set(c.currencies || ['USD', 'EUR']);
       const provider = el('select', {}, ...Object.entries(CAT.providers).map(([k, l]) => opt(k, l, (c.provider || 'awesome') === k)));

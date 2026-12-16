@@ -18,6 +18,9 @@ import { hiddenCodes, porTela } from './site-planos.js';
 import { setTelasContratadas, TELAS_MAX } from './telas-contratadas.js';
 import { clientIp } from './clientip.js';
 import { createLimiter } from './ratelimit.js';
+import { planoComercial } from './plano-comercial.js';
+
+
 
 const text = (v, max) => String(v ?? '').replace(/[\u0000-\u001f\u007f]/g, ' ').replace(/\s+/g, ' ').trim().slice(0, max);
 const EMAIL = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
@@ -114,6 +117,17 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
       if (tipo === 'final') await setTipoTopo(id, 'final');
       const grupo = await access.createTenantGroups(id);
       await access.createUser({ username: email, name: responsavel, password: senhaNova(), mustChange: true, groupIds: [grupo] }, id);
+      // Teste grátis sem cartão (docs/CONCORRENCIA-YELOO.md, item 4, 15/12/2026): o plano começa como `trial` por
+      // `testeGratisDias` (padrão 14) com `current_period_end` marcado, sem gerar fatura no Asaas e sem bloquear a
+      // conta até o pagamento. A conta nasce ativa no teste e o acesso chega por e-mail como na liberação.
+      const pol = await planoComercial();
+      if (b.teste === true && pol.testeGratisDias > 0) {
+        const ate = Date.now() + pol.testeGratisDias * 86_400_000;
+        await T.setTenantStatus(id, 'trial', { trial_ends_at: ate, current_period_end: ate, cancel_at_period_end: 0 });
+        T.invalidateTenants();
+        await auditar({ userId: null, username: 'site', action: 'teste grátis pelo site', detail: `${name} (${tipo === 'final' ? 'usuário final' : 'revenda'}, plano ${plan.code}, ${telas} tela${telas > 1 ? 's' : ''}); teste de ${pol.testeGratisDias} dias até ${new Date(ate).toLocaleDateString('pt-BR')}, sem cartão e sem cobrança`, status: 201, ip: clientIp(req), tenantId: id }).catch(() => {});
+        return res.status(201).json({ teste: true, dias: pol.testeGratisDias, ate, email, plano: plan.name, telas, valorCents: 0 });
+      }
       cobranca = await primeiraCobranca(id, 'site');
       if (!cobranca?.gerada) throw fail(503, 'Não conseguimos gerar a cobrança agora. Fale com a gente pelo WhatsApp que a gente finaliza com você.');
       await bloquearAtePagar(id, cobranca.faturaId);

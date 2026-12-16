@@ -61,9 +61,12 @@ export function cleanFeed(kind, b, { partial = false, cur = null } = {}) {
       const source = c.source ?? 'own';
       // DIGITAL ISP (29/11): os posts do Instagram da empresa (conta profissional), pelo token de acesso de longa duração
       // (Instagram API com o login do Instagram). O token fica só no servidor: o painel recebe só "hasToken".
+      // (15/12/2026) "Entrar com Instagram" em um clique (server/instagram-oauth.js): a única peça que falta ao dono
+      // é cadastrar o app da DIGITAL ISP no Meta (credenciais em Integrações, guardadas no servidor) e passar o app
+      // por revisão da Meta; o painel então conecta sem colar token. O token colado segue valendo como plano B.
       if (source === 'instagram') {
         const token = String(c.token ?? '').trim() || cur?.token || '';
-        if (!/^[A-Za-z0-9_.|-]{40,600}$/.test(token)) throw fail(400, 'Instagram: cole o token de acesso da conta (Meta for Developers → Instagram → Gerar token).');
+        if (!/^[A-Za-z0-9_.|-]{40,600}$/.test(token)) throw fail(400, 'Instagram: use “Entrar com Instagram” ou cole o token de acesso da conta (Meta for Developers → Instagram → Gerar token).');
         out.config = { source, token, credit: line(c.credit, 60) || 'Instagram' };
       } else if (source === 'own') out.config = { source, url: cleanHttpsUrl(c.url, 'Endereço do RSS') || (() => { throw fail(400, 'Endereço do RSS: informe o endereço https:// do feed da empresa.'); })(), credit: line(c.credit, 60) };
       else if (NEWS.has(source)) out.config = { source };

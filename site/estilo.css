@@ -538,6 +538,10 @@ textarea { resize: vertical; }
   content: ""; position: absolute; left: 0; top: .35em; width: 13px; height: 7px;
   border-left: 2.5px solid var(--ciano); border-bottom: 2.5px solid var(--ciano); transform: rotate(-45deg);
 }
+.planos-comercial { margin-top: 26px; padding: 20px 22px; border-radius: var(--raio); background: #f6f8ff; border: 1px solid var(--borda); }
+.planos-comercial h3 { font-size: 1.05rem; margin: 0 0 10px; color: var(--marinho); }
+.planos-comercial p { margin: 0 0 10px; font-size: .97rem; color: var(--texto); }
+.planos-comercial p:last-child { margin: 0; }
 
 /* a TV ao vivo (seção #ao-vivo): a foto da TV com a demonstração de verdade (/demo-site) no lugar da tela. A página da
    demonstração é desenhada em 1920×1080 e reduzida pela escala (--tv-escala, que o script da página ajusta pela largura da tela) */

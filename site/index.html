@@ -541,6 +541,10 @@
     </div>
     <div class="carrossel-pontos" id="pontos-planos" aria-hidden="true"></div>
     <div class="planos-comum" id="planos-comum" hidden></div>
+    <div class="planos-comercial" id="planos-comercial">
+      <h3>Condições claras, sem pegadinha</h3>
+      <p>Pré-pago por 30 dias, sem fidelidade: cancele quando quiser, direto no painel, sem multa. Teste grátis por 14 dias, sem cartão de crédito. Migração de outro sistema: arraste a pasta de mídias para o painel.</p>
+    </div>
     <p class="planos-nota">Valores mensais para a revenda (o provedor). Fale com a gente para montar o plano da sua operação.</p>
   </div>
 </section>
@@ -568,6 +572,8 @@
       <h2 id="t-contato">Contato</h2>
       <p class="lead">Fale com a gente pelo WhatsApp, ou preencha o formulário: ele abre o WhatsApp com a sua mensagem pronta.</p>
       <a class="botao botao-whats" href="https://wa.me/5521999089151?text=Ol%C3%A1!%20Quero%20saber%20mais%20sobre%20o%20DIGITAL%20ISP" target="_blank" rel="noopener"><svg class="icone-whats" viewBox="0 0 24 24" aria-hidden="true"><path d="M3.5 20.5l1.3-4.2A8.5 8.5 0 1 1 8 19.4l-4.5 1.1Z"/><path d="M9 8.2c.2-.4.5-.5.8-.4l.6.1.8 1.8c.1.3 0 .5-.2.7l-.5.5c.5 1.1 1.4 2 2.5 2.5l.5-.5c.2-.2.4-.3.7-.2l1.8.8.1.6c.1.4-.1.7-.4.9-.8.5-1.8.6-2.7.2a8 8 0 0 1-4.3-4.3c-.4-.9-.3-1.9.3-2.7Z" class="preenchido"/></svg>WhatsApp (21) 99908-9151<span class="sr"> (abre em nova aba)</span></a>
+      <p class="contato-info" id="contato-politica">Suporte: <a href="mailto:suporte@digitalisp.com.br">suporte@digitalisp.com.br</a> · <a href="tel:+5521999089151">(21) 99908-9151</a> · Seg-Sex, 9h-18h (Brasília).</p>
+      <p class="contato-info">Sem fidelidade, sem multa: pré-pago por 30 dias, teste grátis por 14 dias sem cartão e cancele quando quiser, direto no painel.</p>
     </div>
     <form class="formulario" id="form-contato" novalidate>
       <div class="campo">
@@ -633,6 +639,38 @@
   var ano = document.getElementById('ano');
   if (ano) ano.textContent = new Date().getFullYear();
 
+  // política comercial (pré-pago 30 dias, sem fidelidade, teste grátis, suporte): o texto vem de GET /api/plano-comercial
+  // quando o servidor responde; sem servidor (arquivo aberto), ficam os textos já escritos na página (15/12/2026)
+  (function politica() {
+    var box = document.getElementById('planos-comercial');
+    var contato = document.getElementById('contato-politica');
+    if (!box && !contato) return;
+    fetch('/api/plano-comercial', { headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (p) {
+      var linhas = [];
+      if (p) {
+        if (p.periodoDias) linhas.push('Pré-pago, renovado a cada ' + p.periodoDias + ' dias' + (p.semFidelidade ? ', sem fidelidade' : ''));
+        if (p.cancelaQuandoQuiser) linhas.push('cancele quando quiser, direto no painel' + (p.semMulta ? ', sem multa' : ''));
+        if (p.testeGratisDias > 0) linhas.push('teste grátis por ' + p.testeGratisDias + ' dias' + (p.testeSemCartao ? ', sem cartão de crédito' : ''));
+        if (p.migracaoConvidada) linhas.push('migração de outro sistema: arraste a pasta de mídias para o painel');
+      }
+      if (box && linhas.length) {
+        var h = box.querySelector('h3');
+        var par = box.querySelector('p');
+        if (par) par.textContent = linhas.join('. ').replace(/\.$/, '') + '.';
+        if (h) h.textContent = 'Condições claras, sem pegadinha' + (p && p.periodoDias ? ' (pré-pago ' + p.periodoDias + ' dias)' : '');
+      }
+      if (contato && p && (p.suporteEmail || p.suporteTelefone)) {
+        var limpar = function (t) { return String(t || '').trim(); };
+        var email = limpar(p.suporteEmail), tel = limpar(p.suporteTelefone), horario = limpar(p.suporteHorario);
+        contato.replaceChildren();
+        contato.appendChild(document.createTextNode('Suporte: '));
+        if (email) { var me = document.createElement('a'); me.href = 'mailto:' + email; me.textContent = email; contato.appendChild(me); contato.appendChild(document.createTextNode(' · ')); }
+        if (tel) { var wa = p.suporteWhatsApp ? 'https://wa.me/' + String(p.suporteWhatsApp).replace(/\D/g, '') : 'tel:' + tel.replace(/[^\d+]/g, ''); var at = document.createElement('a'); at.href = wa; if (wa.indexOf('http') === 0) { at.target = '_blank'; at.rel = 'noopener'; } at.textContent = tel; contato.appendChild(at); }
+        if (horario) contato.appendChild(document.createTextNode(' · ' + horario + '.'));
+      }
+    }).catch(function () { /* sem o endpoint, os textos escritos ficam */ });
+  })();
+
   // Os planos das revendas: os que estão ativos e marcados "Mostrar no site" no superadmin (GET /api/site/planos)
   var lista = document.getElementById('lista-planos');
   if (lista) {
@@ -672,8 +710,8 @@
           var n = p.limits ? p.limits[k] : null, w = LIMITES[k];
           ul.appendChild(mk('li', k === 'telas' ? 'plano-telas' : '', n == null ? (k === 'telas' ? 'Telas ilimitadas' : w[1].charAt(0).toUpperCase() + w[1].slice(1) + ' ilimitados') : 'Até ' + n.toLocaleString('pt-BR') + ' ' + (n === 1 ? w[0] : w[1])));
         });
-        if (p.trialDays > 0) ul.appendChild(mk('li', '', p.trialDays + ' dias de teste'));
-        if (p.porTela) ul.appendChild(mk('li', 'plano-porTela', 'Quantas telas quiser: escolha na assinatura'));
+        if (p.trialDays > 0) ul.appendChild(mk('li', '', p.trialDays + ' dias de teste grátis, sem cartão'));
+        if (p.porTela) ul.appendChild(mk('li', 'plano-porTela', 'Sem fidelidade: cancele quando quiser, sem multa'));
         (p.modules || []).forEach(function (m) { if (comum.indexOf(m) < 0) ul.appendChild(mk('li', '', m)); });
         c.appendChild(ul);
         // assinar pelo site (a fatura do Asaas da 1ª mensalidade); o WhatsApp fica para as dúvidas

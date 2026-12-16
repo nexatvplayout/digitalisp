@@ -28,6 +28,7 @@
   .as-esconde { position: absolute; left: -9999px; width: 1px; height: 1px; overflow: hidden; }
   .as-botao { width: 100%; justify-content: center; font-size: 1.05rem; padding: 14px 18px; margin-top: 6px; }
   .as-botao[disabled] { opacity: .6; cursor: wait; }
+  .as-botao-outro { background: #fff; color: var(--marinho); border: 1px solid var(--borda); box-shadow: none; }
   .as-erro { color: #b91c1c; background: #fef2f2; border: 1px solid #fecaca; border-radius: 10px; padding: 10px 12px; margin: 0 0 14px; }
   .as-nota { color: var(--texto-suave); font-size: .9rem; margin: 16px 0 0; }
   .as-ok { text-align: center; }
@@ -60,8 +61,10 @@
       <label class="as-campo">E-mail<input name="email" type="email" required maxlength="120" autocomplete="email"><small>Ele será o seu login. O acesso chega neste e-mail assim que o pagamento for confirmado.</small></label>
       <label class="as-campo">WhatsApp com DDD<input name="whatsapp" required maxlength="16" inputmode="tel" autocomplete="tel" placeholder="(11) 98888-7777"></label>
       <label class="as-esconde" aria-hidden="true">Não preencha<input name="site" tabindex="-1" autocomplete="off"></label>
-      <button class="botao as-botao" type="submit" id="enviar">Ir para o pagamento</button>
-      <p class="as-nota">Você vai para a página segura do Asaas para pagar a 1ª mensalidade por Pix, boleto ou cartão. Assim que o pagamento for confirmado, o acesso ao painel chega por e-mail com o passo a passo.</p>
+      <button class="botao as-botao" type="submit" id="enviar">Começar os 14 dias grátis</button>
+      <button class="botao as-botao as-botao-outro" type="button" id="pagar-direto">Assinar e pagar agora</button>
+      <p class="as-nota" id="nota-teste">Teste grátis por 14 dias, sem cartão de crédito. Depois, pré-pago por 30 dias, sem fidelidade: cancele quando quiser, direto no painel, sem multa.</p>
+      <p class="as-nota" id="nota-pagar">Você vai para a página segura do Asaas para pagar a 1ª mensalidade por Pix, boleto ou cartão. Assim que o pagamento for confirmado, o acesso ao painel chega por e-mail com o passo a passo.</p>
     </form>
   </div>
 </main>
@@ -174,27 +177,32 @@
       }).catch(function () { /* sem conexão: tenta de novo */ });
     }, 5000);
   }
-  form.addEventListener('submit', function (e) {
-    e.preventDefault(); erro.hidden = true;
+  function enviar(teste) {
+    erro.hidden = true;
     var f = form, n = f.documento.value.replace(/\D/g, '').length;
     if (n !== 11 && n !== 14) { mostrarErro('Digite o CPF (11 números) ou o CNPJ (14 números).'); return; }
-    // CPF: o nome completo é a "empresa" e o responsável; CNPJ: a empresa e o responsável
     var pf = n === 11;
-    var dados = { plano: sel.value, telas: qtd(), empresa: pf ? f.nome.value : f.empresa.value, responsavel: pf ? f.nome.value : f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value };
+    var dados = { plano: sel.value, telas: qtd(), empresa: pf ? f.nome.value : f.empresa.value, responsavel: pf ? f.nome.value : f.responsavel.value, documento: f.documento.value, email: f.email.value, whatsapp: f.whatsapp.value, site: f.site.value, teste: Boolean(teste) };
     if (!dados.empresa.trim() || !dados.responsavel.trim() || !dados.email.trim() || !dados.whatsapp.trim()) { mostrarErro('Preencha todos os campos.'); return; }
-    var bt = $('enviar'); bt.disabled = true; bt.textContent = 'Gerando a cobrança…';
+    var bt = teste ? $('enviar') : $('pagar-direto'); var outro = teste ? $('pagar-direto') : $('enviar');
+    bt.disabled = true; outro.disabled = true; bt.textContent = teste ? 'Criando o teste grátis…' : 'Gerando a cobrança…';
     fetch('/api/site/assinar', { method: 'POST', headers: { 'Content-Type': 'application/json', Accept: 'application/json' }, body: JSON.stringify(dados) })
       .then(function (r) { return r.json().catch(function () { return {}; }).then(function (j) { return { ok: r.ok, j: j }; }); })
       .then(function (x) {
         if (!x.ok) throw Object.assign(new Error(x.j.error || 'Não deu para concluir agora.'), { painel: x.j.painel || null });
         var caixa = $('caixa'); caixa.replaceChildren(); caixa.classList.add('as-ok');
-        var h = document.createElement('h1'); h.textContent = 'Quase lá!'; caixa.appendChild(h);
-        var p1 = document.createElement('p'); p1.textContent = 'A 1ª mensalidade (' + x.j.telas + (x.j.telas === 1 ? ' tela, ' : ' telas, ') + reais(x.j.valorCents) + ') foi gerada. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
-        pagamento(caixa, x.j);
-        acompanhar(caixa, x.j);
+        var h = document.createElement('h1'); h.textContent = x.j.teste ? 'Seu teste grátis começou!' : 'Quase lá!'; caixa.appendChild(h);
+        var p1 = document.createElement('p');
+        p1.textContent = x.j.teste
+          ? 'Teste grátis de ' + x.j.dias + ' dias, sem cartão de crédito. O acesso ao painel chega em ' + x.j.email + '. Depois, pré-pago por 30 dias, sem fidelidade: cancele quando quiser, direto no painel, sem multa.'
+          : 'A 1ª mensalidade (' + x.j.telas + (x.j.telas === 1 ? ' tela, ' : ' telas, ') + reais(x.j.valorCents) + ') foi gerada. Assim que o pagamento for confirmado, o acesso chega em ' + x.j.email + '.'; caixa.appendChild(p1);
+        if (!x.j.teste) { pagamento(caixa, x.j); acompanhar(caixa, x.j); }
+        else { var a = document.createElement('a'); a.className = 'botao as-botao'; a.href = '/admin/'; a.textContent = 'Entrar no painel'; caixa.appendChild(a); }
       })
-      .catch(function (ex) { bt.disabled = false; bt.textContent = 'Ir para o pagamento'; mostrarErro(ex.message, ex.painel); });
-  });
+      .catch(function (ex) { bt.disabled = false; outro.disabled = false; bt.textContent = teste ? 'Começar os 14 dias grátis' : 'Assinar e pagar agora'; mostrarErro(ex.message, ex.painel); });
+  }
+  form.addEventListener('submit', function (e) { e.preventDefault(); enviar(true); });
+  $('pagar-direto').addEventListener('click', function () { enviar(false); });
 })();
 </script>
 </body>

@@ -49,6 +49,9 @@ import { sitePlans } from './site-planos.js'; // os planos ativos e públicos no
 import { mountAssinatura } from './assinatura.js'; // a assinatura pelo site (POST /api/site/assinar)
 import { linksAssinados } from './telas-tv.js'; // os links assinados dos instaladores (só com login)
 import { mountCompraTelas } from './compra-telas.js'; // comprar mais telas pelo painel (/api/minhas-telas)
+import { mountInstagramOauth } from './instagram-oauth.js'; // "Entrar com Instagram" em um clique (docs/CONCORRENCIA-YELOO.md, item 5)
+import { planoComercialPublico } from './plano-comercial.js'; // a política comercial pública do site (GET /api/plano-comercial)
+import { mountPlanoCancelamento } from './plano-cancelamento.js'; // cancelar quando quiser, no painel (POST /api/conta/cancelar)
 import { demoLigada } from './demo-contas.js';
 import { layoutDoRodizio, lerRodizio, salvarRodizio, lerLink, novoLink, desligarLink, contaDoLink } from './tvcorp-demo-rodizio.js';
 import { youtubeUrl } from '../public/shared/youtube.js'; // o canal do YouTube no link público da demonstração // o rodízio de DEMONSTRAÇÃO na aba Telas // os layouts de demonstração, só nas contas ligadas
@@ -116,6 +119,11 @@ app.get('/api/site/planos', ah(async (_req, res) => res.set('Cache-Control', 'pu
 mountAssinatura(app, { ah, auditar: (x) => access.audit(x) });
 // a compra de mais telas pelo painel do assinante do plano por tela (server/compra-telas.js)
 mountCompraTelas(app, { signedIn, ah });
+// a política comercial pública (pré-pago 30 dias, sem fidelidade, teste grátis, suporte) — o site lê daqui
+app.get('/api/plano-comercial', ah(async (req, res) => res.set('Cache-Control', 'public, max-age=60').json(await planoComercialPublico())));
+// cancelar quando quiser, direto no painel, sem multa (documento: docs/CONCORRENCIA-YELOO.md, item 4)
+mountPlanoCancelamento(app, { needs, signedIn, ah, auditar: (x) => access.audit(x) });
+mountInstagramOauth(app, { needs, signedIn, ah, auditar: (x) => access.audit(x) });
 // os downloads dos instaladores só com login: o painel pede os links assinados (valem 24 h; server/telas-tv.js)
 app.get('/api/instaladores/links', signedIn, (req, res) => res.set('Cache-Control', 'no-store').json(linksAssinados(config.platform.publicUrl || `${req.protocol}://${req.get('host')}`)));
 app.get('/healthz', (_req, res) => res.json({ ok: true, uptime: Math.round((Date.now() - bootedAt) / 1000) }));
