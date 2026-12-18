@@ -719,7 +719,8 @@
         });
         // as condições (a política comercial do superadmin, 18/12): valem para todos os planos
         var teste = Math.max(p.trialDays || 0, politica.testeGratisDias || 0);
-        if (teste > 0) ul.appendChild(mk('li', 'plano-condicao', teste + ' dias de teste grátis' + (politica.testeSemCartao !== false ? ', sem cartão' : '')));
+        // o teste grátis só no plano da empresa (por tela): as revendas não têm (pedido do dono, 18/12)
+        if (teste > 0 && !revenda) ul.appendChild(mk('li', 'plano-condicao', teste + ' dias de teste grátis' + (politica.testeSemCartao !== false ? ', sem cartão' : '')));
         if (politica.periodoDias) ul.appendChild(mk('li', 'plano-condicao', 'Pré-pago, renovado a cada ' + politica.periodoDias + ' dias'));
         if (politica.semFidelidade !== false) ul.appendChild(mk('li', 'plano-condicao', 'Sem fidelidade: cancele quando quiser' + (politica.semMulta !== false ? ', sem multa' : '')));
         (p.modules || []).forEach(function (m) { if (comum.indexOf(m) < 0) ul.appendChild(mk('li', '', m)); });
