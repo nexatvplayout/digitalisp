@@ -222,8 +222,7 @@ deve renovar quando visitar a TV) ou a linha profissional da LG.
   extensões de TV (já há um Tizen Studio em `C:\tizen-studio` neste computador). Depois: assinar com
   `--perfil=<nome>`.
 - **LG**: conta de desenvolvedor LG em cada TV (app Developer Mode) e o webOS TV CLI instalado; renovar a sessão.
-- **Servidor de produção**: o endereço https definitivo para `--servidor=` (hoje o padrão é
-  `https://app.digitalisp.com.br`, a confirmar).
+- **Servidor de produção**: o endereço https definitivo para `--servidor=` (o padrão é `https://www.digitalisp.com.br`; o `app.` não existe no DNS, trocado em 18/12).
 - **Servidor**: as rotas de pareamento, o CORS e a marca (seção "Contrato").
 - **Primeiro teste em aparelho**: medir o espaço real, conferir o `.ipk` com `ares-install`, o `.wgt` com
   `tizen install`, a identidade do aparelho (DUID/LGUDID) e o Autorun Last App.
