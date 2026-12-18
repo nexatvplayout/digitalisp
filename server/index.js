@@ -51,6 +51,7 @@ import { linksAssinados } from './telas-tv.js'; // os links assinados dos instal
 import { mountCompraTelas } from './compra-telas.js'; // comprar mais telas pelo painel (/api/minhas-telas)
 import { mountInstagramOauth } from './instagram-oauth.js'; // "Entrar com Instagram" em um clique (docs/CONCORRENCIA-YELOO.md, item 5)
 import { planoComercialPublico } from './plano-comercial.js'; // a política comercial pública do site (GET /api/plano-comercial)
+import { mountTvApp } from './tv-app.js'; // o código dos apps de TV pelo servidor: Samsung e LG se atualizam sozinhas (GET /tv-app/)
 import { mountPlanoCancelamento } from './plano-cancelamento.js'; // cancelar quando quiser, no painel (POST /api/conta/cancelar)
 import { demoLigada } from './demo-contas.js';
 import { layoutDoRodizio, lerRodizio, salvarRodizio, lerLink, novoLink, desligarLink, contaDoLink } from './tvcorp-demo-rodizio.js';
@@ -117,6 +118,7 @@ app.get('/api/versao', (_req, res) => res.set('Cache-Control', 'no-cache').json(
 app.get('/api/site/planos', ah(async (_req, res) => res.set('Cache-Control', 'public, max-age=60').json({ plans: await sitePlans() })));
 // a assinatura pelo site: a conta nasce aguardando a 1ª mensalidade no Asaas e o visitante vai para a fatura (server/assinatura.js)
 mountAssinatura(app, { ah, auditar: (x) => access.audit(x) });
+mountTvApp(app);
 // a compra de mais telas pelo painel do assinante do plano por tela (server/compra-telas.js)
 mountCompraTelas(app, { signedIn, ah });
 // a política comercial pública (pré-pago 30 dias, sem fidelidade, teste grátis, suporte) — o site lê daqui

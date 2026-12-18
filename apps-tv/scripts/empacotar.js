@@ -107,6 +107,28 @@ function prepararApp(destino, servidor, plataforma) {
       '<script src="$WEBAPIS/webapis/webapis.js"></script>\n<script src="js/config-padrao.js"></script>');
     fs.writeFileSync(idx, html);
   }
+  carregador(destino);
+}
+
+/**
+ * A atualização sozinha (18/12): os scripts do index.html saem e entram window.TV_LOCAL (a versão
+ * embutida e a lista deles) e o js/carregador.js, que usa o código do servidor (/tv-app/) quando ele tem versão maior.
+ */
+function carregador(destino) {
+  const idx = path.join(destino, 'index.html');
+  let html = fs.readFileSync(idx, 'utf8');
+  const versao = /var VERSAO = '([\d.]+)'/.exec(fs.readFileSync(path.join(destino, 'js', 'nucleo.js'), 'utf8'))[1];
+  const css = [], js = [];
+  // os estilos ficam no pacote (a tela não pisca sem estilo enquanto pergunta a versão); o carregador troca se usar o do servidor
+  html = html.replace(/[ \t]*<script src="(js\/[^"]+)"><\/script>\r?\n?/g, (m, h) => {
+    if (/config-padrao\.js$/.test(h)) return m;
+    js.push(h); return '';
+  });
+  if (!js.includes('js/app.js')) throw new Error('index.html sem js/app.js: o carregador não saberia o que abrir');
+  const local = JSON.stringify({ versao, css, js });
+  html = html.replace(/(<script src="js\/config-padrao\.js"><\/script>)/,
+    `$1\n<script>window.TV_LOCAL = ${local};</script>\n<script src="js/carregador.js"></script>`);
+  fs.writeFileSync(idx, html);
 }
 
 // ------------------------------------------------------------------ Tizen

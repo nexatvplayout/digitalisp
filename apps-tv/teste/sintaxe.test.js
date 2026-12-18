@@ -53,7 +53,8 @@ test('nenhum nome do app ou do sistema na tela (white-label)', () => {
 
 test('index.html carrega todos os scripts de js/ (e a prévia gerada)', () => {
   const html = fs.readFileSync(path.join(PASTA, 'index.html'), 'utf8');
-  for (const f of arquivos) assert.ok(html.includes('js/' + path.basename(f)), path.basename(f) + ' fora do index.html');
+  // o carregador entra só no pacote (apps-tv/scripts/empacotar.js), no lugar dos scripts
+  for (const f of arquivos) if (path.basename(f) !== 'carregador.js') assert.ok(html.includes('js/' + path.basename(f)), path.basename(f) + ' fora do index.html');
   assert.ok(html.includes('js/' + GERADO) && html.includes('previa.css'));
 });
 
