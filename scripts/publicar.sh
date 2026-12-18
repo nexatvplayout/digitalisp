@@ -11,6 +11,8 @@ ssh digitalisp-servidor '
   printf "%s|%s|%s
 " "$(git --git-dir=repo.git rev-list --count main)" "$(git --git-dir=repo.git log -1 --format=%h main)" "$(date -Iseconds)" > app/VERSAO
   cd app && npm ci --omit=dev --no-audit --no-fund >/dev/null 2>&1
+  # o esbuild-wasm do apps-tv: o servidor gera a prévia das TVs ao iniciar (o código que Samsung e LG baixam de /tv-app/)
+  (cd apps-tv && npm ci --no-audit --no-fund >/dev/null 2>&1) || echo "aviso: npm ci do apps-tv falhou (as TVs ficam sem a prévia nova)"
   export XDG_RUNTIME_DIR=/run/user/$(id -u)
   systemctl --user restart digitalisp
   for i in 1 2 3 4 5 6 7 8 9 10; do curl -s -m 2 http://127.0.0.1:3400/healthz >/dev/null && break; sleep 1; done
