@@ -24,8 +24,8 @@ export async function setSiteVisible(code, visible) {
 export const porTela = (p) => p?.limits?.telas === 1;
 export const sitePlan = (p) => ({
   code: p.code, name: p.name, description: String(p.description || '').replace(/\s*Rascunho sugerido com o preço do site: revise e ative\.?\s*$/, '').trim(),
-  // os planos de revenda saem SEM preço (sob consulta, pelo WhatsApp: pedido do dono, 07/12); o por tela mostra o preço de cada tela
-  priceCents: porTela(p) ? p.priceCents : null, porTela: porTela(p), interval: p.interval, trialDays: p.trialDays,
+  // 18/12 (pedido do dono): todos os planos mostram o preço do superadmin (antes, de 07/12, os de revenda eram sob consulta)
+  priceCents: p.priceCents > 0 ? p.priceCents : null, porTela: porTela(p), interval: p.interval, trialDays: p.trialDays,
   limits: Object.fromEntries(T.LIMIT_KEYS.map((k) => [k, p.limits?.[k] ?? null])),
   modules: CAT.FEATURE_KEYS.filter((k) => p.features?.[k]).map((k) => CAT.featureLabel(k)),
 });

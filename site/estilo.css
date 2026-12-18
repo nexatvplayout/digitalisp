@@ -550,3 +550,7 @@ textarea { resize: vertical; }
 .tv-aovivo-tela { position: absolute; left: var(--tv-x); top: var(--tv-y); width: var(--tv-w); height: var(--tv-h); overflow: hidden; background: #000; }
 .tv-aovivo-tela iframe { position: absolute; left: 0; top: 0; width: 1920px; height: 1080px; border: 0; transform-origin: 0 0; transform: scale(var(--tv-escala, .4)); }
 .tv-aovivo-rodape { text-align: center; margin-top: 22px; }
+
+/* 18/12: quanto sai cada tela nos planos de revenda e as condições em cada cartão */
+.plano-por-tela { margin: -0.4rem 0 0.8rem; font-size: 0.92rem; opacity: 0.85; }
+.plano-condicao { font-weight: 600; }

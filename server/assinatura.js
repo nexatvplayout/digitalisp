@@ -85,7 +85,7 @@ export function mountAssinatura(app, { ah, now = () => Date.now(), auditar = asy
     const plan = await T.getPlanByCode(text(b.plano, 40));
     if (!plan || !plan.active || plan.code === T.UNLIMITED_PLAN || (await hiddenCodes()).has(plan.code) || !(plan.priceCents > 0)) throw fail(400, 'Escolha um dos planos do site.');
     // só o plano por tela se assina pelo site (os de revenda são sob consulta, pelo WhatsApp); a pessoa escolhe quantas telas
-    if (!porTela(plan)) throw fail(400, 'Os planos de revenda são sob consulta: fale com a gente pelo WhatsApp.');
+    if (!porTela(plan)) throw fail(400, 'Os planos de revenda se contratam pelo WhatsApp: fale com a gente.');
     const telas = Number(b.telas ?? 1);
     if (!Number.isInteger(telas) || telas < 1 || telas > TELAS_MAX) throw fail(400, `Escolha de 1 a ${TELAS_MAX} telas.`);
     const valorCents = plan.priceCents * telas;

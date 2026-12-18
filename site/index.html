@@ -680,7 +680,12 @@
     var semPlanos = function (msg) {
       lista.replaceChildren(mk('p', 'planos-aviso', msg));
     };
+    // a política comercial (pré-pago, sem fidelidade, teste grátis) entra em cada cartão; sem ela, o cartão sai sem essas linhas
+    var pol = fetch('/api/plano-comercial', { headers: { Accept: 'application/json' } }).then(function (r) { return r.ok ? r.json() : null; }).catch(function () { return null; });
     fetch('/api/site/planos', { headers: { Accept: 'application/json' } }).then(function (r) { if (!r.ok) throw new Error(); return r.json(); }).then(function (d) {
+      return pol.then(function (politica) { return { d: d, politica: politica }; });
+    }).then(function (x) {
+      var d = x.d, politica = x.politica || {};
       var planos = (d && d.plans) || [];
       if (!planos.length) { semPlanos('Os planos estão sendo montados. Fale com a gente pelo WhatsApp e receba a proposta.'); return; }
       var maior = -1; // sem destaque inventado: todos os planos iguais
@@ -700,26 +705,31 @@
         c.appendChild(mk('span', 'plano-publico' + (revenda ? ' plano-publico-revenda' : ''), revenda ? 'Para revenda' : 'Para a sua empresa'));
         c.appendChild(mk('h3', '', p.name));
         var preco = mk('p', 'plano-preco');
-        // o plano por tela mostra o preço de cada tela; os de revenda são sob consulta (sem preço no site)
+        // o preço do superadmin (18/12): o por tela mostra o de cada tela; o de revenda, o total e quanto sai cada tela
         if (p.priceCents > 0) { preco.appendChild(mk('b', '', reais(p.priceCents))); preco.appendChild(mk('span', '', p.porTela ? ' por tela, por mês' : (p.interval === 'year' ? ' por ano' : ' por mês'))); }
         else preco.appendChild(mk('b', '', 'Sob consulta'));
         c.appendChild(preco);
+        var telas = p.limits && p.limits.telas;
+        if (!p.porTela && p.priceCents > 0 && telas > 1) c.appendChild(mk('p', 'plano-por-tela', 'Sai a ' + reais(Math.round(p.priceCents / telas)) + ' por tela' + (p.interval === 'year' ? ', por ano' : ', por mês')));
         var ul = mk('ul', 'plano-itens');
         Object.keys(LIMITES).forEach(function (k) {
           if (p.porTela && (k === 'telas' || k === 'clientes')) return; // o plano por tela: a quantidade a pessoa escolhe na assinatura
           var n = p.limits ? p.limits[k] : null, w = LIMITES[k];
           ul.appendChild(mk('li', k === 'telas' ? 'plano-telas' : '', n == null ? (k === 'telas' ? 'Telas ilimitadas' : w[1].charAt(0).toUpperCase() + w[1].slice(1) + ' ilimitados') : 'Até ' + n.toLocaleString('pt-BR') + ' ' + (n === 1 ? w[0] : w[1])));
         });
-        if (p.trialDays > 0) ul.appendChild(mk('li', '', p.trialDays + ' dias de teste grátis, sem cartão'));
-        if (p.porTela) ul.appendChild(mk('li', 'plano-porTela', 'Sem fidelidade: cancele quando quiser, sem multa'));
+        // as condições (a política comercial do superadmin, 18/12): valem para todos os planos
+        var teste = Math.max(p.trialDays || 0, politica.testeGratisDias || 0);
+        if (teste > 0) ul.appendChild(mk('li', 'plano-condicao', teste + ' dias de teste grátis' + (politica.testeSemCartao !== false ? ', sem cartão' : '')));
+        if (politica.periodoDias) ul.appendChild(mk('li', 'plano-condicao', 'Pré-pago, renovado a cada ' + politica.periodoDias + ' dias'));
+        if (politica.semFidelidade !== false) ul.appendChild(mk('li', 'plano-condicao', 'Sem fidelidade: cancele quando quiser' + (politica.semMulta !== false ? ', sem multa' : '')));
         (p.modules || []).forEach(function (m) { if (comum.indexOf(m) < 0) ul.appendChild(mk('li', '', m)); });
         c.appendChild(ul);
         // assinar pelo site (a fatura do Asaas da 1ª mensalidade); o WhatsApp fica para as dúvidas
         var assina = p.porTela && p.priceCents > 0;
-        var a = mk('a', 'botao plano-botao' + (i === maior ? '' : ' plano-botao-sec'), assina ? 'Assinar agora' : 'Consultar pelo WhatsApp');
-        a.href = assina ? '/assinar.html?plano=' + encodeURIComponent(p.code) : 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Olá! Quero consultar o plano ' + p.name + ' do DIGITAL ISP para revenda.');
+        var a = mk('a', 'botao plano-botao' + (i === maior ? '' : ' plano-botao-sec'), assina ? 'Assinar agora' : 'Contratar pelo WhatsApp');
+        a.href = assina ? '/assinar.html?plano=' + encodeURIComponent(p.code) : 'https://wa.me/' + WHATSAPP + '?text=' + encodeURIComponent('Olá! Quero contratar o plano ' + p.name + (p.priceCents > 0 ? ' (' + reais(p.priceCents) + ' por mês)' : '') + ' do DIGITAL ISP para revenda.');
         if (!assina) { a.target = '_blank'; a.rel = 'noopener'; }
-        a.setAttribute('aria-label', assina ? 'Assinar o plano ' + p.name : 'Consultar o plano ' + p.name + ' pelo WhatsApp (abre em nova aba)');
+        a.setAttribute('aria-label', assina ? 'Assinar o plano ' + p.name : 'Contratar o plano ' + p.name + ' pelo WhatsApp (abre em nova aba)');
         c.appendChild(a);
         if (assina) {
           var w = mk('a', 'plano-duvida', 'Tirar dúvidas no WhatsApp');
