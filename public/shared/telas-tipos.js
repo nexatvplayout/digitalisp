@@ -218,6 +218,7 @@ export const isQueueLayout = (k) => QUEUE_LAYOUT_KEYS.includes(k);
  */
 export const THEME_COLORS = [
   { key: 'azul', hex: '#1d4ed8', label: 'Azul' },
+  { key: 'azul-suave', hex: '#3b82f6', label: 'Azul suave' },
   { key: 'verde', hex: '#15803d', label: 'Verde' },
   { key: 'petroleo', hex: '#0f766e', label: 'Petróleo' },
   { key: 'vinho', hex: '#9f1239', label: 'Vinho' },
