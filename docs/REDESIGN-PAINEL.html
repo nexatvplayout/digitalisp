@@ -1,0 +1,595 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Redesign do painel DIGITAL ISP</title>
+<meta name="claude:search" content="Proposta de redesign do painel DIGITAL ISP no estilo das diretrizes da Apple: diagnóstico, design system, nova navegação em sete seções, plano tela a tela e fases de implementação. Traz um protótipo navegável do painel com tema claro e escuro, quatro opções de cor de destaque com o contraste medido e uma busca rápida. Parece um documento de produto com um mock-up de aplicativo no topo.">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#ffffff,#0b0c0f);--bg2:light-dark(#f5f5f7,#141519);--ink:light-dark(#1d1d1f,#f5f5f7);--ink2:light-dark(#515154,#b0b0b8);--ink3:light-dark(#6e6e73,#8e8e96);
+--line:light-dark(#e3e3e8,#2a2b31);--acc:light-dark(#0b6bdb,#3d9bff);--on-acc:light-dark(#fff,#04122e);--acc-soft:light-dark(#e8f1fd,#0f2442);--navy:#0a2150}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;overflow-x:clip;-webkit-font-smoothing:antialiased}
+h1,h2,h3{font-family:-apple-system,BlinkMacSystemFont,"SF Pro Display","Segoe UI Variable Display","Segoe UI",system-ui,sans-serif;letter-spacing:-.02em;margin:0}
+h1{font-size:clamp(34px,5vw,52px);line-height:1.05;font-weight:700}
+h2{font-size:clamp(26px,3.4vw,36px);line-height:1.1;font-weight:700;margin-bottom:12px}
+h3{font-size:19px;line-height:1.25;font-weight:600;margin:24px 0 8px}
+p{margin:0 0 12px;max-width:70ch}
+.band{padding-block:clamp(32px,5vw,72px);padding-inline:max(5vw,16px)}
+.band>*{max-width:1240px;margin-inline:auto}
+.alt{background:var(--bg2)}
+.lead{font-size:clamp(17px,1.6vw,20px);color:var(--ink2);max-width:62ch}
+.note{font-size:13px;color:var(--ink3)}
+nav.sec{position:sticky;top:0;z-index:5;background:color-mix(in srgb,var(--bg) 82%,transparent);backdrop-filter:saturate(180%) blur(18px);-webkit-backdrop-filter:saturate(180%) blur(18px);border-bottom:1px solid var(--line)}
+nav.sec .scroll{display:flex;gap:4px;max-width:1240px;margin:auto;padding:8px max(5vw,16px)}
+nav.sec a{flex:none;color:var(--ink2);text-decoration:none;font-size:14px;padding:8px 12px;border-radius:8px}
+nav.sec a:hover{background:var(--bg2);color:var(--ink)}
+pre,.scroll{overflow-x:auto}
+a{color:var(--acc)}
+:focus-visible{outline:3px solid var(--acc);outline-offset:2px}
+.cols{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,300px),1fr));gap:20px}
+.card{background:var(--bg);border-radius:16px;padding:22px;box-shadow:0 1px 2px rgb(0 0 0/.06),0 0 0 1px var(--line)}
+.alt .card{background:var(--bg)}
+.big{font-size:clamp(36px,4.5vw,52px);font-weight:700;letter-spacing:-.03em;line-height:1}
+ul.clean{padding-left:18px;margin:0}ul.clean li{margin:6px 0}
+table{border-collapse:collapse;width:100%;font-size:15px}
+th,td{text-align:left;padding:10px 12px;border-bottom:1px solid var(--line);vertical-align:top}
+th{font-weight:600;color:var(--ink2);font-size:13px}
+.tw{overflow-x:auto;border-radius:12px;box-shadow:0 0 0 1px var(--line)}
+code{font:13px ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;background:var(--bg2);padding:2px 5px;border-radius:5px;overflow-wrap:anywhere}
+
+/* ---------- topo ---------- */
+.hero{padding-block:clamp(28px,4vw,56px) 28px}
+.hero .kick{color:var(--acc);font-weight:600;font-size:15px;margin-bottom:10px}
+.hero .lead{margin-top:14px}
+.ctl{display:flex;flex-wrap:wrap;gap:12px 20px;align-items:center;margin:24px auto 14px}
+.seg{display:inline-flex;background:var(--bg2);border-radius:10px;padding:3px;gap:2px;box-shadow:inset 0 0 0 1px var(--line)}
+.seg button{font:inherit;font-size:14px;border:0;background:none;color:var(--ink2);padding:8px 14px;border-radius:8px;min-height:36px;cursor:pointer}
+.seg button[aria-pressed=true]{background:var(--bg);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgb(0 0 0/.12)}
+.ctl label{font-size:14px;color:var(--ink2)}
+.sw{display:inline-flex;gap:8px}
+.sw button{width:32px;height:32px;border-radius:50%;border:0;cursor:pointer;box-shadow:inset 0 0 0 1px rgb(0 0 0/.15)}
+.sw button[aria-pressed=true]{outline:3px solid var(--ink);outline-offset:2px}
+
+/* ---------- o protótipo (tudo dentro de .m usa só os tokens do painel novo) ---------- */
+.m{--m-bg:#f5f5f7;--m-side:rgba(246,246,248,.86);--m-surf:#fff;--m-surf2:#f5f5f7;--m-line:#e5e5ea;--m-ink:#1d1d1f;--m-ink2:#6e6e73;--m-hover:rgba(0,0,0,.045);
+--m-ok:#248a3d;--m-warn:#b25000;--m-bad:#d70015;--m-ok-bg:#e8f5ec;--m-warn-bg:#fff2e5;--m-bad-bg:#ffeaec;
+--a:#0b6bdb;--a-on:#fff;--a-soft:#e8f1fd;--a-ink:#0b6bdb;
+font:13px/1.45 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI Variable Text","Segoe UI",system-ui,sans-serif;color:var(--m-ink);
+background:var(--m-bg);border-radius:14px;overflow:hidden;box-shadow:0 30px 80px -30px rgb(10 33 80/.45),0 0 0 1px rgb(0 0 0/.08);
+display:grid;grid-template-columns:220px minmax(0,1fr);height:620px;position:relative;color-scheme:light}
+.m[data-t=dark]{--m-bg:#1c1c1e;--m-side:rgba(36,36,40,.86);--m-surf:#2c2c2e;--m-surf2:#232326;--m-line:#3a3a3e;--m-ink:#f5f5f7;--m-ink2:#a1a1a8;--m-hover:rgba(255,255,255,.06);
+--m-ok:#30d158;--m-warn:#ff9f0a;--m-bad:#ff6961;--m-ok-bg:rgba(48,209,88,.14);--m-warn-bg:rgba(255,159,10,.14);--m-bad-bg:rgba(255,105,97,.14);color-scheme:dark}
+.m *{box-sizing:border-box}
+.m .side{background:var(--m-side);backdrop-filter:blur(24px);border-right:1px solid var(--m-line);padding:14px 10px;display:flex;flex-direction:column;gap:2px;overflow:auto}
+.m .logo{display:flex;align-items:center;gap:8px;font-weight:700;font-size:14px;padding:4px 8px 14px;letter-spacing:-.01em}
+.m .logo i{width:22px;height:22px;border-radius:6px;background:linear-gradient(135deg,#14c4cc,#0d80ff);display:block}
+.m .find{display:flex;align-items:center;gap:6px;background:var(--m-hover);border-radius:7px;padding:6px 8px;color:var(--m-ink2);border:0;font:inherit;cursor:pointer;margin-bottom:10px;text-align:left}
+.m .find kbd{margin-left:auto;font:11px inherit;color:var(--m-ink2);border:1px solid var(--m-line);border-radius:4px;padding:0 4px}
+.m .nv{display:flex;align-items:center;gap:9px;padding:6px 8px;border-radius:7px;color:var(--m-ink);border:0;background:none;font:inherit;cursor:pointer;text-align:left;width:100%}
+.m .nv svg{width:17px;height:17px;flex:none;stroke:var(--a-ink);fill:none;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.m .nv:hover{background:var(--m-hover)}
+.m .nv[aria-current=page]{background:var(--a-soft);font-weight:600}
+.m .nv .ct{margin-left:auto;font-size:11px;color:var(--m-ink2)}
+.m .sub{padding:0 0 6px 34px;display:none}
+.m .sub span{display:block;color:var(--m-ink2);padding:3px 0;font-size:12.5px}
+.m .nv[aria-current=page]+.sub{display:block}
+.m .who{margin-top:auto;display:flex;gap:8px;align-items:center;padding:10px 8px 2px;border-top:1px solid var(--m-line);font-size:12px}
+.m .who b{display:block;font-size:12.5px}.m .who span{color:var(--m-ink2)}
+.m .av{width:28px;height:28px;border-radius:50%;background:var(--a-soft);color:var(--a-ink);display:grid;place-items:center;font-weight:700;font-size:12px;flex:none}
+.m main{display:flex;flex-direction:column;overflow:hidden}
+.m .bar{display:flex;align-items:center;gap:10px;padding:12px 22px;border-bottom:1px solid var(--m-line);background:var(--m-bg);min-height:56px}
+.m .bar h4{margin:0;font-size:19px;font-weight:700;letter-spacing:-.02em}
+.m .bar .crumb{color:var(--m-ink2);font-size:12px}
+.m .bar .sp{flex:1}
+.m .body{padding:20px 22px;overflow:auto;flex:1}
+.m .b{font:inherit;font-size:13px;font-weight:500;border-radius:7px;padding:0 12px;height:30px;border:0;cursor:pointer;display:inline-flex;align-items:center;gap:6px;white-space:nowrap}
+.m .b.p{background:var(--a);color:var(--a-on)}
+.m .b.s{background:var(--m-surf);color:var(--m-ink);box-shadow:0 0 0 1px var(--m-line),0 1px 1px rgb(0 0 0/.04)}
+.m .b.g{background:none;color:var(--a-ink)}
+.m .b:active{transform:scale(.98)}
+.m .seg2{display:inline-flex;background:var(--m-hover);border-radius:8px;padding:2px}
+.m .seg2 span{padding:4px 11px;border-radius:6px;font-size:12.5px;color:var(--m-ink2)}
+.m .seg2 span.on{background:var(--m-surf);color:var(--m-ink);font-weight:600;box-shadow:0 1px 2px rgb(0 0 0/.12)}
+.m .grid{display:grid;gap:12px}
+.m .g3{grid-template-columns:repeat(3,minmax(0,1fr))}.m .g4{grid-template-columns:repeat(4,minmax(0,1fr))}
+.m .tile{background:var(--m-surf);border-radius:12px;padding:14px;box-shadow:0 0 0 1px var(--m-line)}
+.m .tile .n{font-size:24px;font-weight:700;letter-spacing:-.02em}
+.m .tile .l{color:var(--m-ink2);font-size:12px}
+.m .act{background:var(--m-surf);border-radius:14px;padding:16px;box-shadow:0 0 0 1px var(--m-line);display:flex;flex-direction:column;gap:10px;border:0;font:inherit;color:inherit;text-align:left;cursor:pointer}
+.m .act:hover{box-shadow:0 0 0 1px var(--a),0 6px 18px -8px rgb(0 0 0/.25)}
+.m .act .ic{width:36px;height:36px;border-radius:10px;background:var(--a-soft);display:grid;place-items:center}
+.m .act .ic svg{width:20px;height:20px;stroke:var(--a-ink);fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.m .act b{font-size:14px}.m .act small{color:var(--m-ink2);font-size:12px}
+.m .sec{margin:20px 0 8px;font-size:15px;font-weight:600;display:flex;align-items:center;gap:8px}
+.m .sec a{margin-left:auto;font-size:12.5px;font-weight:500;color:var(--a-ink);text-decoration:none}
+.m .list{background:var(--m-surf);border-radius:12px;box-shadow:0 0 0 1px var(--m-line);overflow:hidden}
+.m .row{display:grid;grid-template-columns:auto minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 14px;border-top:1px solid var(--m-line);cursor:pointer}
+.m .row:first-child{border-top:0}
+.m .row:hover{background:var(--m-hover)}
+.m .row.h{cursor:default;color:var(--m-ink2);font-size:12px;background:none;padding-block:8px}
+.m .row .t{font-weight:600}.m .row .d{color:var(--m-ink2);font-size:12px}
+.m .dot{width:8px;height:8px;border-radius:50%;display:inline-block}
+.m .pill{font-size:11.5px;font-weight:600;padding:2px 8px;border-radius:99px;white-space:nowrap}
+.m .ok{background:var(--m-ok-bg);color:var(--m-ok)}.m .warn{background:var(--m-warn-bg);color:var(--m-warn)}.m .bad{background:var(--m-bad-bg);color:var(--m-bad)}
+.m .thumb{width:44px;height:26px;border-radius:4px;background:#0a2150;position:relative;overflow:hidden;flex:none}
+.m .thumb::after{content:"";position:absolute;inset:3px 18px 3px 3px;background:#14c4cc;border-radius:2px;opacity:.85}
+.m .lay{background:var(--m-surf);border-radius:12px;box-shadow:0 0 0 1px var(--m-line);overflow:hidden;cursor:pointer}
+.m .lay:hover{box-shadow:0 0 0 2px var(--a)}
+.m .lay .tv{aspect-ratio:16/9;background:#0b1530;position:relative;margin:10px;border-radius:6px;overflow:hidden}
+.m .lay .tv i{position:absolute;border-radius:3px;background:rgba(20,196,204,.55)}
+.m .lay .tv i.v{background:rgba(13,128,255,.75)}.m .lay .tv i.w{background:rgba(255,255,255,.28)}
+.m .lay p{margin:0;padding:0 12px 12px;font-size:12.5px}.m .lay p b{display:block;font-size:13px}.m .lay p span{color:var(--m-ink2)}
+.m .check{background:var(--a-soft);border-radius:12px;padding:12px 14px;display:flex;align-items:center;gap:12px;margin-bottom:16px}
+.m .check .bar2{flex:1;height:6px;border-radius:9px;background:var(--m-surf);overflow:hidden}.m .check .bar2 i{display:block;height:100%;width:50%;background:var(--a)}
+.m .drawer{position:absolute;top:0;right:0;bottom:0;width:300px;background:var(--m-surf);box-shadow:-20px 0 50px -20px rgb(0 0 0/.35);border-left:1px solid var(--m-line);padding:18px;transform:translateX(105%);transition:transform .28s cubic-bezier(.2,.8,.2,1);z-index:3;display:flex;flex-direction:column;gap:12px}
+.m .drawer.on{transform:none}
+.m .drawer h5{margin:0;font-size:17px;letter-spacing:-.01em}
+.m .drawer .kv{display:grid;grid-template-columns:auto 1fr;gap:6px 12px;font-size:12.5px}.m .drawer .kv span{color:var(--m-ink2)}
+.m .drawer .tvbig{aspect-ratio:16/9;border-radius:8px;background:#0b1530;position:relative;overflow:hidden}
+.m .drawer .tvbig i{position:absolute;inset:8% 34% 22% 4%;background:rgba(13,128,255,.75);border-radius:4px}.m .drawer .tvbig i+i{inset:8% 4% 22% 68%;background:rgba(20,196,204,.55)}.m .drawer .tvbig i+i+i{inset:82% 4% 6% 4%;background:rgba(255,255,255,.3)}
+.m .pal{position:absolute;inset:0;background:rgb(0 0 0/.28);display:none;place-items:start center;padding-top:70px;z-index:4}
+.m .pal.on{display:grid}
+.m .pal .box{width:min(440px,90%);background:var(--m-surf);border-radius:14px;box-shadow:0 30px 60px -20px rgb(0 0 0/.5),0 0 0 1px var(--m-line);overflow:hidden}
+.m .pal input{width:100%;border:0;border-bottom:1px solid var(--m-line);background:none;color:var(--m-ink);font:16px inherit;padding:14px 16px;outline:none}
+.m .pal .it{display:flex;gap:10px;align-items:center;padding:9px 16px;font-size:13px}
+.m .pal .it.sel{background:var(--a);color:var(--a-on)}
+.m .pal .it small{margin-left:auto;opacity:.7;font-size:11.5px}
+.m .pal .gp{padding:8px 16px 2px;font-size:11.5px;color:var(--m-ink2)}
+.m .toast{position:absolute;left:50%;bottom:18px;transform:translate(-50%,30px);opacity:0;background:var(--m-ink);color:var(--m-bg);padding:9px 14px;border-radius:10px;font-size:12.5px;transition:.25s;z-index:5;display:flex;gap:10px;align-items:center}
+.m .toast.on{transform:translate(-50%,0);opacity:1}
+.m .toast b{color:var(--a-soft);font-weight:600}
+.mwrap{overflow-x:auto;padding:6px 2px 30px}
+.mwrap .m{min-width:900px}
+
+/* cores de destaque */
+.acc{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:16px}
+.acc .card{display:flex;flex-direction:column;gap:12px}
+.acc .card.on{box-shadow:0 0 0 2px var(--acc)}
+.duo{display:grid;grid-template-columns:1fr 1fr;border-radius:12px;overflow:hidden;box-shadow:0 0 0 1px var(--line)}
+.duo div{padding:14px;display:flex;flex-direction:column;gap:8px;align-items:flex-start}
+.duo .lt{background:#fff;color:#1d1d1f}.duo .dk{background:#1c1c1e;color:#f5f5f7}
+.duo .bt{border-radius:8px;padding:7px 12px;font-size:14px;font-weight:600}
+.duo .lk{font-size:14px;font-weight:600}
+.ratio{font-size:13px;color:var(--ink2)}
+.ratio b.pass{color:light-dark(#248a3d,#30d158)}.ratio b.fail{color:light-dark(#d70015,#ff6961)}
+
+/* tipografia e espaçamento */
+.type div{display:flex;align-items:baseline;gap:16px;padding:10px 0;border-bottom:1px solid var(--line);flex-wrap:wrap}
+.type div span:first-child{width:150px;flex:none;color:var(--ink3);font-size:13px}
+.sp{display:flex;align-items:flex-end;gap:10px;flex-wrap:wrap}
+.sp div{display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;color:var(--ink2)}
+.sp i{display:block;background:var(--acc);border-radius:3px;width:28px}
+
+/* componentes (amostra ao vivo, mesmos tokens do protótipo) */
+.kit{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,280px),1fr));gap:16px}
+.kit .m{display:block;height:auto;border-radius:14px;padding:18px;box-shadow:0 0 0 1px var(--line)}
+.kit .m h4{margin:0 0 12px;font-size:14px}
+.kit .m .rowf{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:10px}
+.kit .fld{display:flex;flex-direction:column;gap:4px;margin-bottom:10px}
+.kit .fld label{font-size:12px;color:var(--m-ink2)}
+.kit .fld input{font:14px inherit;height:32px;border-radius:7px;border:0;box-shadow:0 0 0 1px var(--m-line);background:var(--m-surf);color:var(--m-ink);padding:0 10px}
+.kit .fld input:focus{outline:none;box-shadow:0 0 0 1px var(--a),0 0 0 4px var(--a-soft)}
+.kit .fld.er input{box-shadow:0 0 0 1px var(--m-bad)}.kit .fld.er small{color:var(--m-bad);font-size:12px}
+.kit .skel{height:12px;border-radius:6px;background:linear-gradient(90deg,var(--m-hover),var(--m-line),var(--m-hover));background-size:200% 100%;animation:sh 1.4s infinite;margin:8px 0}
+@keyframes sh{to{background-position:-200% 0}}
+.kit .empty{text-align:center;padding:14px;color:var(--m-ink2)}.kit .empty b{display:block;color:var(--m-ink);font-size:14px;margin-bottom:4px}
+
+/* navegação: mapa */
+.map{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,220px),1fr));gap:14px}
+.map .card h3{margin:0 0 4px;font-size:17px;display:flex;gap:8px;align-items:center}
+.map .card .who2{font-size:12.5px;color:var(--ink3);margin-bottom:8px}
+.map .card ul{margin:0;padding-left:16px;font-size:14.5px;color:var(--ink2)}
+.tag{font-size:12px;font-weight:600;padding:2px 8px;border-radius:99px;background:var(--acc-soft);color:var(--acc)}
+
+/* fluxos */
+.flow{display:grid;gap:14px}
+.flow .card{display:grid;grid-template-columns:minmax(0,1fr);gap:10px}
+.steps{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.steps span{background:var(--bg2);border-radius:8px;padding:6px 10px;font-size:14px}
+.steps.n span{background:var(--acc-soft);color:var(--ink)}
+.steps em{font-style:normal;color:var(--ink3)}
+.cnt{display:flex;gap:14px;align-items:baseline;font-size:14px;color:var(--ink2)}
+.cnt b{font-size:22px;color:var(--ink)}
+
+/* fases */
+.ph{display:grid;gap:0}
+.ph .card{border-radius:0;box-shadow:none;border-top:1px solid var(--line);padding:24px 0;background:none;display:grid;grid-template-columns:minmax(0,220px) minmax(0,1fr);gap:24px}
+.ph .card:first-child{border-top:0}
+.ph h3{margin:0}
+.ph .meta{color:var(--ink3);font-size:14px;margin-top:6px}
+@media(max-width:700px){.ph .card{grid-template-columns:1fr;gap:8px}}
+
+.done{background:var(--navy);color:#fff}
+.done .lead{color:#c9d6f0}.done a{color:#8fd3ff}
+.done .cols .card{background:rgb(255 255 255/.06);box-shadow:0 0 0 1px rgb(255 255 255/.14)}
+
+@media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--ink3)}.stack td:empty{display:none}}
+@media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
+</style>
+<script>new MutationObserver(()=>{for(const c of document.querySelectorAll('.stack td:not([data-l])')){let i=0,p=c;while(p=p.previousElementSibling)i+=p.colSpan;c.dataset.l=c.closest('table').rows[0].cells[i]?.textContent||''}}).observe(document,{childList:true,subtree:true})</script>
+</head>
+<body>
+
+<header class="band hero">
+  <div>
+    <div class="kick">Proposta de redesign · painel DIGITAL ISP · 20/12/2026</div>
+    <h1>Um painel que some na frente do conteúdo</h1>
+    <p class="lead">O painel passa de 45 itens de menu para 7 seções, de dois padrões visuais sobrepostos para um só, com tema claro e escuro, e de uma cor de destaque sem regra para uma única cor de ação. O cliente final troca um preço na TV em 2 toques a partir do Início. A revenda abre qualquer tela com Ctrl+K. Abaixo, o protótipo navegável, e depois o porquê, o design system, a navegação, o plano tela a tela e as fases.</p>
+  </div>
+  <div class="ctl">
+    <div class="seg" role="group" aria-label="Quem está usando"><button id="vCli" aria-pressed="true">Cliente final</button><button id="vRev" aria-pressed="false">Revenda</button></div>
+    <div class="seg" role="group" aria-label="Tema do protótipo"><button id="tLight" aria-pressed="true">Claro</button><button id="tDark" aria-pressed="false">Escuro</button></div>
+    <label>Cor de destaque</label><div class="sw" id="sw" role="group" aria-label="Cor de destaque do protótipo"></div>
+    <span class="note">Clique nas telas do menu, numa TV da lista ou aperte Ctrl+K dentro do protótipo. Nomes e números de exemplo.</span>
+  </div>
+  <div class="mwrap"><div class="m" id="m" tabindex="-1">
+    <aside class="side" id="side"></aside>
+    <main><div class="bar" id="bar"></div><div class="body" id="body"></div></main>
+    <div class="drawer" id="drawer" aria-hidden="true"></div>
+    <div class="pal" id="pal"><div class="box" role="dialog" aria-label="Busca rápida"><input id="palIn" placeholder="Buscar telas, mídias, clientes ou ações…" aria-label="Buscar"><div id="palList"></div></div></div>
+    <div class="toast" id="toast" role="status"></div>
+  </div></div>
+</header>
+
+<nav class="sec" aria-label="Seções da proposta"><div class="scroll">
+  <a href="#diagnostico">Diagnóstico</a><a href="#cores">Cor de destaque</a><a href="#sistema">Design system</a><a href="#navegacao">Navegação</a><a href="#fluxos">Fluxos</a><a href="#telas">Tela a tela</a><a href="#fases">Fases</a><a href="#decidir">O que falta decidir</a>
+</div></nav>
+
+<section class="band alt" id="diagnostico">
+  <div>
+    <h2>Diagnóstico: o painel cresceu por camadas</h2>
+    <p class="lead">Cada módulo novo ganhou um item de menu, e a marca DIGITAL ISP foi pintada por cima do painel herdado do NEXA. O resultado funciona, mas pede leitura demais e não diz qual é a próxima ação.</p>
+    <div class="cols" style="margin-top:28px">
+      <div class="card"><div class="big">45</div><h3>itens visíveis no menu da revenda</h3><p>São 65 no total, em 8 grupos. "Resumo", "Resumo das telas" e "Início" disputam a primeira tela; "Relatórios" e "Configurações" aparecem duas vezes cada. O cliente final vê quase o mesmo menu, sem o bloco da revenda.</p></div>
+      <div class="card"><div class="big">2</div><h3>padrões visuais um sobre o outro</h3><p>Os tokens do NEXA (âmbar, IBM Plex, rótulos em mono maiúsculo) seguem por baixo da marca azul. 8 folhas de estilo e 2.704 linhas de CSS, 12 tamanhos de letra numa única tela e rótulos de 10–11 px.</p></div>
+      <div class="card"><div class="big">2</div><h3>faixas fixas competindo com o conteúdo</h3><p>As abas no estilo navegador e a faixa "Configuração: 0 de 4" aparecem em toda tela. A ação principal (Continuar) fica na faixa, e a da tela some ao lado dela.</p></div>
+    </div>
+    <h3>Os atritos que mais custam</h3>
+    <ul class="clean">
+      <li><b>Hierarquia plana.</b> Título da tela com 18 px, quase do tamanho do texto; os números do Resumo usam o mesmo peso dos rótulos.</li>
+      <li><b>Botões sem padrão.</b> Quatro estilos numa tela (azul cheio, azul escuro, contorno, "DEMONSTRAÇÃO" em maiúsculas); a ação principal nem sempre é a azul.</li>
+      <li><b>Texto explicando a tela.</b> Layouts abre com dois parágrafos antes dos modelos; o vazio de Telas é uma frase solta, sem botão.</li>
+      <li><b>Contraste no limite.</b> Texto apagado em azul-marinho, botões de 30 px e alvos pequenos no celular, onde o comerciante mais entra.</li>
+      <li><b>Sem retorno consistente.</b> Cada tela avisa de um jeito (nota, toast, texto vermelho); carregamento sem esqueleto, vazio sem próximo passo.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band" id="cores">
+  <div>
+    <h2>Cor de destaque: quatro propostas, contraste medido</h2>
+    <p class="lead">Uma cor só para ação: botão principal, link, seleção e foco. O azul puro da marca (#0D80FF) com texto branco não passa no mínimo de leitura (4,5:1), então cada proposta traz o tom do tema claro, o do escuro e a cor do texto sobre ele. Toque numa para ver no protótipo.</p>
+    <div class="acc" id="acc" style="margin-top:24px"></div>
+    <p class="note" style="margin-top:12px">Razão de contraste calculada nesta página (WCAG 2.1): botão = texto sobre o preenchimento; link = a cor sobre o fundo do tema. 4,5:1 é o mínimo para texto comum.</p>
+  </div>
+</section>
+
+<section class="band alt" id="sistema">
+  <div>
+    <h2>Design system: poucos tokens, aplicados igual em todo lugar</h2>
+    <p class="lead">Fundos neutros com profundidade sutil, uma cor de ação e as cores de estado. Vidro translúcido só no menu lateral, na barra de seções e na busca rápida: onde há conteúdo passando por baixo.</p>
+    <div class="cols" style="margin-top:24px">
+      <div class="card"><h3 style="margin-top:0">Superfícies e estados</h3><div class="tw"><table class="stack"><thead><tr><th>Token</th><th>Claro</th><th>Escuro</th><th>Uso</th></tr></thead><tbody id="tok"></tbody></table></div></div>
+      <div class="card"><h3 style="margin-top:0">Tipografia</h3>
+        <p class="note">A fonte do sistema: SF Pro no Mac e no iPhone, Segoe UI Variable no Windows, Roboto no Android. Nada carregado de fora (como hoje).</p>
+        <div class="type">
+          <div><span>Título grande · 28/34 bold</span><span style="font-size:28px;font-weight:700;letter-spacing:-.02em">Telas</span></div>
+          <div><span>Título · 20/26 semibold</span><span style="font-size:20px;font-weight:600">Padaria Pão Quente</span></div>
+          <div><span>Destaque · 15/20 semibold</span><span style="font-size:15px;font-weight:600">No ar agora</span></div>
+          <div><span>Corpo · 14/20 regular</span><span style="font-size:14px">Caixa 1 · Layout Cardápio</span></div>
+          <div><span>Legenda · 12/16 regular</span><span style="font-size:12px;color:var(--ink3)">visto há 2 min</span></div>
+        </div>
+        <p class="note" style="margin-top:10px">Sai: mono maiúsculo espaçado nos rótulos, 10–11 px. Números de tabela usam algarismos tabulares, não fonte mono.</p>
+      </div>
+    </div>
+    <div class="cols" style="margin-top:20px">
+      <div class="card"><h3 style="margin-top:0">Espaçamento: grade de 4 px</h3><div class="sp" id="sp"></div><p class="note" style="margin-top:12px">Dentro de componentes: 4, 8, 12. Entre blocos: 16, 24. Entre seções: 32, 48. Margem da tela: 24 no computador, 16 no celular.</p></div>
+      <div class="card"><h3 style="margin-top:0">Formas e alturas</h3><ul class="clean"><li>Raio 7 px em botões e campos, 12 px em cartões e listas, 14 px em janelas e gavetas.</li><li>Altura 32 px nos controles do computador; 44 px no celular (alvo de toque da Apple).</li><li>Uma sombra só para o que flutua (gaveta, busca, menu); cartões usam linha de 1 px, sem sombra.</li><li>Movimento: 200–280 ms com curva suave; nada se mexe com "reduzir movimento" ligado.</li></ul></div>
+    </div>
+    <h3>Componentes base, ao vivo</h3>
+    <p class="note">Mesmos tokens do protótipo: mudam com o tema e a cor escolhidos lá em cima.</p>
+    <div class="kit" id="kit"></div>
+  </div>
+</section>
+
+<section class="band" id="navegacao">
+  <div>
+    <h2>Navegação: 7 seções no lugar de 45 itens</h2>
+    <p class="lead">O menu lateral mostra só as seções; as telas de cada uma aparecem embaixo dela quando está aberta. Tudo o mais se acha pela busca rápida (Ctrl+K ou o campo no topo do menu), que também executa ações: "Nova oferta", "Reiniciar TV", "Cobrar cliente".</p>
+    <div class="map" id="map" style="margin-top:24px"></div>
+    <h3>O que muda em volta do conteúdo</h3>
+    <ul class="clean">
+      <li><b>Saem as abas de navegador.</b> O endereço de cada tela continua (#telas, #conteudo/layouts), então voltar, favoritos e o histórico seguem funcionando.</li>
+      <li><b>Sai a faixa de configuração de toda tela.</b> Vira um cartão no Início ("2 de 4 feitos") e um ponto no menu até terminar.</li>
+      <li><b>Barra superior limpa:</b> título grande da tela, no máximo um seletor (segmentos) e a ação principal à direita.</li>
+      <li><b>Detalhe em gaveta lateral:</b> clicar numa TV, mídia ou cliente abre o detalhe à direita sem perder a lista.</li>
+      <li><b>Menu retrátil:</b> no computador recolhe para ícones; no celular vira barra inferior com Início, Telas, Conteúdo, Mais.</li>
+      <li><b>O superadmin mantém o próprio menu</b> (Revendas, Parceiros, Clientes diretos, Financeiro, Configurações), com os mesmos componentes.</li>
+    </ul>
+  </div>
+</section>
+
+<section class="band alt" id="fluxos">
+  <div>
+    <h2>Fluxos do dia a dia, com menos passos</h2>
+    <p class="lead">As tarefas repetidas saem de dentro dos módulos e viram ação direta onde a pessoa já está.</p>
+    <div class="flow" id="flow" style="margin-top:24px"></div>
+  </div>
+</section>
+
+<section class="band" id="telas">
+  <div>
+    <h2>Tela a tela</h2>
+    <p class="lead">As telas de quem mais entra (cliente final e revenda) em detalhe; as demais seguem o mesmo molde, resumidas na tabela.</p>
+    <div class="cols" id="core" style="margin-top:24px"></div>
+    <h3>As demais telas</h3>
+    <div class="tw"><table class="stack"><thead><tr><th>Tela hoje</th><th>Vai para</th><th>O que muda</th></tr></thead><tbody id="sec2"></tbody></table></div>
+    <p class="note" style="margin-top:12px">Fica de fora do redesign: o desenho da prévia das TVs (public/shared/tvcorp-previa.css e telas-previa.css), que os apps Samsung e LG usam. O redesign para na moldura do painel.</p>
+  </div>
+</section>
+
+<section class="band alt" id="fases">
+  <div>
+    <h2>Implementação em 4 fases, sem quebrar o que está no ar</h2>
+    <p class="lead">Cada fase é publicada sozinha e testada como hoje. O painel novo entra por troca de tokens primeiro, porque o CSS atual já aponta os nomes antigos para tokens; as telas mudam depois, uma de cada vez.</p>
+    <div class="ph" id="ph" style="margin-top:16px"></div>
+  </div>
+</section>
+
+<section class="band done" id="decidir">
+  <div>
+    <h2>O que falta decidir</h2>
+    <div class="cols" style="margin-top:20px">
+      <div class="card"><h3 style="margin-top:0">1. A cor de destaque</h3><p>Uma das quatro acima. A recomendação é a Azul DIGITAL ISP: é a cor da marca, ajustada para passar no contraste.</p></div>
+      <div class="card"><h3 style="margin-top:0">2. Começar a Fase 1</h3><p>Tokens, tema claro e escuro e a escolha do tema em Minha conta. Muda a cara de todas as telas sem mexer nos fluxos; é a fase de menor risco.</p></div>
+    </div>
+  </div>
+</section>
+
+<script>
+{
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+/* ---------- cores de destaque ---------- */
+const ACC=[
+ {id:'azul',nome:'Azul DIGITAL ISP',why:'O azul da marca, um tom mais fundo no tema claro para o texto branco passar. Recomendada.',l:'#0b6bdb',lOn:'#ffffff',lSoft:'#e8f1fd',d:'#3d9bff',dOn:'#04122e',dSoft:'rgba(61,155,255,.18)',lLink:'#0b6bdb',dLink:'#5aaaff'},
+ {id:'ciano',nome:'Ciano da marca',why:'O ciano do logo como preenchimento, sempre com texto escuro; o link usa um ciano mais fechado.',l:'#14c4cc',lOn:'#062a2c',lSoft:'#e2f8f9',d:'#14c4cc',dOn:'#062a2c',dSoft:'rgba(20,196,204,.18)',lLink:'#0a7e85',dLink:'#3fd6dd'},
+ {id:'fundo',nome:'Azul profundo',why:'Mais sóbrio, perto do azul-marinho da marca; bom para quem passa o dia no painel.',l:'#1f4fd1',lOn:'#ffffff',lSoft:'#e9eefc',d:'#7b9bff',dOn:'#0b1640',dSoft:'rgba(123,155,255,.18)',lLink:'#1f4fd1',dLink:'#8ea9ff'},
+ {id:'indigo',nome:'Índigo',why:'Fora da marca: separa o painel (ferramenta) do site e das TVs (vitrine).',l:'#5146d9',lOn:'#ffffff',lSoft:'#eeedfd',d:'#8f87ff',dOn:'#15114a',dSoft:'rgba(143,135,255,.2)',lLink:'#5146d9',dLink:'#a39dff'}
+];
+const lum=h=>{const n=h.replace('#','');const c=[0,2,4].map(i=>parseInt(n.slice(i,i+2),16)/255).map(v=>v<=.03928?v/12.92:((v+.055)/1.055)**2.4);return .2126*c[0]+.7152*c[1]+.0722*c[2]};
+const ratio=(a,b)=>{const x=lum(a),y=lum(b);return (Math.max(x,y)+.05)/(Math.min(x,y)+.05)};
+const fmt=r=>`<b class="${r>=4.5?'pass':'fail'}">${r.toFixed(1).replace('.',',')}:1</b>`;
+let cur='azul',theme='light',view='cli',screen='inicio';
+
+$('acc').innerHTML=ACC.map(a=>`<div class="card" data-a="${a.id}">
+ <h3 style="margin:0">${a.nome}</h3><p style="margin:0;font-size:15px;color:var(--ink2)">${a.why}</p>
+ <div class="duo"><div class="lt"><span class="bt" style="background:${a.l};color:${a.lOn}">Salvar</span><span class="lk" style="color:${a.lLink}">Ver todas</span></div>
+ <div class="dk"><span class="bt" style="background:${a.d};color:${a.dOn}">Salvar</span><span class="lk" style="color:${a.dLink}">Ver todas</span></div></div>
+ <div class="ratio">Claro: botão ${fmt(ratio(a.l,a.lOn))} · link ${fmt(ratio(a.lLink,'#ffffff'))}<br>Escuro: botão ${fmt(ratio(a.d,a.dOn))} · link ${fmt(ratio(a.dLink,'#1c1c1e'))}</div>
+ <div class="ratio">Claro ${a.l.toUpperCase()} · Escuro ${a.d.toUpperCase()}</div>
+ <button class="b-use" data-a="${a.id}" style="align-self:flex-start;font:inherit;font-size:15px;font-weight:600;border:0;border-radius:9px;padding:9px 14px;min-height:40px;cursor:pointer;background:var(--bg2);color:var(--ink)">Ver no protótipo</button></div>`).join('');
+$('sw').innerHTML=ACC.map(a=>`<button data-a="${a.id}" title="${a.nome}" aria-label="${a.nome}" style="background:${a.l}"></button>`).join('');
+
+/* ---------- tokens ---------- */
+const TOK=[['Fundo','#F5F5F7','#1C1C1E','Atrás de tudo'],['Superfície','#FFFFFF','#2C2C2E','Cartão, lista, gaveta'],['Menu','#F6F6F8 · 86% + desfoque','#242428 · 86% + desfoque','Menu lateral, busca'],['Linha','#E5E5EA','#3A3A3E','Divisórias e bordas'],['Texto','#1D1D1F','#F5F5F7','Conteúdo'],['Texto 2','#6E6E73','#A1A1A8','Legendas, apoio'],['Sucesso','#248A3D','#30D158','No ar, pago'],['Alerta','#B25000','#FF9F0A','Sem imagem, a vencer'],['Erro','#D70015','#FF6961','Desligada, vencida, excluir']];
+$('tok').innerHTML=TOK.map(t=>`<tr><td>${t[0]}</td><td><span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;box-shadow:0 0 0 1px rgb(0 0 0/.15);background:${t[1].split(' ')[0]}"></span>${t[1]}</td><td><span style="display:inline-block;width:12px;height:12px;border-radius:3px;vertical-align:-1px;margin-right:6px;box-shadow:0 0 0 1px rgb(0 0 0/.15);background:${t[2].split(' ')[0]}"></span>${t[2]}</td><td>${t[3]}</td></tr>`).join('');
+$('sp').innerHTML=[4,8,12,16,24,32,48].map(n=>`<div><i style="height:${n}px"></i>${n}</div>`).join('');
+
+/* ---------- ícones (linha, como o icons.js do painel) ---------- */
+const IC={
+ inicio:'<path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/>',
+ clientes:'<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5"/><path d="M16 4.5a3.5 3.5 0 0 1 0 7M18.5 14.8c1.6.8 2.6 2.6 3 5.2"/>',
+ telas:'<rect x="2.5" y="4" width="19" height="13" rx="2"/><path d="M8 21h8M12 17v4"/>',
+ conteudo:'<rect x="3" y="3" width="18" height="18" rx="2"/><circle cx="9" cy="9" r="2"/><path d="m21 15-5-5L5 21"/>',
+ senhas:'<path d="M4 7h16v4a2 2 0 0 0 0 4v4H4v-4a2 2 0 0 0 0-4z"/><path d="M10 7v12"/>',
+ avisos:'<path d="M12 3 2 20h20z"/><path d="M12 10v4M12 17v.5"/>',
+ ajustes:'<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
+ preco:'<path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/>',
+ oferta:'<path d="M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>',
+ foto:'<path d="M3 7h4l2-3h6l2 3h4v13H3z"/><circle cx="12" cy="13" r="4"/>',
+ busca:'<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>'
+};
+const svg=k=>`<svg viewBox="0 0 24 24" aria-hidden="true">${IC[k]||''}</svg>`;
+
+/* ---------- menu nas duas visões ---------- */
+const NAV=[
+ {id:'inicio',nome:'Início',sub:[]},
+ {id:'clientes',nome:'Clientes e cobrança',rev:1,sub:['Clientes','Planos','Cobranças','Mapa das telas']},
+ {id:'telas',nome:'Telas',ct:'12',sub:['Todas as telas','Unidades e grupos','Comandos','Instalar app']},
+ {id:'conteudo',nome:'Conteúdo',sub:['Mídias','Playlists','Layouts','Grade','Som e spots','Dados e notícias']},
+ {id:'senhas',nome:'Senhas',sub:['Filas','Guichês','Painel da TV','Totem','Relatórios']},
+ {id:'avisos',nome:'Avisos',sub:['Enviar aviso','Em vigor','Histórico']},
+ {id:'ajustes',nome:'Ajustes',sub:['Minha conta','Aprovações','Domínio próprio','Relatórios','Integrações']}
+];
+const SCR={inicio:'inicio',clientes:'clientes',telas:'telas',conteudo:'layouts'};
+
+function side(){
+ const who=view==='rev'?['FT','Fibra Total Telecom','Revenda']:['PQ','Padaria Pão Quente','Cliente final'];
+ $('side').innerHTML=`<div class="logo"><i></i>DIGITAL ISP</div>
+ <button class="find" id="findBtn">${svg('busca').replace('<svg','<svg style="width:14px;height:14px;stroke:currentColor;fill:none;stroke-width:2"')}Buscar<kbd>Ctrl K</kbd></button>
+ ${NAV.filter(n=>view==='rev'||!n.rev).map(n=>`<button class="nv" data-s="${n.id}" ${screenOf(n.id)?'aria-current="page"':''}>${svg(n.id)}${n.nome}${n.ct?`<span class="ct">${n.ct}</span>`:''}</button><div class="sub">${n.sub.map(s=>`<span>${s}</span>`).join('')}</div>`).join('')}
+ <div class="who"><span class="av">${who[0]}</span><div><b>${who[1]}</b><span>${who[2]}</span></div></div>`;
+}
+const screenOf=id=>SCR[id]===screen||(id==='conteudo'&&screen==='layouts');
+
+/* ---------- telas do protótipo ---------- */
+const TVS=[
+ ['ok','Caixa 1','Loja Centro','Cardápio com vídeo','agora'],['ok','Vitrine','Loja Centro','Ofertas da semana','agora'],
+ ['warn','Balcão de frios','Loja Centro','Cardápio com vídeo','sem imagem há 12 min'],['ok','Entrada','Loja Bairro','Boas-vindas','agora'],
+ ['bad','Salão','Loja Bairro','Ofertas da semana','desligada há 3 h'],['ok','Padaria','Loja Bairro','Cardápio com vídeo','agora']
+];
+const LAYS=[
+ ['Cardápio com vídeo','3 telas usam',[['v',3,6,58,70],['',64,6,33,33],['',64,43,33,33],['w',3,82,94,12]]],
+ ['Ofertas da semana','2 telas usam',[['v',3,6,94,74],['w',3,84,70,10],['',76,84,21,10]]],
+ ['Boas-vindas','1 tela usa',[['',3,6,46,88],['v',51,6,46,60],['w',51,70,46,24]]],
+ ['Vídeo com notícias','modelo pronto',[['v',3,6,70,88],['',75,6,22,40],['w',75,50,22,44]]],
+ ['Tabela de preços','modelo pronto',[['',3,6,94,88]]],
+ ['Mural da equipe','modelo pronto',[['',3,6,30,42],['',35,6,30,42],['',67,6,30,42],['w',3,52,94,42]]]
+];
+const CLI=[
+ ['Padaria Pão Quente','Plano 30','6','ok','Pago'],['Clínica Vida','Revenda 50','14','ok','Pago'],
+ ['Academia Força','Plano 30','4','warn','Vence em 3 dias'],['Mercado Bom Preço','Revenda 100','22','bad','Vencida há 5 dias'],
+ ['Ótica Visão','Plano por tela','2','ok','Pago']
+];
+const B={
+ inicio(){
+  if(view==='rev')return {t:'Início',crumb:'Fibra Total Telecom',act:'<button class="b p" data-toast="Cliente novo criado">Novo cliente</button>',h:`
+  <div class="check"><b>Configuração</b><span>2 de 4 feitos</span><span class="bar2"><i></i></span><button class="b g">Continuar</button></div>
+  <div class="grid g4"><div class="tile"><div class="n">18</div><div class="l">clientes</div></div><div class="tile"><div class="n">64</div><div class="l">telas · 61 no ar</div></div><div class="tile"><div class="n">R$ 9.800</div><div class="l">receita do mês</div></div><div class="tile"><div class="n" style="color:var(--m-bad)">1</div><div class="l">cobrança vencida</div></div></div>
+  <div class="sec">Precisa de atenção</div>
+  <div class="list"><div class="row"><span class="dot" style="background:var(--m-bad)"></span><span class="t">Mercado Bom Preço</span><span class="d">cobrança vencida há 5 dias</span><span class="d">R$ 3.200</span><button class="b s" data-toast="Lembrete enviado pelo WhatsApp">Lembrar</button></div>
+  <div class="row"><span class="dot" style="background:var(--m-warn)"></span><span class="t">Padaria Pão Quente · Balcão de frios</span><span class="d">sem imagem há 12 min</span><span class="d">Loja Centro</span><button class="b s" data-toast="Comando enviado: reiniciar app">Reiniciar</button></div></div>`};
+  return {t:'Bom dia',crumb:'Padaria Pão Quente',act:'',h:`
+  <div class="grid g3">
+   <button class="act" data-toast="Preço salvo · já está nas 6 telas">${'<span class="ic">'+svg('preco')+'</span>'}<b>Trocar preço</b><small>Abre a tabela de preços que está no ar</small></button>
+   <button class="act" data-toast="Oferta criada e posta na playlist">${'<span class="ic">'+svg('oferta')+'</span>'}<b>Nova oferta</b><small>Modelo pronto, já entra na playlist</small></button>
+   <button class="act" data-toast="Foto enviada · entra nas TVs em 1 min">${'<span class="ic">'+svg('foto')+'</span>'}<b>Enviar foto</b><small>Da câmera ou da galeria</small></button>
+  </div>
+  <div class="sec">Suas telas <a href="#" data-go="telas">Ver todas</a></div>
+  <div class="grid g3"><div class="tile"><div class="n" style="color:var(--m-ok)">4</div><div class="l">no ar</div></div><div class="tile"><div class="n" style="color:var(--m-warn)">1</div><div class="l">sem imagem</div></div><div class="tile"><div class="n" style="color:var(--m-bad)">1</div><div class="l">desligada</div></div></div>
+  <div class="sec">No ar agora</div>
+  <div class="list">${['Pão francês · R$ 15,90 o kg','Combo café da manhã','Vídeo · Natal 2026'].map((x,i)=>`<div class="row" style="grid-template-columns:auto minmax(0,1fr) auto"><span class="thumb"></span><span><span class="t">${x}</span><br><span class="d">Playlist Cardápio · ${[12,10,30][i]} s</span></span><span class="d">6 telas</span></div>`).join('')}</div>`};
+ },
+ telas(){return {t:'Telas',crumb:view==='rev'?'Fibra Total Telecom':'Padaria Pão Quente',act:'<span class="seg2"><span class="on">Todas</span><span>No ar</span><span>Com problema</span></span><button class="b p" data-toast="Código gerado: 7KQ2-M9XA (vale 24 h)">Adicionar TV</button>',h:`
+  <div class="list"><div class="row h"><span></span><span>Tela</span><span>Unidade</span><span>Layout</span><span>Status</span></div>
+  ${TVS.map((r,i)=>`<div class="row" data-tv="${i}"><span class="dot" style="background:var(--m-${r[0]})"></span><span class="t">${r[1]}</span><span class="d">${r[2]}</span><span class="d">${r[3]}</span><span class="pill ${r[0]}">${r[4]}</span></div>`).join('')}</div>
+  <p style="color:var(--m-ink2);font-size:12px;margin:10px 2px">Clique numa tela para ver o detalhe na gaveta.</p>`}},
+ layouts(){return {t:'Layouts',crumb:'Conteúdo',act:'<span class="seg2"><span class="on">Meus</span><span>Modelos prontos · 220</span></span><button class="b p" data-toast="Layout novo aberto no editor">Novo layout</button>',h:`
+  <div class="grid g3">${LAYS.map(l=>`<div class="lay" data-toast="Abrindo ${esc(l[0])} no editor"><div class="tv">${l[2].map(z=>`<i class="${z[0]}" style="left:${z[1]}%;top:${z[2]}%;width:${z[3]}%;height:${z[4]}%"></i>`).join('')}</div><p><b>${l[0]}</b><span>${l[1]}</span></p></div>`).join('')}</div>`}},
+ clientes(){return {t:'Clientes',crumb:'Clientes e cobrança',act:'<span class="seg2"><span class="on">Todos</span><span>A vencer</span><span>Vencidos</span></span><button class="b p" data-toast="Cliente novo criado">Novo cliente</button>',h:`
+  <div class="grid g4"><div class="tile"><div class="n">18</div><div class="l">clientes ativos</div></div><div class="tile"><div class="n">64</div><div class="l">telas vendidas</div></div><div class="tile"><div class="n">R$ 9.800</div><div class="l">receita do mês</div></div><div class="tile"><div class="n" style="color:var(--m-bad)">R$ 3.200</div><div class="l">vencido</div></div></div>
+  <div class="sec">Clientes</div>
+  <div class="list"><div class="row h"><span></span><span>Cliente</span><span>Plano</span><span>Telas</span><span>Cobrança</span></div>
+  ${CLI.map(c=>`<div class="row"><span class="av" style="width:24px;height:24px;font-size:10px">${c[0].split(' ').map(w=>w[0]).slice(0,2).join('')}</span><span class="t">${c[0]}</span><span class="d">${c[1]}</span><span class="d">${c[2]}</span><span class="pill ${c[3]}">${c[4]}</span></div>`).join('')}</div>`}}
+};
+
+function draw(){
+ if(view==='cli'&&screen==='clientes')screen='inicio';
+ side();
+ const s=B[screen]();
+ $('bar').innerHTML=`<div><div class="crumb">${s.crumb}</div><h4>${s.t}</h4></div><span class="sp"></span>${s.act}`;
+ $('body').innerHTML=s.h;
+ $('drawer').classList.remove('on');
+}
+function setAcc(id){
+ cur=id;const a=ACC.find(x=>x.id===id),dk=theme==='dark',m=$('m');
+ m.style.setProperty('--a',dk?a.d:a.l);m.style.setProperty('--a-on',dk?a.dOn:a.lOn);m.style.setProperty('--a-soft',dk?a.dSoft:a.lSoft);m.style.setProperty('--a-ink',dk?a.dLink:a.lLink);
+ document.querySelectorAll('.kit .m').forEach(k=>{k.style.setProperty('--a',dk?a.d:a.l);k.style.setProperty('--a-on',dk?a.dOn:a.lOn);k.style.setProperty('--a-soft',dk?a.dSoft:a.lSoft);k.style.setProperty('--a-ink',dk?a.dLink:a.lLink)});
+ document.querySelectorAll('#sw button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.a===id));
+ document.querySelectorAll('#acc .card').forEach(c=>c.classList.toggle('on',c.dataset.a===id));
+ try{localStorage.setItem('redesign.acc',id)}catch(e){}
+}
+function setTheme(t){theme=t;$('m').dataset.t=t;document.querySelectorAll('.kit .m').forEach(k=>k.dataset.t=t);$('tLight').setAttribute('aria-pressed',t==='light');$('tDark').setAttribute('aria-pressed',t==='dark');setAcc(cur)}
+function setView(v){view=v;$('vCli').setAttribute('aria-pressed',v==='cli');$('vRev').setAttribute('aria-pressed',v==='rev');draw()}
+let tt;function toast(msg){const t=$('toast');t.innerHTML=`${esc(msg)} <b>Desfazer</b>`;t.classList.add('on');clearTimeout(tt);tt=setTimeout(()=>t.classList.remove('on'),2600)}
+
+/* drawer */
+function openTv(i){const r=TVS[i],d=$('drawer');d.innerHTML=`<div style="display:flex;align-items:center;gap:8px"><h5>${r[1]}</h5><span class="pill ${r[0]}">${r[4]}</span><span style="flex:1"></span><button class="b g" id="dClose">Fechar</button></div>
+ <div class="tvbig"><i></i><i></i><i></i></div>
+ <div class="kv"><span>Unidade</span><b>${r[2]}</b><span>Layout</span><b>${r[3]}</b><span>Aparelho</span><b>TV box Android · app 0.3.24</b><span>Visto</span><b>${r[0]==='bad'?'há 3 h':'há 20 s'}</b></div>
+ <div style="display:flex;gap:8px;flex-wrap:wrap"><button class="b p" data-toast="Layout trocado · vale na hora">Trocar layout</button><button class="b s" data-toast="Comando enviado: reiniciar app">Reiniciar</button><button class="b s" data-toast="Foto da tela pedida">Ver a tela</button></div>`;
+ d.classList.add('on');d.setAttribute('aria-hidden','false')}
+
+/* busca rápida */
+const PAL=[['Ir para','Telas','telas'],['Ir para','Layouts','layouts'],['Ir para','Início','inicio'],['Ir para','Clientes','clientes'],['Ações','Nova oferta','!Oferta criada e posta na playlist'],['Ações','Trocar preço','!Preço salvo · já está nas telas'],['Ações','Adicionar TV','!Código gerado: 7KQ2-M9XA (vale 24 h)'],['Ações','Reiniciar Balcão de frios','!Comando enviado: reiniciar app'],['Telas','Caixa 1 · Loja Centro','tv0'],['Telas','Salão · Loja Bairro','tv4']];
+let pSel=0,pRes=[];
+function palDraw(){const q=$('palIn').value.toLowerCase();pRes=PAL.filter(p=>(view==='rev'||p[2]!=='clientes')&&(p[1]+' '+p[0]).toLowerCase().includes(q));pSel=Math.min(pSel,Math.max(0,pRes.length-1));let g='';$('palList').innerHTML=pRes.map((p,i)=>`${p[0]!==g?(g=p[0],`<div class="gp">${p[0]}</div>`):''}<div class="it${i===pSel?' sel':''}" data-i="${i}">${esc(p[1])}<small>${i===pSel?'Enter':''}</small></div>`).join('')||'<div class="it">Nada encontrado</div>'}
+function palOpen(){$('pal').classList.add('on');$('palIn').value='';pSel=0;palDraw();$('palIn').focus()}
+function palClose(){$('pal').classList.remove('on');$('m').focus()}
+function palRun(p){if(!p)return;palClose();const v=p[2];if(v[0]==='!')toast(v.slice(1));else if(v.startsWith('tv')){screen='telas';draw();openTv(+v.slice(2))}else{screen=v;draw()}}
+
+/* componentes */
+$('kit').innerHTML=`
+<div class="m"><h4>Botões</h4><div class="rowf"><button class="b p">Salvar</button><button class="b s">Cancelar</button><button class="b g">Ver todas</button></div><div class="rowf"><button class="b s" style="color:var(--m-bad)">Excluir tela</button><button class="b p" style="opacity:.45;cursor:default">Desabilitado</button></div><p style="color:var(--m-ink2);font-size:12px;margin:0">Um primário por tela, sempre à direita do título. Excluir pede confirmação numa janela com o nome do que vai sair.</p></div>
+<div class="m"><h4>Campos</h4><div class="fld"><label for="kNome">Nome da tela</label><input id="kNome" value="Caixa 1"></div><div class="fld er"><label for="kCnpj">CNPJ</label><input id="kCnpj" value="12.345.678/0001"><small>Faltam 2 dígitos.</small></div></div>
+<div class="m"><h4>Estados</h4><div class="rowf"><span class="pill ok">No ar</span><span class="pill warn">Sem imagem</span><span class="pill bad">Desligada</span></div><div class="skel" style="width:90%"></div><div class="skel" style="width:70%"></div><div class="empty"><b>Nenhuma mídia ainda</b>Arraste fotos e vídeos para cá<br><button class="b p" style="margin-top:8px">Enviar mídia</button></div></div>`;
+
+/* eventos */
+const m=$('m');
+m.addEventListener('click',e=>{
+ const nv=e.target.closest('.nv');if(nv){screen=SCR[nv.dataset.s]||screen;if(!SCR[nv.dataset.s])toast(`${nv.textContent.trim()}: no protótipo, só Início, Telas, Conteúdo e Clientes`);draw();return}
+ const go=e.target.closest('[data-go]');if(go){e.preventDefault();screen=go.dataset.go;draw();return}
+ const tv=e.target.closest('[data-tv]');if(tv){openTv(+tv.dataset.tv);return}
+ if(e.target.closest('#dClose')){$('drawer').classList.remove('on');return}
+ const ts=e.target.closest('[data-toast]');if(ts){toast(ts.dataset.toast);return}
+ if(e.target.closest('#findBtn')){palOpen();return}
+ const it=e.target.closest('.pal .it');if(it){palRun(pRes[+it.dataset.i]);return}
+ if(e.target===$('pal'))palClose();
+});
+m.addEventListener('keydown',e=>{
+ if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'){e.preventDefault();palOpen();return}
+ if(!$('pal').classList.contains('on'))return;
+ if(e.key==='Escape')palClose();
+ else if(e.key==='ArrowDown'){pSel=Math.min(pRes.length-1,pSel+1);palDraw();e.preventDefault()}
+ else if(e.key==='ArrowUp'){pSel=Math.max(0,pSel-1);palDraw();e.preventDefault()}
+ else if(e.key==='Enter')palRun(pRes[pSel]);
+});
+$('palIn').addEventListener('input',()=>{pSel=0;palDraw()});
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='k'&&!m.contains(document.activeElement)&&m.getBoundingClientRect().bottom>0&&m.getBoundingClientRect().top<innerHeight){e.preventDefault();palOpen()}});
+$('vCli').onclick=()=>setView('cli');$('vRev').onclick=()=>setView('rev');
+$('tLight').onclick=()=>setTheme('light');$('tDark').onclick=()=>setTheme('dark');
+$('sw').addEventListener('click',e=>{const b=e.target.closest('button');if(b)setAcc(b.dataset.a)});
+$('acc').addEventListener('click',e=>{const b=e.target.closest('.b-use');if(b){setAcc(b.dataset.a);$('m').scrollIntoView({behavior:'smooth',block:'center'})}});
+
+/* navegação: as 7 seções */
+const MAP=[
+ ['Início','Todos','O que fazer hoje: atalhos (Trocar preço, Nova oferta, Enviar foto), o estado das telas e o que precisa de atenção. Absorve: Início, Resumo, Resumo das telas, Primeiros passos.'],
+ ['Clientes e cobrança','Só revenda','Clientes, Planos, Cobranças e o Mapa das telas. Absorve: Resumo, Clientes, Planos, Cobranças, Telas e mapa.'],
+ ['Telas','Todos','Todas as telas, Unidades e grupos, Comandos, Instalar app. Absorve: Telas, Unidades e grupos, Comandos, Aplicativos.'],
+ ['Conteúdo','Todos','Mídias, Playlists, Layouts, Grade, Som e spots, Dados e notícias. Absorve 12 itens: Mídias, Templates, QR Codes, Canais, Playlists, Layouts, Grade, Som e spots, Notícias e dados, Indicadores, RH, Barras e blocos.'],
+ ['Senhas','Com o módulo','Filas, Guichês, Painel da TV, Totem, Relatórios. Absorve 11 itens; Começar rápido vira o estado vazio da seção.'],
+ ['Avisos','Com o módulo','Enviar aviso, Em vigor, Histórico; os modelos prontos entram dentro de Enviar. A Prefeitura, quando ligada, entra aqui e em Telas.'],
+ ['Ajustes','Todos','Minha conta (tema claro, escuro ou automático), Aprovações, Celular, Domínio próprio, Relatórios, Integrações.']
+];
+$('map').innerHTML=MAP.map(x=>`<div class="card"><h3>${x[0]}</h3><div class="who2">${x[1]}</div><p style="font-size:14.5px;color:var(--ink2);margin:0">${x[2]}</p></div>`).join('');
+
+/* fluxos */
+const FLOW=[
+ ['Trocar o preço que está na TV','Cliente final',['Menu','Conteúdo','Mídias','Achar o slide','Editar','Salvar','Conferir na playlist'],['Início','Trocar preço','Salvar'],'Salvar mostra "já está nas 6 telas" com Desfazer por 10 s.'],
+ ['Ligar uma TV nova','Cliente final e revenda',['Telas','+ TV box','Ler a explicação','Copiar a chave','Aplicativos (outra tela)','Escolher o app'],['Telas','Adicionar TV'],'A gaveta traz a chave em letras grandes, o link do app por aparelho e fica esperando: quando a TV entra, vira o detalhe dela.'],
+ ['Mudar o layout de uma TV','Cliente final e revenda',['Telas','Achar a TV','Abrir','Aba Configuração','Escolher layout','Salvar'],['Ctrl+K','Nome da TV','Trocar layout'],'Vale na hora; a prévia na gaveta muda junto.'],
+ ['Cobrar um cliente atrasado','Revenda',['Cobranças','Filtrar','Abrir a cobrança','Copiar o link','Abrir o WhatsApp'],['Início','Lembrar'],'O Início já lista quem está vencido; Lembrar manda a mensagem com o link do Asaas.']
+];
+$('flow').innerHTML=FLOW.map(f=>`<div class="card"><h3 style="margin:0">${f[0]} <span class="tag">${f[1]}</span></h3>
+ <div class="cnt"><b>${f[2].length}</b> passos hoje <b style="color:var(--acc)">${f[3].length}</b> na proposta</div>
+ <div class="steps">${f[2].map(s=>`<span>${s}</span>`).join('<em>›</em>')}</div>
+ <div class="steps n">${f[3].map(s=>`<span>${s}</span>`).join('<em>›</em>')}</div>
+ <p style="margin:0;color:var(--ink2);font-size:15px">${f[4]}</p></div>`).join('');
+
+/* tela a tela */
+const CORE=[
+ ['Início · cliente final','Fica: os três atalhos (já existem), o estado das telas e o que está no ar. Sai: a faixa de configuração, os textos de ajuda. No celular é a primeira tela, com alvos de 44 px.','Os três atalhos são a ação: cartões grandes, ícone na cor de destaque.','Toque mostra o editor em gaveta (no celular, de baixo para cima); salvar mostra o aviso com Desfazer e o número de telas que recebem.'],
+ ['Início · revenda','Fica: os números (clientes, telas, receita, vencidas). Entra: "Precisa de atenção" com cobranças vencidas e telas com problema, cada uma com a ação na linha. Sai: o cartão de texto do plano.','Novo cliente, no topo à direita.','Os números contam até o valor ao carregar (esqueleto antes); Lembrar e Reiniciar respondem na própria linha.'],
+ ['Telas','Lista com ponto de estado, nome, unidade, layout e quando foi vista; segmentos Todas / No ar / Com problema no topo. Sai: os quatro cartões coloridos e os botões soltos (Ver no mapa vira segmento, Demonstração vai para a busca).','Adicionar TV.','Clique abre a gaveta com a prévia ao vivo e as ações (trocar layout, reiniciar, ver a tela); estado muda sozinho, sem recarregar.'],
+ ['Layouts','Grade de cartões com a miniatura do layout; Meus e Modelos prontos em segmentos, filtros dos 220 modelos numa linha só. Sai: os parágrafos de explicação e os rótulos em maiúsculas.','Novo layout.','O editor abre em tela cheia com a prévia ao centro, zonas à esquerda e propriedades à direita; salvar automático com "Salvo" discreto.'],
+ ['Mídias e Playlists','Mídias em grade com arrastar e soltar em qualquer ponto; Playlists como lista reordenável com a duração total. Templates e QR Codes viram "Criar" dentro de Mídias.','Enviar mídia / Nova playlist.','Envio com barra de progresso por arquivo; arrastar uma mídia para a playlist mostra onde vai cair.'],
+ ['Clientes e Cobranças','Uma tabela com plano, telas e estado da cobrança; segmentos Todos / A vencer / Vencidos. Cobranças fica como segunda aba da mesma seção.','Novo cliente.','O detalhe do cliente abre em gaveta com "Abrir o painel do cliente", a cobrança e o histórico.'],
+ ['Grade','A semana em colunas com os blocos de layout coloridos; o dia de hoje destacado.','Adicionar horário.','Arrastar para mover ou esticar um bloco; conflito aparece na hora, em vermelho, com o motivo.'],
+ ['Senhas · visão geral','As filas lado a lado com a senha atual em número grande e quantas esperam. Começar rápido vira o estado vazio.','Chamar próxima (no guichê).','A senha chamada pisca uma vez; o som e a voz seguem os ajustes.']
+];
+$('core').innerHTML=CORE.map(c=>`<div class="card"><h3 style="margin-top:0">${c[0]}</h3><p style="font-size:15px"><b>Layout.</b> ${c[1]}</p><p style="font-size:15px"><b>Ação principal.</b> ${c[2]}</p><p style="font-size:15px;margin:0"><b>Resposta.</b> ${c[3]}</p></div>`).join('');
+const SEC2=[['Primeiros passos','Início','Vira cartão de progresso no Início; cada passo abre em gaveta.'],['Unidades e grupos','Telas','Lista com contagem de telas; arrastar telas entre grupos.'],['Comandos','Telas','Histórico em lista; o envio de comando sai da tela e vai para a gaveta de cada TV.'],['Aplicativos','Telas · Instalar app','Um cartão por aparelho (Android, Samsung, LG) com o passo a passo curto.'],['Templates, QR Codes','Conteúdo · Mídias','Viram "Criar" dentro de Mídias.'],['Canais (ao vivo)','Conteúdo · Mídias','Entram como tipo de mídia.'],['Som e spots','Conteúdo','Lista das faixas e dos spots com o horário; prévia de áudio na linha.'],['Notícias e dados, Indicadores, RH, Barras e blocos','Conteúdo · Dados e notícias','Uma tela com abas por fonte de dados.'],['Avisos (4 telas)','Avisos','Modelos prontos entram dentro de Enviar aviso.'],['Prefeitura (10 telas)','Telas, Avisos e Ajustes','Mapa e regiões em Telas; alertas, desaparecidos e ocorrências em Avisos; aprovações em Ajustes.'],['Aprovações, Celular','Ajustes','Aprovações com contador no menu enquanto houver pendência.'],['Relatórios','Ajustes · Relatórios','Um só lugar para os relatórios de telas e de senhas.'],['Domínio próprio, Minha conta','Ajustes','Minha conta ganha a escolha do tema: claro, escuro ou automático.'],['Login','Tela de entrada','Fundo claro ou escuro conforme o sistema, logo e dois campos; botão com 44 px.']];
+$('sec2').innerHTML=SEC2.map(r=>`<tr><td>${r[0]}</td><td>${r[1]}</td><td>${r[2]}</td></tr>`).join('');
+
+/* fases */
+const PH=[
+ ['Fase 1 · Tokens e tema','cerca de 1 semana',['Valores novos em tokens.css: superfícies, texto, linhas, a cor de destaque e os estados, nos dois temas ([data-theme=light] e dark), com a escolha em Minha conta e o automático do sistema.','Os nomes antigos (--bg, --panel, --amber…) continuam apontando para os novos: as telas mudam de cara sem mexer no código delas.','Fonte do sistema no lugar do IBM Plex; fim dos rótulos em mono maiúsculo; escala de 5 tamanhos.','As 8 folhas de estilo (2.704 linhas) passam a usar só tokens; o que é igual se junta.','Fica como está: a prévia das TVs (tvcorp-previa.css, telas-previa.css). Estilo continua só no CSS: o teste que proíbe .style nas telas segue valendo.']],
+ ['Fase 2 · Navegação','cerca de 1 semana',['Menu de 7 seções com as telas embaixo da seção aberta; retrátil no computador, barra inferior no celular.','Busca rápida (Ctrl+K) com telas, mídias, clientes e ações.','Barra superior com título grande e a ação principal; saem as abas e a faixa de configuração.','Endereços antigos (#tvcorp/telas…) redirecionam para os novos.']],
+ ['Fase 3 · Telas principais','2 a 3 semanas',['Início do cliente final e da revenda, Telas com gaveta, Layouts, Mídias e Playlists, Clientes e Cobranças.','Componentes únicos: botão, campo, lista, gaveta, aviso com Desfazer, esqueleto e estado vazio.','Cada tela publicada sozinha, testada no navegador no tema claro e no escuro.']],
+ ['Fase 4 · Demais telas e acabamento','2 semanas',['Grade, Senhas, Avisos, Prefeitura, Ajustes e login no mesmo molde.','Movimento (gaveta, aviso, números), "reduzir movimento" respeitado, revisão de contraste e de leitor de tela.','Limpeza do CSS que ficou sem uso.']]
+];
+$('ph').innerHTML=PH.map(p=>`<div class="card"><div><h3>${p[0]}</h3><div class="meta">${p[1]}</div></div><ul class="clean">${p[2].map(x=>`<li>${x}</li>`).join('')}</ul></div>`).join('');
+
+let a0='azul';try{a0=localStorage.getItem('redesign.acc')||'azul'}catch(e){}
+if(!ACC.some(a=>a.id===a0))a0='azul';
+draw();setTheme('light');setAcc(a0);
+}
+</script>
+</body>
+</html>

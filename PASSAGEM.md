@@ -3,10 +3,58 @@
 Criado em 22/11/2026 pela sessão coordenadora do NEXA Broadcast. Daqui para frente, este projeto tem **sessão própria**.
 Não mexa no repositório do NEXA Broadcast (`C:\Projetos\nexatvplayout`), e o NEXA Broadcast não mexe aqui.
 
-**Atualizado em 15/12/2026 (leitura completa do código): o sistema roda em produção** — site em
+**Atualizado em 20/12/2026 (veja primeiro a seção "Passagem de 20/12/2026" logo abaixo). Leitura completa do código em 15/12/2026**: o sistema roda em produção** — site em
 **www.digitalisp.com.br** e painel em **painel.digitalisp.com.br** (conferido: ambos HTTP 200 e `/healthz` ok).
 Os trechos datados de 22/11/2026 abaixo ficam como histórico; onde eles dizem que algo "falta" ou "não roda ainda",
 vale a seção "Estado atual" e os commits do `main`.
+
+## Passagem de 20/12/2026 (o mais recente: leia primeiro)
+
+### O que foi feito entre 16 e 20/12 (tudo publicado no `main` e no ar)
+
+| Commit | O que mudou |
+|---|---|
+| `078a6eb` | **App Android 0.3.24 (versionCode 27)**: o sinal de vida traz `bootSec` (há quanto tempo o APARELHO está ligado) e a última queda do app em 24 h (`lastCrash`, `lastCrashAt`). Colunas novas em `telas_devices`: `boot_sec`, `last_crash`, `last_crash_at` (só ADD COLUMN) |
+| `9148913` | **Site, planos**: os de revenda mostram o preço do superadmin (antes "Sob consulta") e "Sai a R$ X por tela"; cada cartão traz as condições da política comercial (pré-pago 30 dias, sem fidelidade, sem multa). A revenda continua contratando pelo WhatsApp ("Contratar pelo WhatsApp", com o preço na mensagem). `server/site-planos.js`, `site/index.html` |
+| `521b998` | **Site**: o "14 dias de teste grátis, sem cartão" só aparece no "Plano por tela" (pedido do dono: tirar dos planos de revenda). O quadro geral de condições acima dos planos ainda cita o teste grátis: perguntar ao dono se tira também |
+| `c11f2d3` | **Apps de TV 1.0.49 (Samsung e LG) se atualizam sozinhos**: o pacote leva `apps-tv/comum/js/carregador.js`; ao abrir, a TV pergunta `GET /tv-app/versao.json` e, se o servidor tiver versão maior, usa o código de `/tv-app/` (o `apps-tv/comum` do servidor, `server/tv-app.js`). Sem internet ou se o código novo falhar, usa a versão embutida (a que falhou fica em `telas:tvRemotoFalhou`). O `empacotar.js` troca os `<script>` do index.html por `window.TV_LOCAL` + carregador. Testes: `test/tv-app-servidor.test.js` |
+| `5b12ee7` | **publicar.sh** roda `npm ci` no `apps-tv` do servidor (o esbuild-wasm), para o servidor gerar a prévia das TVs ao iniciar |
+| `84525a6` | **Servidor padrão das TVs** = `https://www.digitalisp.com.br` (o `app.digitalisp.com.br` NÃO existe no DNS) |
+
+**A partir de agora, versão nova dos apps de TV = só publicar o servidor**: subir a VERSAO em
+`apps-tv/comum/js/nucleo.js` (e nos outros 4 lugares) e publicar. As TVs com 1.0.49 ou mais pegam sozinhas ao abrir.
+Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige reinstalar o pacote.
+
+### Pendências (em ordem)
+
+1. **Instalar a 1.0.49 na TV Samsung da bancada** (`192.168.100.107`, UN58TU7020GXZD): é a última instalação manual.
+   O pacote assinado já está em `C:\Projetos\digital-isp-pacotes\tv-1.0.49\tizen\DigitalISP-1.0.49.wgt`. Em 18/12 a
+   TV não respondeu (desligada). Comandos na seção "Atualizar os apps Samsung/LG". A LG também precisa da 1.0.49 uma vez.
+2. **Stick Android (192.168.100.122) não pega a 0.3.24 sozinho**: o servidor oferece a 27, mas sem o app ser
+   "dono do aparelho" (Device Owner) o Android pede confirmação na tela e ninguém aperta; o app espera 6 h e tenta de novo.
+   Para instalar sem pergunta, uma vez por aparelho, com adb:
+   `adb shell dpm set-device-owner br.com.digitalisp.telas/.AdminReceiver` (falha se houver conta Google no aparelho).
+   Em 18/12 o adb não conectava: o dono precisa reativar a depuração por Wi-Fi no stick ou ligar um cabo USB de dados.
+   Depois, instalar a 0.3.24 por adb (`install -r -g`) e conferir no banco `boot_sec` e `last_crash` do device 5.
+3. **Stick reiniciando (diagnóstico de 18/12)**: não é bug do app. O app ficou ~37 h no ar sem queda; os reinícios foram
+   em 15–16/12, sem comando do painel nem atualização em loop; o adb caiu junto (o aparelho inteiro reiniciava).
+   Suspeita: Wi-Fi fraco (50% de perda no ping) e energia da porta USB do PC. Recomendado ao dono: fonte 5V/2A própria.
+   Com a 0.3.24 instalada, `boot_sec` pequeno com `uptime_sec` igual = aparelho reiniciou; `last_crash` = o app caiu.
+4. **Redesign do painel (proposta pronta, aguardando o dono)**: `docs/REDESIGN-PAINEL.html` (abrir no navegador; a
+   cópia publicada fica em https://claude.ai/artifact/GPxHkU1TWWJ7cLebL2DsTi, só o dono abre). Tem diagnóstico,
+   protótipo navegável, design system, menu em 7 seções (Início, Clientes e cobrança, Telas, Conteúdo, Senhas, Avisos,
+   Ajustes) com busca Ctrl+K, fluxos, plano tela a tela e 4 fases. Respostas do dono: quem mais usa = cliente final e
+   revendas; **os dois temas (claro e escuro)**; menu em seções = sim; entrega como página e depois aplicar no código
+   fase a fase = sim. **Falta o dono escolher a cor de destaque** (Azul DIGITAL ISP recomendada, Ciano, Azul profundo
+   ou Índigo) **e aprovar a Fase 1**. Não começar sem isso.
+   Restrições para quando começar: fonte do sistema (nada de fonte de fora); não tocar em
+   `public/shared/tvcorp-previa.css` nem `telas-previa.css` (alimentam as TVs); Fase 1 = valores novos em
+   `public/admin/tokens.css` + `[data-theme=light]`, porque os nomes antigos já apontam para tokens
+   (`public/admin/digitalisp.css` sobrescreve por cima); o teste de CSP proíbe `.style` nas telas.
+5. As duas branches fora do main e as decisões em `docs/CONCORRENCIA-YELOO.md` (tabela de branches abaixo).
+6. Falhas antigas em `npm run test:servidor` (4, não ligadas às mudanças acima): demo "TV ao vivo sem o canal",
+   403 "Canais ao vivo" da prefeitura, `/api/channels` 404 no tvcorp-integracao, e o teste de planos do site.
+   O `npm test` (o usado para publicar) dá fail 0.
 
 ## Estado atual (15/12/2026)
 
@@ -125,7 +173,7 @@ curl -s https://www.digitalisp.com.br/api/versao     # o "commit" tem que ser o 
 - Nunca usar `git stash` (a pilha é compartilhada entre worktrees). Para guardar trabalho, faça um commit `WIP`.
 - Rodar local: `npm install` e `npm run dev` → `http://localhost:3000/admin/` (SQLite em `./data`).
 
-### Atualizar o app Android (TV box / stick) — hoje 0.3.23 (versionCode 26)
+### Atualizar o app Android (TV box / stick) — hoje 0.3.24 (versionCode 27)
 
 ```sh
 # subir versionCode e versionName em android/app/build.gradle.kts
@@ -133,6 +181,7 @@ export JAVA_HOME=/c/Projetos/nexa-ferramentas/jdk-21.0.13+9      # com Java 8 o 
 cd android && ./gradlew.bat --no-daemon -q testReleaseUnitTest assembleRelease -Ptelas.assinarComDebug=true
 cd .. && node scripts/telas-app-publicar.mjs   # copia o APK para server/assets/telas-app + latest.json
 # commitar server/assets/telas-app e publicar: as TVs se atualizam sozinhas por /telas/app/latest.json
+# (sem pergunta só nos aparelhos com o app como Device Owner; nos outros o Android pede OK na tela — ver Pendências)
 ```
 
 Instalar direto no stick da bancada (Android 9, Wi-Fi):
@@ -147,7 +196,7 @@ $A -s 192.168.100.122:5555 exec-out screencap -p > tela.png    # ver a tela
 
 O stick tem tabela de fuso antiga (horário de verão): o app corrige com `core/Fusos.kt`; não mexer no fuso do aparelho.
 
-### Atualizar os apps Samsung/LG — hoje 1.0.48
+### Atualizar os apps Samsung/LG — hoje 1.0.49 (desde ela, as TVs pegam o código novo do servidor sozinhas)
 
 ```sh
 # subir a versão nos 5 lugares: apps-tv/comum/js/nucleo.js (VERSAO), apps-tv/package.json, package-lock.json,
@@ -165,7 +214,7 @@ Pacotes prontos ficam em `C:\Projetos\digital-isp-pacotes\tv-<versão>\` (o `.ip
 
 ### Trabalho em andamento quando esta passagem foi escrita
 
-- **Nada em andamento.** A última entrega foi a **posição da zona suspensa** (15/12, commit `f541923`, publicado e
+- **Atualizado em 20/12: ver "Pendências" na seção "Passagem de 20/12/2026" no topo.** Em 15/12: a última entrega foi a **posição da zona suspensa** (15/12, commit `f541923`, publicado e
   conferido no painel local): em Layouts, a zona "por cima" tem o seletor "Posição" com 9 lugares (cantos, meios e
   centro, a 2% da borda, mantendo o tamanho). Só muda `x`/`y`; os apps não precisaram de versão nova.
 - Próximos passos sugeridos: as duas branches fora do main (tabela abaixo) e as decisões do dono em
@@ -179,7 +228,7 @@ Pacotes prontos ficam em `C:\Projetos\digital-isp-pacotes\tv-<versão>\` (o `.ip
 | `claude/competent-mahavira-0a5b45` | `37f6627` tipos de negócio em ordem alfabética no controle da demonstração (`public/parceiro/controle.js`, 3 linhas) | **não está no main**. Aplicar com `git cherry-pick 37f6627`, testar e publicar |
 | `claude/windows-whatsapp-100-instances-2dc2cb` | 40 commits da **Central WhatsApp** (app Windows, até a 1.0.39) | projeto à parte, por decisão; continua na própria sessão "App Windows 100 instâncias WhatsApp". Não juntar ao main sem pedido |
 | `backup-yt-d638687` | cópia de segurança antiga (YouTube contínuo, fusos, demo no site) | já publicado no main por outros commits; pode ser apagada quando o dono quiser |
-| `claude/digital-isp-setup-c10b7c` | nada além do main (tudo publicado até `f541923`) | — |
+| `claude/digital-isp-setup-c10b7c` | nada além do main (tudo publicado até `521b998` e esta passagem) | — |
 
 As outras branches `claude/*` das worktrees (`sad-yalow`, `sharp-kilby`, `zealous-galileo`, `friendly-murdock`,
 `relaxed-mcclintock`, `photo-improvement`, `telecom-event-experience-design`, `video-correcao-dia-17-27`) **já estão no main**.
