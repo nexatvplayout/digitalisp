@@ -124,7 +124,7 @@
 
 /* os painéis de senha do §15: o tema (a cor principal --qa e o claro/escuro) por classe */
 .tv-previa.qx { --qa: #1d4ed8; --qbg: #0a0e16; --qpanel: #131a27; --qtxt: #f2f5fa; --qdim: #9fb0c8; --qline: #263146; background: var(--qbg); color: var(--qtxt); gap: 1cqw; padding: 1cqw; }
-.tv-previa.qx.th-verde { --qa: #15803d; } .tv-previa.qx.th-petroleo { --qa: #0f766e; } .tv-previa.qx.th-vinho { --qa: #9f1239; }
+.tv-previa.qx.th-azul-suave { --qa: #3b82f6; } .tv-previa.qx.th-verde { --qa: #15803d; } .tv-previa.qx.th-petroleo { --qa: #0f766e; } .tv-previa.qx.th-vinho { --qa: #9f1239; }
 .tv-previa.qx.th-roxo { --qa: #6d28d9; } .tv-previa.qx.th-laranja { --qa: #c2410c; } .tv-previa.qx.th-grafite { --qa: #334155; } .tv-previa.qx.th-vermelho { --qa: #b91c1c; }
 .tv-previa.qx.th-light { --qbg: #eef2f7; --qpanel: #ffffff; --qtxt: #111827; --qdim: #4b5563; --qline: #cbd5e1; }
 .tv-previa.qx { --tvpanel: var(--qpanel); --tvline: var(--qline); --tvdim: var(--qdim); --tvtxt: var(--qtxt); }

@@ -21,7 +21,7 @@
 
 /* --tc: a cor de destaque (etiquetas); --tcb: o começo do fundo escuro (escurecida onde o texto claro não dava 4,5:1);
    --tcl: o canto do fundo claro. As cores conferem com TVC_PALETTES (public/shared/tvcorp-tipos.js) e test/templates.test.js. */
-.th-azul { --tc: #1d4ed8; --tcb: #1d4ed8; --tcl: #bfdbfe; } .th-verde { --tc: #15803d; --tcb: #166534; --tcl: #bbf7d0; }
+.th-azul { --tc: #1d4ed8; --tcb: #1d4ed8; --tcl: #bfdbfe; } .th-azul-suave { --tc: #3b82f6; --tcb: #2563eb; --tcl: #dbeafe; } .th-verde { --tc: #15803d; --tcb: #166534; --tcl: #bbf7d0; }
 .th-petroleo { --tc: #0f766e; --tcb: #115e59; --tcl: #99f6e4; } .th-vinho { --tc: #9f1239; --tcb: #9f1239; --tcl: #fecdd3; }
 .th-roxo { --tc: #6d28d9; --tcb: #6d28d9; --tcl: #ddd6fe; } .th-laranja { --tc: #c2410c; --tcb: #9a3412; --tcl: #fed7aa; }
 .th-grafite { --tc: #334155; --tcb: #334155; --tcl: #cbd5e1; } .th-vermelho { --tc: #b91c1c; --tcb: #991b1b; --tcl: #fecaca; }

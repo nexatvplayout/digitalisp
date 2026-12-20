@@ -25,11 +25,11 @@ vale a seção "Estado atual" e os commits do `main`.
 `apps-tv/comum/js/nucleo.js` (e nos outros 4 lugares) e publicar. As TVs com 1.0.49 ou mais pegam sozinhas ao abrir.
 Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige reinstalar o pacote.
 
-### Hoje, 20/12/2026 (este commit ainda não está no main)
+### 20/12/2026 (tarde): cor "Azul suave" no tema
 
 | Commit | O que mudou |
 |---|---|
-| `cores-do-tema` (não commitado ainda) | **Configuração → Cores**: adicionada a opção "Azul suave" (`#3b82f6`) ao lado do azul base (`#1d4ed8`) em `THEME_COLORS` (`public/shared/telas-tipos.js`) e no mapa da prévia (`public/shared/tvcorp-previa.js`). O painel de configuração da TV Corporativa já tinha o seletor de cor e de claro/escuro com a prévia ao vivo; agora o dono (ou o cliente final da revenda) pode escolher o azul mais suave se preferir ao azul de fábrica. Teste de navegador: prévia do slide e do quadro troca com cada cor. `npm test` (240 testes) passa com fail 0. |
+| `b80793b` + ajuste | **Configuração → Cores**: adicionada a opção "Azul suave" (`#3b82f6`) ao lado do azul base (`#1d4ed8`) em `THEME_COLORS` (`public/shared/telas-tipos.js`) e no mapa da prévia (`public/shared/tvcorp-previa.js`). O painel de configuração da TV Corporativa já tinha o seletor de cor e de claro/escuro com a prévia ao vivo; agora o dono (ou o cliente final da revenda) pode escolher o azul mais suave se preferir ao azul de fábrica. Teste de navegador: prévia do slide e do quadro troca com cada cor. `npm test` (240 testes) passa com fail 0. |
 
 ### Pendências (em ordem)
 
