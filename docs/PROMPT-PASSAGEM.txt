@@ -1,26 +1,33 @@
-Você vai assumir o projeto DIGITAL ISP (sistema de TV corporativa/sinalização digital para revendas, em produção em www.digitalisp.com.br).
+Você vai assumir o projeto DIGITAL ISP (sistema de TV corporativa/sinalização digital para revendas, em produção em www.digitalisp.com.br). A tarefa principal agora é APLICAR o redesign do painel: o dono já viu a proposta e quer ver o painel novo.
 
-1. Leia inteiro o PASSAGEM.md na raiz do repositório C:\Projetos\digital-isp, começando pela seção "Passagem de 20/12/2026" (o mais recente: o que foi feito de 16 a 20/12 e as pendências em ordem). O resto do arquivo tem onde fica cada acesso (só os nomes), os comandos para publicar e atualizar os apps (Android, Samsung, LG), os aparelhos da bancada, as branches fora do main e as sessões anteriores.
-2. Abra no navegador a proposta de redesign do painel: C:\Projetos\digital-isp\docs\REDESIGN-PAINEL.html (protótipo navegável, design system, menu em 7 seções, plano tela a tela e 4 fases).
-3. Leia a memória do projeto em C:\Users\mikro\.claude\projects\C--Projetos-digital-isp\memory\, começando pelo MEMORY.md.
-4. Para o histórico completo, leia a conversa da sessão coordenadora:
-   C:\Users\mikro\.claude\projects\C--Projetos-digital-isp--claude-worktrees-digital-isp-setup-c10b7c\a44ad457-d2bf-47d3-9848-efc5b22d8b7d.jsonl
-   As das outras sessões ficam nas pastas C--Projetos-digital-isp--claude-worktrees-* ao lado. Use grep para achar assuntos.
-5. Regras:
-   - publicar automático, só com npm test dando fail 0 (depois avise o que subiu e liste o que testar);
-   - banco de produção só com mudanças aditivas;
-   - nunca use git stash;
-   - nunca escreva senhas, chaves ou tokens em arquivo, commit ou mensagem, e nunca digite as senhas do dono;
-   - imagens só pelo OpenArt (GPT Image, no máximo 2K);
-   - não mexa no Radar de Leads nem no NEXA Broadcast;
-   - não religue o túnel (manter CF_TUNNEL=1);
-   - uma bateria de testes pesada por vez.
-6. Trabalhe numa worktree própria e sempre faça rebase no main antes de publicar: outras sessões também publicam.
+1. Leia inteiro o PASSAGEM.md na raiz do repositório C:\Projetos\digital-isp, começando pela seção "Passagem de 20/12/2026" (o que foi feito de 16 a 20/12 e as pendências). O resto do arquivo tem onde fica cada acesso (só os nomes), os comandos para publicar e atualizar os apps (Android, Samsung, LG), os aparelhos da bancada, as branches e as sessões anteriores.
+2. Abra no navegador a proposta: C:\Projetos\digital-isp\docs\REDESIGN-PAINEL.html (protótipo navegável, cores, design system, menu em 7 seções, plano tela a tela e 4 fases). Ela é a especificação do que construir.
+3. Leia a memória do projeto em C:\Users\mikro\.claude\projects\C--Projetos-digital-isp\memory\ (MEMORY.md primeiro).
+4. Histórico completo (use grep): C:\Users\mikro\.claude\projects\C--Projetos-digital-isp--claude-worktrees-digital-isp-setup-c10b7c\a44ad457-d2bf-47d3-9848-efc5b22d8b7d.jsonl
 
-O que está pendente (detalhes no PASSAGEM.md):
-- Redesign do painel: a proposta está pronta. O dono ainda precisa escolher a cor de destaque (Azul DIGITAL ISP recomendada, Ciano, Azul profundo ou Índigo) e aprovar a Fase 1 (tokens, tema claro e escuro, escolha do tema em Minha conta). Não comece sem isso. Ele quer os dois temas.
-- TV Samsung da bancada (192.168.100.107): instalar a 1.0.49 uma última vez (pacote pronto em C:\Projetos\digital-isp-pacotes\tv-1.0.49). Daí em diante as TVs se atualizam sozinhas pelo servidor. A LG também precisa da 1.0.49 uma vez.
-- Stick Android (192.168.100.122): tornar o app "dono do aparelho" (dpm set-device-owner) para ele se atualizar sem pedir confirmação na tela, e instalar a 0.3.24. Precisa do adb de volta: o dono reativa a depuração por Wi-Fi ou liga um cabo USB de dados.
-- As duas branches fora do main e as decisões em docs/CONCORRENCIA-YELOO.md.
+O que o dono decidiu sobre o redesign:
+- quem mais usa o painel: cliente final e revendas (priorize as telas deles);
+- os dois temas, claro e escuro, com a escolha em Minha conta (e o automático do sistema);
+- menu em 7 seções (Início, Clientes e cobrança, Telas, Conteúdo, Senhas, Avisos, Ajustes) + busca rápida Ctrl+K: aprovado;
+- aplicar no código fase a fase, publicando como de costume: aprovado.
+- Cor de destaque: ele ainda não escolheu entre Azul DIGITAL ISP (recomendada: claro #0B6BDB com texto branco, escuro #3D9BFF com texto #04122E), Ciano, Azul profundo e Índigo. Pergunte UMA vez no começo; se ele não responder ou disser "tanto faz", use a Azul DIGITAL ISP.
 
-Depois de ler, me diga em poucas linhas o que entendeu do estado atual e o que está pendente, e pergunte qual cor de destaque eu escolho para começar o redesign. Aí siga com o que eu pedir.
+Como fazer (detalhes na seção "Fases" da proposta e nas restrições do PASSAGEM.md):
+- Fase 1 primeiro: valores novos em public/admin/tokens.css nos dois temas ([data-theme=light] e dark), mantendo os nomes antigos (--bg, --panel, --amber…) apontando para os novos; public/admin/digitalisp.css sobrescreve por cima, então ajuste lá também. Fonte do sistema (-apple-system, "SF Pro Text", "Segoe UI Variable", system-ui), sem fonte de fora. Fim dos rótulos em mono maiúsculo. Escolha do tema em Minha conta.
+- Não toque em public/shared/tvcorp-previa.css nem telas-previa.css (alimentam as TVs). Estilo só no CSS: o teste de CSP proíbe .style nas telas.
+- Rode o painel local (node server/index.js, http://localhost:3000/admin/, login de desenvolvimento admin/admin123 só no localhost) e confira cada fase no navegador, nos dois temas, antes de publicar.
+- Publique cada fase sozinha e mostre ao dono o que mudou; depois siga para a Fase 2 (menu e Ctrl+K), Fase 3 (telas principais) e Fase 4.
+
+Regras do projeto:
+- publicar automático, só com npm test dando fail 0 (depois avise o que subiu e liste o que testar);
+- banco de produção só com mudanças aditivas;
+- nunca use git stash;
+- nunca escreva senhas, chaves ou tokens em arquivo, commit ou mensagem, e nunca digite as senhas do dono;
+- imagens só pelo OpenArt (GPT Image, no máximo 2K);
+- não mexa no Radar de Leads nem no NEXA Broadcast; não religue o túnel (manter CF_TUNNEL=1);
+- uma bateria de testes pesada por vez;
+- trabalhe numa worktree própria e faça rebase no main antes de publicar: outras sessões também publicam.
+
+Outras pendências (depois do redesign, ou se o dono pedir): o cache das TVs Samsung/LG (item 5 do PASSAGEM), o stick Android como Device Owner para atualizar sem confirmação (precisa do adb de volta), conferir se a Samsung voltou a mandar sinal de vida depois da 1.0.49, as branches fora do main e as decisões em docs/CONCORRENCIA-YELOO.md.
+
+Depois de ler, me diga em poucas linhas o que entendeu, pergunte a cor de destaque e comece a Fase 1.

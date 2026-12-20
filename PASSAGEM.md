@@ -33,7 +33,7 @@ Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige
 
 ### Pendências (em ordem)
 
-1. **Instalar a 1.0.49 na TV Samsung da bancada** (`192.168.100.107`, UN58TU7020GXZD): é a última instalação manual.
+1. **FEITO em 20/12 às 17h: a 1.0.49 foi instalada e aberta na Samsung** (o heartbeat dela não aparecia desde 09/12, device 1 "RECEPÇÃO" em 1.0.46: conferir se ela voltou a falar com o servidor; se não, refazer o pareamento). Texto antigo: **Instalar a 1.0.49 na TV Samsung da bancada** (`192.168.100.107`, UN58TU7020GXZD): é a última instalação manual.
    O pacote assinado já está em `C:\Projetos\digital-isp-pacotes\tv-1.0.49\tizen\DigitalISP-1.0.49.wgt`. Em 18/12 a
    TV não respondeu (desligada). Comandos na seção "Atualizar os apps Samsung/LG". A LG também precisa da 1.0.49 uma vez.
 2. **Stick Android (192.168.100.122) não pega a 0.3.24 sozinho**: o servidor oferece a 27, mas sem o app ser
@@ -51,14 +51,15 @@ Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige
    protótipo navegável, design system, menu em 7 seções (Início, Clientes e cobrança, Telas, Conteúdo, Senhas, Avisos,
    Ajustes) com busca Ctrl+K, fluxos, plano tela a tela e 4 fases. Respostas do dono: quem mais usa = cliente final e
    revendas; **os dois temas (claro e escuro)**; menu em seções = sim; entrega como página e depois aplicar no código
-   fase a fase = sim. **Falta o dono escolher a cor de destaque** (Azul DIGITAL ISP recomendada, Ciano, Azul profundo
+   fase a fase = sim. **O dono quer ver o redesign aplicado no painel (20/12: "o redesign não apareceu").** Faltava escolher a cor de destaque (Azul DIGITAL ISP recomendada, Ciano, Azul profundo
    ou Índigo) **e aprovar a Fase 1**. Não começar sem isso.
    Restrições para quando começar: fonte do sistema (nada de fonte de fora); não tocar em
    `public/shared/tvcorp-previa.css` nem `telas-previa.css` (alimentam as TVs); Fase 1 = valores novos em
    `public/admin/tokens.css` + `[data-theme=light]`, porque os nomes antigos já apontam para tokens
    (`public/admin/digitalisp.css` sobrescreve por cima); o teste de CSP proíbe `.style` nas telas.
-5. As duas branches fora do main e as decisões em `docs/CONCORRENCIA-YELOO.md` (tabela de branches abaixo).
-6. Falhas antigas em `npm run test:servidor` (4, não ligadas às mudanças acima): demo "TV ao vivo sem o canal",
+5. **Cache das TVs Samsung/LG**: o carregador pede os arquivos de `/tv-app/` com `?v=<versão>`. Se o código muda sem subir a VERSAO (ex.: a prévia regenerada, como na cor "Azul suave"), a Cloudflare e a TV podem servir o arquivo antigo. Correção sugerida: `server/tv-app.js` devolver em `versao.json` a versão com o número da publicação (ex.: `1.0.49.388`, lido de `app/VERSAO`), o que muda o `?v=` a cada publicação e continua sendo "maior" que a embutida.
+6. As duas branches fora do main e as decisões em `docs/CONCORRENCIA-YELOO.md` (tabela de branches abaixo).
+7. Falhas antigas em `npm run test:servidor` (4, não ligadas às mudanças acima): demo "TV ao vivo sem o canal",
    403 "Canais ao vivo" da prefeitura, `/api/channels` 404 no tvcorp-integracao, e o teste de planos do site.
    O `npm test` (o usado para publicar) dá fail 0.
 
