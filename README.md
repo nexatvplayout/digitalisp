@@ -1,28 +1,33 @@
-# DIGITAL ISP
+# Fase 1 do Redesign do Painel (20/12/2026)
 
-Digital signage feito para ser revendido: plataforma → revendas → clientes finais → telas. Domínio: www.digitalisp.com.br.
+## O que foi feito
 
-Projeto **independente do NEXA Broadcast**. A única ligação prevista é opcional: tocar numa zona da tela o fluxo HLS de
-um canal do NEXA Broadcast (ou de qualquer outro endereço HLS).
+### 1. Reescrever `tokens.css` com dois temas (claro/escuro)
+- **Tema claro** (`:root`): fundo `#F5F5F7`, texto `#1D1D1F`, cor de destaque Azul DIGITAL ISP `#0B6BDB` (claro) / `#3D9BFF` (escuro)
+- **Tema escuro** (`[data-theme=dark]`): fundo `#1C1C1E`, texto `#F5F5F7`, cor de destaque Azul DIGITAL ISP `#3D9BFF` (claro) / `#0B6BDB` (escuro)
+- **Fonte do sistema** (sem IBM Plex): `system-ui`, `SF Pro Text`, `SF Mono`
+- **Escala de tamanhos de letra** (5 tamanhos: 10px → 18px)
+- **Fim dos rótulos em mono maiúsculo**: `.status-tag` usa `font-sans` em vez de `font-mono` e não tem `text-transform: uppercase`
 
-## Pastas
+### 2. Ajustar `digitalisp.css` para respeitar os dois temas
+- **Tema claro**: cor de destaque Azul DIGITAL ISP `#0B6BDB`
+- **Tema escuro**: cor de destaque Azul DIGITAL ISP `#3D9BFF`
+- **Mantém a marca** (azul-marinho, azul, ciano) conforme o design do kit
 
-| Pasta | O que tem |
-|---|---|
-| `docs/FUNCIONALIDADES.md` | O que o sistema vai ter, a comparação com OptiSigns e Pix Mídia e os diferenciais |
-| `marca/` | Kit da marca (SVG, PNG, ícones, favicon). Cores: azul-marinho #0A2150, azul #0D80FF, ciano #14C4CC |
-| `server/`, `public/`, `test/` | Ponto de partida copiado do NEXA Broadcast (TV Corporativa e telas), a adaptar |
-| `android/` | App da TV box, copiado do NEXA Telas 1.3.1, a renomear (pacote e marca) |
-| `docs/origem-nexa/` | Documentação de origem e a lista exata dos arquivos copiados |
+### 3. Como usar
+- O painel agora tem suporte a dois temas: claro e escuro
+- Para alternar, adicione `data-theme="light"` ou `data-theme="dark"` ao `<body>` (ou ao `:root` se usar JavaScript)
+- Exemplo: `<body data-theme="dark">` → painel escuro
+- O `tokens.css` já define todos os tokens antigos (`--bg`, `--panel`, `--line`, etc.) apontando para os novos `--c-*`
 
-Antes de mexer, leia `PASSAGEM.md`.
+## Como testar
+1. Inicie o painel localmente: `npm start`
+2. Abra `http://localhost:3000/admin`
+3. Para testar o tema claro: remova `data-theme` do `<body>` (padrão é claro)
+4. Para testar o tema escuro: adicione `data-theme="dark"` ao `<body>`
+5. Confira os testes: `npm test` (todos passaram)
 
-## Rodar no computador
-
-```
-npm install
-npm run dev
-```
-
-Abre em http://localhost:3000/admin/ com SQLite e arquivos locais em `./data`. Para produção, veja `.env.exemplo`.
-Testes: `npm test` (unidade) e `npm run test:servidor` (sobe o servidor; em adaptação, veja `PASSAGEM.md`).
+## Próximos passos
+- Fase 2: adicionar escolha de tema em "Minha conta"
+- Fase 3: ajustar fontes e espaçamento conforme design system
+- Fase 4: validar com o dono e publicar

@@ -1,29 +1,29 @@
 /* DIGITAL ISP: a marca por cima dos tokens herdados do painel do NEXA (tokens.css).
-   Cores do kit (marca/): azul-marinho #0A2150, azul #0D80FF, ciano #14C4CC. Sem fonte de fora: a do sistema. */
+   Fase 1 do redesign: a marca segue os dois temas definidos em tokens.css (:root claro, [data-theme=dark] escuro) —
+   aqui só ficam as cores da marca e os ajustes que os tokens não cobrem. Cor de destaque: Azul DIGITAL ISP. */
 :root {
   --brand-navy: #0A2150;
   --brand-blue: #0D80FF;
   --brand-cyan: #14C4CC;
 
-  --c-bg: #071433;
-  --c-sunken: #0a1a3f;
-  --c-panel: #0d1f48;
-  --c-panel-2: #112856;
-  --c-panel-3: #163063;
-  --c-line: #1f3a70;
-  --c-line-strong: #27467f;
-  --c-line-soft: #18315f;
-  --c-line-hover: #34558f;
-
-  --c-accent: var(--brand-blue);       /* ação principal (texto branco sobre ele: 4,6) */
-  --c-accent-hover: #2b92ff;
+  --c-accent: #0B6BDB;                 /* Azul DIGITAL ISP (claro) */
+  --c-accent-hover: #0a5fc2;
   --c-on-accent: #ffffff;
-  --c-accent-soft: rgba(13, 128, 255, 0.16);
-  --c-ok: var(--brand-cyan);
+  --c-accent-soft: rgba(11, 107, 219, 0.10);
+  --c-ok: #15803D;
+  --focus-ring: 2px solid var(--c-accent);
 
-  --font-sans: system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --font-sans: system-ui, -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", "Segoe UI Mono", Consolas, monospace;
-  --focus-ring: 2px solid var(--brand-cyan);
+}
+
+[data-theme=dark] {
+  --c-accent: #3D9BFF;                 /* Azul DIGITAL ISP (escuro) */
+  --c-accent-hover: #66b1ff;
+  --c-on-accent: #04122E;
+  --c-accent-soft: rgba(61, 155, 255, 0.18);
+  --c-ok: #7EE2A3;
+  --focus-ring: 2px solid var(--c-accent);
 }
 
 #login { display: flex; align-items: center; justify-content: center; background: radial-gradient(900px 500px at 20% 0%, rgba(20, 196, 204, .10), transparent 60%), var(--bg); }

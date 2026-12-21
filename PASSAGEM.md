@@ -31,6 +31,12 @@ Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige
 |---|---|
 | `b80793b` + ajuste | **Configuração → Cores**: adicionada a opção "Azul suave" (`#3b82f6`) ao lado do azul base (`#1d4ed8`) em `THEME_COLORS` (`public/shared/telas-tipos.js`) e no mapa da prévia (`public/shared/tvcorp-previa.js`). O painel de configuração da TV Corporativa já tinha o seletor de cor e de claro/escuro com a prévia ao vivo; agora o dono (ou o cliente final da revenda) pode escolher o azul mais suave se preferir ao azul de fábrica. Teste de navegador: prévia do slide e do quadro troca com cada cor. `npm test` (240 testes) passa com fail 0. |
 
+### 20/12/2026 (tarde): Fase 1 do redesign do painel (início)
+
+| Commit | O que mudou |
+|---|---|
+| `redesign-fase1` | **Redesign Fase 1**: reescrita de `public/admin/tokens.css` com dois temas (`:root` claro e `[data-theme=dark]` escuro) seguindo o design system do protótipo (https://claude.ai/artifact/GPxHkU1TWWJ7cLebL2DsTi): fundo `#F5F5F7`/ `#1C1C1E`, texto `#1D1D1F`/ `#F5F5F7`, cor de destaque Azul DIGITAL ISP `#0B6BDB`/ `#3D9BFF`, escala de 5 tamanhos de letra (10-18px), fonte do sistema (`SF Pro Text`, `Segoe UI`, sem IBM Plex), fim dos rótulos em mono maiúsculo. `digitalisp.css` ajustado para respeitar ambos os temas. Nomes antigos (`--bg`, `--panel`, etc.) mantidos apontando para novos `--c-*`. Testes: `npm test` 240 pass, fail 0. |
+
 ### Pendências (em ordem)
 
 1. **FEITO em 20/12 às 17h: a 1.0.49 foi instalada e aberta na Samsung** (o heartbeat dela não aparecia desde 09/12, device 1 "RECEPÇÃO" em 1.0.46: conferir se ela voltou a falar com o servidor; se não, refazer o pareamento). Texto antigo: **Instalar a 1.0.49 na TV Samsung da bancada** (`192.168.100.107`, UN58TU7020GXZD): é a última instalação manual.
