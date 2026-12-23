@@ -50,7 +50,7 @@ test('menu lateral: todo item é <a href="#…">; Senhas e Aviso geral com o end
   for (const s of SENHAS) assert.match(nav, new RegExp(`<a href="#senhas/${s}" data-view="senhas" data-sub="${s}"[^>]*class="side-sub"`), `#senhas/${s}`);
   for (const s of AVISOS) assert.match(nav, new RegExp(`<a href="#avisos/${s}" data-view="avisos" data-sub="${s}"[^>]*class="side-sub"`), `#avisos/${s}`);
   assert.match(nav, /<div class="sep"[^>]*data-senhas[^>]*>Senhas<\/div>/);
-  assert.match(nav, /<div class="sep"[^>]*data-avisos[^>]*>Aviso geral<\/div>/);
+  assert.match(nav, /<div class="sep"[^>]*data-avisos[^>]*>Avisos<\/div>/);
   assert.match(nav, /href="#senhas\/totem"[^>]*data-feature="totem"/, 'o Totem só com a função "totem" do plano');
   assert.match(nav, /href="#prefeitura\/alertas"[^>]*data-avisos[^>]*data-pref[^>]*>Alertas da prefeitura</, 'os alertas da prefeitura no Aviso geral (só com o modo)');
   // o que mudou de lugar saiu do menu antigo

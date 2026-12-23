@@ -31,6 +31,16 @@ Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige
 |---|---|
 | `b80793b` + ajuste | **Configuração → Cores**: adicionada a opção "Azul suave" (`#3b82f6`) ao lado do azul base (`#1d4ed8`) em `THEME_COLORS` (`public/shared/telas-tipos.js`) e no mapa da prévia (`public/shared/tvcorp-previa.js`). O painel de configuração da TV Corporativa já tinha o seletor de cor e de claro/escuro com a prévia ao vivo; agora o dono (ou o cliente final da revenda) pode escolher o azul mais suave se preferir ao azul de fábrica. Teste de navegador: prévia do slide e do quadro troca com cada cor. `npm test` (240 testes) passa com fail 0. |
 
+### 23/12/2026: o redesign aplicado no painel
+
+O painel inteiro (superadmin, revenda e cliente final) ficou como o protótipo de `docs/REDESIGN-PAINEL.html`.
+
+- **Arquivos novos** em `public/admin`: `casca.css` (carregada por último: a casca e os componentes), `casca.js` (menu em seções, barra de cima, busca Ctrl+K, barra de baixo do celular) e `tema.js` (claro, escuro ou automático; `disp.tema` no navegador; claro é o padrão).
+- **Saíram** a faixa de abas e o "Mostrar todos os menus". As telas secundárias (Modelos, QR Codes, Indicadores…) são segmentos na barra de cima (`data-pai` no menu).
+- **Barra de cima**: um `.seg2[data-barra]` da tela sobe para ela; o botão principal "+ Nov…" (ou com `data-acao`) também.
+- **Telas**: lista com gaveta à direita. **Layouts**: Meus, Conjuntos e Modelos prontos.
+- **Defeito antigo, a corrigir**: `#senhas/tv` (Senhas → Painel da TV) congela por cerca de 2 minutos no navegador do aplicativo do Claude, também na versão 0.1.388 (de antes do redesign). Trava já na prévia do layout `queue`; a causa não foi achada nem conferida em outro navegador.
+
 ### 20/12/2026 (tarde): Fase 1 do redesign do painel (início)
 
 | Commit | O que mudou |
@@ -52,7 +62,7 @@ Só mudança na casca (config.xml, appinfo.json, privilégios, carregador) exige
    em 15–16/12, sem comando do painel nem atualização em loop; o adb caiu junto (o aparelho inteiro reiniciava).
    Suspeita: Wi-Fi fraco (50% de perda no ping) e energia da porta USB do PC. Recomendado ao dono: fonte 5V/2A própria.
    Com a 0.3.24 instalada, `boot_sec` pequeno com `uptime_sec` igual = aparelho reiniciou; `last_crash` = o app caiu.
-4. **Redesign do painel (proposta pronta, aguardando o dono)**: `docs/REDESIGN-PAINEL.html` (abrir no navegador; a
+4. **Redesign do painel (APLICADO em 23/12, ver acima; o texto a seguir é o histórico)**: `docs/REDESIGN-PAINEL.html` (abrir no navegador; a
    cópia publicada fica em https://claude.ai/artifact/GPxHkU1TWWJ7cLebL2DsTi, só o dono abre). Tem diagnóstico,
    protótipo navegável, design system, menu em 7 seções (Início, Clientes e cobrança, Telas, Conteúdo, Senhas, Avisos,
    Ajustes) com busca Ctrl+K, fluxos, plano tela a tela e 4 fases. Respostas do dono: quem mais usa = cliente final e

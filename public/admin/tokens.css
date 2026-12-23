@@ -1,63 +1,81 @@
-/* NEXA TV · tokens do painel: Fase 1 redesign – dois temas, cores do kit DIGITAL ISP, nomes antigos mantidos */
-/* Cor de destaque: Azul DIGITAL ISP (#0B6BDB claro / #3D9BFF escuro) */
-/* Fonte do sistema, sem IBM Plex. Fim dos rótulos em mono maiúsculo. */
-
-/* ---------- tema claro (padrão) ---------- */
+/* DIGITAL ISP · tokens do painel (redesign de 12/2026, docs/REDESIGN-PAINEL.html). Dois temas: claro (:root) e escuro
+   ([data-theme=dark] no <html>, posto por tema.js). Toda cor de tema mora AQUI: as outras folhas só usam os tokens.
+   - Os nomes antigos (--bg, --panel, --line, --fg, --dim, --amber, --f-mono…) apontam para estes tokens no fim do :root.
+   - Contraste de texto: 4,5:1 ou mais nos dois temas. As prévias das TVs (shared/*previa.css) têm as cores delas. */
 :root {
   color-scheme: light;
 
   /* superfícies (do fundo para cima) */
-  --c-bg: #F5F5F7;          /* fundo da página */
-  --c-sunken: #F2F2F7;      /* rodapés de painel, barras de ação, menu lateral */
-  --c-panel: #FFFFFF;       /* painel, cartão, cabeçalho da tela */
-  --c-panel-2: #F5F5F7;     /* botão, cabeçalho de tabela, painel dentro de painel */
-  --c-panel-3: #E5E5EA;     /* passar o mouse, linha selecionada sem destaque */
+  --c-bg: #f5f5f7;
+  --c-sunken: #f6f6f8;
+  --c-panel: #ffffff;
+  --c-panel-2: #f5f5f7;
+  --c-panel-3: #ececf0;
 
   /* linhas */
-  --c-line: #E3E3E8;        /* borda de painel, divisória principal */
-  --c-line-strong: #D1D1D6; /* borda de botão, campo e chip */
-  --c-line-soft: #EAEAEB;   /* divisória interna (colunas, linhas de tabela) */
-  --c-line-hover: #3a4250;
+  --c-line: #e5e5ea;
+  --c-line-strong: #d6d6dc;
+  --c-line-soft: #ededf1;
+  --c-line-hover: #b9b9c2;
 
-  /* texto (sobre --c-bg/--c-panel: 16,2 · 11,7 · 6,0 · 5,0) */
-  --c-fg: #1D1D1F;          /* texto principal */
-  --c-fg-2: #515154;        /* títulos de seção, rótulos fortes */
-  --c-dim: #6E6E73;         /* apagado: legendas, horários secundários */
-  --c-faint: #8E8E96;       /* exibido, desabilitado */
+  /* texto */
+  --c-fg: #1d1d1f;
+  --c-fg-2: #48484d;
+  --c-dim: #6b6b70;
+  --c-faint: #6b6b70;
 
   /* destaque e estados */
-  --c-accent: #0B6BDB;      /* ação principal, seleção, atraso (texto branco sobre ele) */
-  --c-accent-hover: #3D9BFF;
-  --c-on-accent: #FFFFFF;   /* texto sobre --c-accent */
-  --c-accent-soft: rgba(61,155,255,0.12); /* chip ou aba selecionada */
-  --c-live: #FF3B30;        /* NO AR: borda do monitor, barra de progresso, ponto */
-  --c-live-tag: #D92D20;    /* fundo da etiqueta NO AR / AO VIVO (branco: 4,8) */
-  --c-on-live: #FFFFFF;
-  --c-pvw: #2FC26B;         /* PRÉVIA: borda do monitor, medidor */
-  --c-pvw-tag: #15803D;     /* fundo da etiqueta PRÉVIA (branco: 5,0) */
-  --c-on-pvw: #FFFFFF;
-  --c-pvw-row: #123A24;     /* linha no ar/preparada na lista (texto #E:AFF1: 12,1) */
-  --c-ok: #7EE2A3;          /* "Pronto", sucesso */
-  --c-warn: #F5B31C;        /* atraso, atenção */
-  --c-danger: #FF8A80;      /* ação destrutiva, erro */
+  --c-accent: #0b6bdb;
+  --c-accent-hover: #0a5fc2;
+  --c-on-accent: #ffffff;
+  --c-accent-soft: #e8f1fd;
+  --c-live: #ff3b30;        /* NO AR: borda do monitor, barra de progresso, ponto */
+  --c-live-tag: #d92d20;    /* fundo da etiqueta NO AR / AO VIVO (branco: 4,8) */
+  --c-on-live: #ffffff;
+  --c-pvw: #2fc26b;         /* PRÉVIA: borda do monitor, medidor */
+  --c-pvw-tag: #15803d;     /* fundo da etiqueta PRÉVIA (branco: 5,0) */
+  --c-on-pvw: #ffffff;
+  --c-pvw-row: #e8f5ec;
+  --c-ok: #1f7a35;
+  --c-warn: #a84b00;
+  --c-danger: #d70015;
+  --c-danger-line: #f3b6bc;
+  --c-select: #d7e7fc;
+  --c-select-line: #0b6bdb;
 
-  /* tipografia: fonte do sistema, sem IBM Plex */
-  --font-sans: system-ui, -apple-system, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "SF Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
-  --text-label: 10px;       /* rótulo: pequeno, sem maiúsculo forçado */
-  --text-xs: 11px;          /* títulos de seção, chips, legendas */
-  --text-sm: 12px;          /* botões, tabelas, campos pequenos */
-  --text-md: 13px;          /* texto do painel */
-  --text-lg: 15px;          /* nome do item no ar */
-  --text-xl: 18px;          /* título da tela, números grandes */
+  /* do redesign: passar o mouse, link, fundos dos estados, menu translúcido, sombras e o véu das janelas */
+  --c-hover: rgba(0, 0, 0, .045);
+  --c-link: #0b6bdb;
+  --c-ok-bg: #e8f5ec;
+  --c-warn-bg: #fff2e5;
+  --c-danger-bg: #ffeaec;
+  --c-side: rgba(246, 246, 248, .86);
+  --c-shadow: 0 1px 1px rgba(0, 0, 0, .04);
+  --c-shadow-lg: 0 30px 60px -20px rgba(0, 0, 0, .35);
+  --c-veu: rgba(0, 0, 0, .28);
+
+  /* tipografia: a fonte do sistema (San Francisco, Segoe UI Variable) */
+  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  --font-mono: ui-monospace, SFMono-Regular, Menlo, "Cascadia Mono", Consolas, monospace;
+  --text-label: 11.5px;
+  --text-xs: 12px;
+  --text-sm: 13px;
+  --text-md: 13px;
+  --text-lg: 15px;
+  --text-xl: 19px;
   --text-clock: 22px;       /* relógio */
+  --track-label: 0;
+  --track-tag: 0;
+  --track-btn: 0;
+  --weight-ui: 500;
+  --weight-strong: 600;
 
   /* raios */
-  --radius-xs: 3px;         /* etiqueta de status e de tipo */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-btn: 8px;        /* botão, campo, monitor */
-  --radius-lg: 10px;        /* botão grande (TAKE) */
+  --radius-xs: 5px;
+  --radius-sm: 6px;
+  --radius-md: 7px;
+  --radius-btn: 7px;
+  --radius-lg: 10px;
   --radius-panel: 12px;     /* painel */
   --radius-pill: 999px;     /* chip */
 
@@ -70,10 +88,12 @@
   --ctl-h-lg: 36px;         /* barra de ações, campo de busca */
   --ctl-h-xl: 44px;         /* ação principal da tela (TAKE) */
   --ctl-px: 12px;
-  --ctl-bg: var(--c-panel-2);
+  --ctl-bg: var(--c-panel);
   --ctl-line: var(--c-line-strong);
   --ctl-fg: var(--c-fg);
-  --ctl-font: 600 var(--text-sm) var(--font-sans);
+  --ctl-font: 500 var(--text-sm) var(--font-sans);
+  --field-bg: var(--c-panel);
+  --field-font: 400 var(--text-md) var(--font-sans);
 
   /* chips (filtros) */
   --chip-h: 28px;
@@ -85,14 +105,14 @@
   --chip-on-fg: var(--c-accent);
   --chip-font: 500 var(--text-xs) var(--font-sans);
 
-  /* etiquetas de status – sem maiúsculo forçado, fonte sans */
-  --tag-font: 700 var(--text-label) var(--font-sans);
-  --tag-pad: 1px 6px;
+  /* etiquetas de status (NO AR, PRÉVIA, Pronto…) */
+  --tag-font: 600 var(--text-label) var(--font-sans);
+  --tag-pad: 2px 8px;
 
   /* tabelas */
-  --tbl-head-bg: var(--c-panel-2);
+  --tbl-head-bg: var(--c-panel);
   --tbl-head-fg: var(--c-dim);
-  --tbl-font: 500 var(--text-sm) var(--font-sans);
+  --tbl-font: 400 var(--text-sm) var(--font-sans);
   --tbl-cell-pad: 7px 10px;
   --tbl-line: var(--c-line-soft);
 
@@ -113,125 +133,49 @@
   --pvw: var(--c-pvw);
   --f-display: var(--font-sans);
   --f-body: var(--font-sans);
+  --f-mono: var(--font-mono);
 }
 
-/* ---------- tema escuro ---------- */
+/* ---------- tema escuro: só as cores (tamanhos, raios e fontes são os mesmos) ---------- */
 [data-theme=dark] {
   color-scheme: dark;
-
-  /* superfícies (do fundo para cima) */
-  --c-bg: #1C1C1E;          /* fundo da página */
-  --c-sunken: #141519;      /* rodapés de painel, barras de ação, menu lateral */
-  --c-panel: #2C2C2E;       /* painel, cartão, cabeçalho da tela */
-  --c-panel-2: #2C2C2E;     /* botão, cabeçalho de tabela, painel dentro de painel */
-  --c-panel-3: #1C1C1E;     /* passar o mouse, linha selecionada sem destaque */
-
-  /* linhas */
-  --c-line: #2A2B31;        /* borda de painel, divisória principal */
-  --c-line-strong: #333D3F; /* borda de botão, campo e chip */
-  --c-line-soft: #1C1C1E;   /* divisória interna (colunas, linhas de tabela) */
-  --c-line-hover: #3A3A3E;
-
-  /* texto (sobre --c-bg/--c-panel: 16,2 · 11,7 · 6,0 · 5,0) */
-  --c-fg: #F5F5F7;          /* texto principal */
-  --c-fg-2: #A1A1A8;        /* títulos de seção, rótulos fortes */
-  --c-dim: #6E6E73;         /* apagado: legendas, horários secundários */
-  --c-faint: #8E8E96;       /* exibido, desabilitado */
-
-  /* destaque e estados */
-  --c-accent: #3D9BFF;      /* ação principal, seleção, atraso (texto #04122E sobre ele) */
-  --c-accent-hover: #0B6BDB;
-  --c-on-accent: #04122E;   /* texto sobre --c-accent */
-  --c-accent-soft: rgba(61,155,255,0.18); /* chip ou aba selecionada */
-  --c-live: #FF3B30;        /* NO AR: borda do monitor, barra de progresso, ponto */
-  --c-live-tag: #D92D20;    /* fundo da etiqueta NO AR / AO VIVO (branco: 4,8) */
-  --c-on-live: #FFFFFF;
-  --c-pvw: #2FC26B;         /* PRÉVIA: borda do monitor, medidor */
-  --c-pvw-tag: #15803D;     /* fundo da etiqueta PRÉVIA (branco: 5,0) */
-  --c-on-pvw: #FFFFFF;
-  --c-pvw-row: #123A24;     /* linha no ar/preparada na lista (texto #E:AFF1: 12,1) */
-  --c-ok: #7EE2A3;          /* "Pronto", sucesso */
-  --c-warn: #F5B31C;        /* atraso, atenção */
-  --c-danger: #FF8A80;      /* ação destrutiva, erro */
-
-  /* tipografia: fonte do sistema, sem IBM Plex */
-  --font-sans: system-ui, -apple-system, "SF Pro Display", "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif;
-  --font-mono: "SF Mono", "JetBrains Mono", Consolas, ui-monospace, monospace;
-  --text-label: 10px;       /* rótulo: pequeno, sem maiúsculo forçado */
-  --text-xs: 11px;          /* títulos de seção, chips, legendas */
-  --text-sm: 12px;          /* botões, tabelas, campos pequenos */
-  --text-md: 13px;          /* texto do painel */
-  --text-lg: 15px;          /* nome do item no ar */
-  --text-xl: 18px;          /* título da tela, números grandes */
-  --text-clock: 22px;       /* relógio */
-
-  /* raios */
-  --radius-xs: 3px;         /* etiqueta de status e de tipo */
-  --radius-sm: 4px;
-  --radius-md: 6px;
-  --radius-btn: 8px;        /* botão, campo, monitor */
-  --radius-lg: 10px;        /* botão grande (TAKE) */
-  --radius-panel: 12px;     /* painel */
-  --radius-pill: 999px;     /* chip */
-
-  /* espaçamento */
-  --space-1: 4px; --space-2: 6px; --space-3: 8px; --space-4: 10px;
-  --space-5: 12px; --space-6: 14px; --space-7: 16px; --space-8: 20px;
-
-  /* controles: botão, campo, segmento */
-  --ctl-h: 32px;            /* padrão */
-  --ctl-h-lg: 36px;         /* barra de ações, campo de busca */
-  --ctl-h-xl: 44px;         /* ação principal da tela (TAKE) */
-  --ctl-px: 12px;
-  --ctl-bg: var(--c-panel-2);
-  --ctl-line: var(--c-line-strong);
-  --ctl-fg: var(--c-fg);
-  --ctl-font: 600 var(--text-sm) var(--font-sans);
-
-  /* chips (filtros) */
-  --chip-h: 28px;
-  --chip-px: 10px;
-  --chip-line: var(--c-line-strong);
-  --chip-fg: var(--c-fg-2);
-  --chip-on-line: var(--c-accent);
-  --chip-on-bg: var(--c-accent-soft);
-  --chip-on-fg: var(--c-accent);
-  --chip-font: 500 var(--text-xs) var(--font-sans);
-
-  /* etiquetas de status – sem maiúsculo forçado, fonte sans */
-  --tag-font: 700 var(--text-label) var(--font-sans);
-  --tag-pad: 1px 6px;
-
-  /* tabelas */
-  --tbl-head-bg: var(--c-panel-2);
-  --tbl-head-fg: var(--c-dim);
-  --tbl-font: 500 var(--text-sm) var(--font-sans);
-  --tbl-cell-pad: 7px 10px;
-  --tbl-line: var(--c-line-soft);
-
-  /* foco */
-  --focus-ring: 2px solid var(--c-accent);
-
-  /* ---------- nomes antigos do painel → tokens (tema escuro) ---------- */
-  --bg: var(--c-bg);
-  --side: var(--c-sunken);
-  --panel: var(--c-panel);
-  --panel-2: var(--c-panel-2);
-  --line: var(--c-line);
-  --fg: var(--c-fg);
-  --dim: var(--c-dim);
-  --amber: var(--c-accent);
-  --live: var(--c-live);
-  --ok: var(--c-ok);
-  --pvw: var(--c-pvw);
-  --f-display: var(--font-sans);
-  --f-body: var(--font-sans);
+  --c-bg: #1c1c1e;
+  --c-sunken: #242428;
+  --c-panel: #2c2c2e;
+  --c-panel-2: #232326;
+  --c-panel-3: #3a3a3e;
+  --c-line: #3a3a3e;
+  --c-line-strong: #48484d;
+  --c-line-soft: #343438;
+  --c-line-hover: #636369;
+  --c-fg: #f5f5f7;
+  --c-fg-2: #d1d1d6;
+  --c-dim: #a1a1a8;
+  --c-faint: #a1a1a8;
+  --c-accent: #3d9bff;
+  --c-accent-hover: #66b1ff;
+  --c-on-accent: #04122e;
+  --c-accent-soft: rgba(61, 155, 255, .18);
+  --c-pvw-row: #123a24;
+  --c-ok: #30d158;
+  --c-warn: #ff9f0a;
+  --c-danger: #ff7a72;
+  --c-danger-line: #6b3a3c;
+  --c-select: #173f73;
+  --c-select-line: #4f8fd6;
+  --c-hover: rgba(255, 255, 255, .06);
+  --c-link: #5aaaff;
+  --c-ok-bg: rgba(48, 209, 88, .14);
+  --c-warn-bg: rgba(255, 159, 10, .14);
+  --c-danger-bg: rgba(255, 105, 97, .14);
+  --c-side: rgba(36, 36, 40, .86);
+  --c-shadow: none;
+  --c-shadow-lg: 0 30px 60px -20px rgba(0, 0, 0, .7);
+  --c-veu: rgba(0, 0, 0, .5);
 }
 
 /* ---------- etiqueta de status: <span class="status-tag live">NO AR</span> ---------- */
-/* Sem maiúsculo forçado, fonte sans nos dois temas */
-.status-tag { display: inline-flex; align-items: center; gap: var(--tag-pad); border-radius: var(--radius-xs); font: var(--tag-font); white-space: nowrap; background: var(--c-panel-2); color: var(--c-fg-2); }
-/* Estados comuns nos dois temas */
+.status-tag { display: inline-flex; align-items: center; gap: 4px; padding: var(--tag-pad); border-radius: var(--radius-pill); font: var(--tag-font); letter-spacing: var(--track-tag); white-space: nowrap; background: var(--c-panel-2); color: var(--c-fg-2); }
 .status-tag.live { background: var(--c-live-tag); color: var(--c-on-live); }
 .status-tag.pvw { background: var(--c-pvw-tag); color: var(--c-on-pvw); }
 .status-tag.ready { background: transparent; color: var(--c-ok); padding-inline: 0; }

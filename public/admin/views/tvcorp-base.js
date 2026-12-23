@@ -69,8 +69,8 @@ export const chip = (text, cls = '') => el('span', { class: `pf-chip${cls ? ` ${
 export const lines = (v) => String(v || '').split('\n').map((x) => x.trim()).filter(Boolean);
 
 /** Janela de formulário (o mesmo visual da Prefeitura). save() devolve false para ficar aberta. */
-export function dialog(title, body, { save = null, saveLabel = 'Salvar', wide = false, danger = false } = {}) {
-  const dlg = el('dialog', { class: `fx-dlg pf-dlg tc-dlg${wide ? ' wide' : ''}` });
+export function dialog(title, body, { save = null, saveLabel = 'Salvar', wide = false, danger = false, gaveta = false } = {}) {
+  const dlg = el('dialog', { class: `fx-dlg pf-dlg tc-dlg${wide ? ' wide' : ''}${gaveta ? ' gaveta' : ''}` });
   const close = () => { dlg.close(); dlg.remove(); };
   const run = guard(async () => { b.disabled = true; try { if ((await save()) !== false) close(); } finally { b.disabled = false; } });
   const b = el('button', { class: `btn ${danger ? 'danger' : 'primary'}`, type: 'button', onclick: run }, saveLabel);
@@ -78,6 +78,7 @@ export function dialog(title, body, { save = null, saveLabel = 'Salvar', wide = 
     el('header', { class: 'pf-dlg-head' }, el('h3', { text: title }), el('button', { class: 'btn small', type: 'button', 'aria-label': 'Fechar', onclick: close }, 'Fechar')),
     el('div', { class: 'pf-dlg-body' }, body),
     save ? el('footer', { class: 'pf-dlg-foot' }, el('button', { class: 'btn', type: 'button', onclick: close }, 'Cancelar'), b) : null].filter(Boolean));
+  if (gaveta) dlg.addEventListener('click', (e) => { if (e.target === dlg) close(); }); // tocar fora fecha a gaveta
   dlg.addEventListener('close', () => dlg.remove());
   document.body.append(dlg);
   dlg.showModal?.();

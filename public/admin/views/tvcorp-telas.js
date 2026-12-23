@@ -1,7 +1,7 @@
 // TV Corporativa · aba Telas (docs/TV-CORPORATIVA.md §6): a lista e o mapa das unidades; cada tela com a situação, a
 // captura, "o que está passando agora", os comandos, o horário liga/desliga, o volume e o layout de reserva. "+ TV box" gera
 // a chave de acesso (uso único, 24 h). A rede pelas rotas /api/tvcorp/rede/*; o "agora" por /api/tvcorp/devices/:id/now.
-import {
+import { closeDialogs,
   el, guard, toast, tapi, tblob, put, f, opt, table, label, note, empty, btn, btns, chip, dialog, D, T,
   active, officeOf, groupsOf, statusOf, sinceText, counters, dot, when, ago, now, pct, STATUS, avisoWhatsapp,
 } from './tvcorp-base.js';
@@ -83,11 +83,6 @@ function programacaoDaTela(d, reload) {
 }
 
 const V = { mode: 'lista', avail: new Map(), map: null };
-const counterRow = (n, total) => el('div', { class: 'pf-counters' },
-  el('div', { class: 'pf-count on' }, el('b', { text: String(n.on) }), el('span', { text: 'no ar' })),
-  el('div', { class: 'pf-count warn' }, el('b', { text: String(n.warn) }), el('span', { text: 'ligadas sem imagem' })),
-  el('div', { class: 'pf-count off' }, el('b', { text: String(n.off + n.never) }), el('span', { text: n.never ? `desligadas (${n.never} nunca ligaram)` : 'desligadas' })),
-  el('div', { class: 'pf-count' }, el('b', { text: String(total) }), el('span', { text: 'telas' })));
 
 /** A chave de uma TV box nova, já ligada à unidade. */
 /** O último erro da TV em português: o 502/503/504 do servidor (reiniciando numa atualização) vira uma frase, e não o JSON técnico. */
@@ -104,7 +99,7 @@ export function newKey(reload, officeId = null) {
   const office = el('select', {}, ...d.offices.map((o) => opt(o.id, `${o.name} · ${typeLabel(o.type)}`, o.id === officeId)));
   const name = el('input', { type: 'text', maxlength: '80', placeholder: 'Ex.: Recepção, hall do 2º andar' });
   const out = el('div', { class: 'pf-keybox', hidden: true });
-  dialog('+ TV box: gerar a chave de acesso', el('div', { class: 'pf-grid' }, f('Unidade', office), f('Nome da tela (opcional)', name, 'Sem nome, a tela leva o nome da unidade.'), out), {
+  dialog('Adicionar TV: gerar a chave de acesso', el('div', { class: 'pf-grid' }, f('Unidade', office), f('Nome da tela (opcional)', name, 'Sem nome, a tela leva o nome da unidade.'), out), {
     saveLabel: 'Gerar chave',
     save: async () => {
       const k = await tapi('/api/tvcorp/rede/keys', { method: 'POST', body: { officeId: Number(office.value), name: name.value } });
@@ -157,7 +152,7 @@ const verAgora = (d, { cheia = false } = {}) => guard(async () => {
   }, 60000);
 });
 /** Captura, agora e comandos de uma tela. */
-function deviceDialog(d, ctx = null) {
+function deviceDialog(d, ctx = null, extra = []) {
   const st = statusOf(d);
   const img = el('img', { class: 'pf-shot tc-shot', alt: `Captura da tela ${d.name}`, hidden: true });
   const semCaptura = /tizen|webos|samsung|lg/i.test(`${d.model || ''} ${d.android || ''}`);
@@ -178,7 +173,8 @@ function deviceDialog(d, ctx = null) {
     label('Comandos'),
     dead ? note('A tela está desligada: o comando só chega quando ela ligar.') : null,
     dead ? btns(avisoWhatsapp({ tela: d.name, officeId: d.officeId, desde: st === 'off' ? d.lastSeen : null })) : null,
-    btns(...COMMANDS.map((c) => btn(c.label, guard(() => sendCommand(d, c.key)), 'small')))), { wide: true });
+    btns(...COMMANDS.map((c) => btn(c.label, guard(() => sendCommand(d, c.key)), 'small'))),
+    ...extra), { gaveta: true });
 }
 function editDevice(d, reload) {
   const data = D(); const cfg = d.config || {};
@@ -249,38 +245,39 @@ export default async function paintTelas(box, ctx) {
   // DIGITAL ISP · a PERMUTA (cliente final): as telas com a propaganda obrigatória do parceiro (só leitura aqui)
   const pm = T.demo ? null : (await api('/api/conta').catch(() => null))?.permuta || null;
   const naPermuta = (x) => Boolean(pm && !x.revokedAt && (pm.scope === 'all' || pm.devices.includes(x.id)));
-  const rows = d.devices.map((x) => {
-    const o = officeOf(x.officeId); const st = statusOf(x); const av = V.avail.get(x.id);
-    const aoVivo = el('a', { class: 'btn small tc-aovivo', href: linkAoVivo(x), target: '_blank', rel: 'noopener', title: 'Abre em outra aba, em tamanho grande, exatamente o que esta tela está passando agora (vídeo ao vivo e playlists)', text: '↗ Ao vivo' });
-    const nowCell = el('td', {}, el('div', { class: 'pf-btns left' }, btn('Ver', guard(async (e) => { const b = e.target; b.disabled = true; try { put(nowCell, el('span', { class: 'small', text: await nowText(x) }), ' ', aoVivo); } catch { put(nowCell, el('span', { class: 'dim small', text: 'sem informação' }), ' ', aoVivo); } }), 'small'), aoVivo));
-    return el('tr', { class: x.revokedAt ? 'pf-gone' : '' },
-      el('td', {}, dot(st), ' ', el('b', { text: x.name }), naPermuta(x) ? el('span', { class: 'tc-permuta', title: 'Propaganda obrigatória do parceiro: entra intercalada na playlist desta tela e não pode ser removida aqui.', text: 'Permuta' }) : null, el('div', { class: 'dim small', text: `#${x.id}${x.config?.volume != null ? ` · volume ${x.config.volume}` : ''}${x.config?.muted ? ' · sem som' : ''}` })),
-      el('td', {}, STATUS[st] || st, el('div', { class: 'dim small', text: x.lastSeen ? ago(now() - x.lastSeen) : 'nunca' })),
-      el('td', {}, o?.name || '—', el('div', { class: 'dim small', text: o ? typeLabel(o.type) : '' })),
-      el('td', {}, ...groupsOf(x).map((g) => chip(g.name))),
-      x.revokedAt ? el('td', { text: '—' }) : nowCell,
-      el('td', { text: x.appVersion || '—' }),
-      el('td', { title: 'Tempo no ar sobre o tempo acompanhado, nos últimos 7 e 30 dias' }, x.revokedAt ? '—' : `${pct(av?.d7)} · ${pct(av?.d30)}`),
-      el('td', { class: 'pf-actions' },
-        x.revokedAt ? null : btn('Captura, comandos e programação', () => deviceDialog(x, ctx), 'small'),
-        !x.revokedAt && (st === 'off' || st === 'never') ? avisoWhatsapp({ tela: x.name, officeId: x.officeId, desde: st === 'off' ? x.lastSeen : null }) : null,
-        x.revokedAt ? null : btn('Editar', () => editDevice(x, reload), 'small'),
-        x.revokedAt
-          ? btn('Excluir', guard(async () => { if (!confirm(`Excluir a tela revogada "${x.name}" da lista?`)) return; await tapi(`/api/tvcorp/rede/devices/${x.id}`, { method: 'DELETE' }); await reload(); }), 'small danger')
-          : btn('Revogar', guard(async () => { if (!confirm(`Revogar a tela "${x.name}"? O aparelho perde o acesso e volta à tela da chave. Para religar, gere outra chave.`)) return; await tapi(`/api/tvcorp/rede/devices/${x.id}/revoke`, { method: 'POST' }); toast('Tela revogada.'); await reload(); }), 'small danger')));
-  });
+  // cada tela numa linha; o detalhe (o que passa agora, comandos, editar, revogar) abre na gaveta
+  const revogar = (x) => guard(async () => { if (!confirm(`Revogar a tela "${x.name}"? O aparelho perde o acesso e volta à tela da chave. Para religar, gere outra chave.`)) return; await tapi(`/api/tvcorp/rede/devices/${x.id}/revoke`, { method: 'POST' }); toast('Tela revogada.'); closeDialogs(); await reload(); });
+  const excluir = (x) => guard(async () => { if (!confirm(`Excluir a tela revogada "${x.name}" da lista?`)) return; await tapi(`/api/tvcorp/rede/devices/${x.id}`, { method: 'DELETE' }); await reload(); });
+  const linha = (x) => {
+    const o = officeOf(x.officeId); const st = statusOf(x); const av = V.avail.get(x.id); const grupos = groupsOf(x).map((g) => g.name).join(', ');
+    const nome = el('span', {}, el('b', { text: x.name }), naPermuta(x) ? el('span', { class: 'tc-permuta', title: 'Propaganda obrigatória do parceiro: entra intercalada na playlist desta tela e não pode ser removida aqui.', text: 'Permuta' }) : null,
+      el('div', { class: 'd', text: [`#${x.id}`, x.appVersion ? `app ${x.appVersion}` : '', x.config?.muted ? 'sem som' : x.config?.volume != null ? `volume ${x.config.volume}` : ''].filter(Boolean).join(' · ') }));
+    if (x.revokedAt) return el('div', { class: 'tl-row pf-gone' }, dot(st), nome, el('span', { class: 'd some', text: o?.name || '—' }), el('span', { class: 'd some', text: 'perdeu o acesso' }), btn('Excluir', excluir(x), 'small danger'));
+    return el('button', { type: 'button', class: 'tl-row', 'data-tela': x.id, onclick: () => deviceDialog(x, ctx, [
+      label('Disponibilidade'), note(`No ar em ${pct(av?.d7)} do tempo nos últimos 7 dias e em ${pct(av?.d30)} nos últimos 30.`),
+      btns(btn('Editar a tela', () => { closeDialogs(); editDevice(x, reload); }), btn('Revogar o acesso', revogar(x), 'danger'))]) },
+    dot(st), nome,
+    el('span', { class: 'd some', text: o?.name || '—' }), el('span', { class: 'd some', text: grupos || '—' }),
+    el('span', { class: `pill ${st}`, text: st === 'on' ? 'No ar' : `${STATUS[st] || st}${x.lastSeen ? ` · ${ago(now() - x.lastSeen)}` : ''}` }));
+  };
+  const ruim = (x) => !x.revokedAt && statusOf(x) !== 'on';
+  const vistos = d.devices.filter((x) => (V.filtro === 'no-ar' ? !x.revokedAt && statusOf(x) === 'on' : V.filtro === 'problema' ? ruim(x) : true));
   const keys = (d.keys || []).map((k) => el('tr', {},
     el('td', { text: officeOf(k.officeId)?.name || '—' }), el('td', { text: k.deviceName || '—' }), el('td', { text: when(k.expiresAt) }), el('td', { text: k.createdBy || '—' }),
     el('td', { class: 'pf-actions' }, btn('Apagar', guard(async () => { await tapi(`/api/tvcorp/rede/keys/${k.id}`, { method: 'DELETE' }); await reload(); }), 'small danger'))));
   const mapBox = el('div', { class: 'pf-mapbox tc-mapbox' });
-  const listBox = el('div', {}, rows.length ? table(['Tela', 'Situação', 'Unidade', 'Grupos', 'Passando agora', 'App', 'No ar (7 · 30 dias)', ''], rows) : empty('Nenhuma tela ainda. Clique em "+ TV box", gere a chave e digite-a no aplicativo da TV box.'));
+  const listBox = el('div', {}, vistos.length ? el('div', { class: 'tl-lista' }, el('div', { class: 'tl-row h' }, el('span'), el('span', { text: 'Tela' }), el('span', { text: 'Unidade' }), el('span', { text: 'Grupos' }), el('span', { text: 'Status' })), ...vistos.map(linha))
+    : empty(d.devices.length ? 'Nenhuma tela com este filtro.' : 'Nenhuma tela ainda. Clique em "Adicionar TV", gere a chave e digite-a no aplicativo da TV.'));
   const mapNote = note('');
-  const toggle = btn(V.mode === 'mapa' ? 'Ver a lista' : 'Ver no mapa', () => { V.mode = V.mode === 'mapa' ? 'lista' : 'mapa'; ctx.repaint(); }, 'small');
+  // os segmentos sobem para a barra de cima (casca.js)
+  const agora = V.mode === 'mapa' ? 'mapa' : V.filtro || 'todas';
+  const seg = el('div', { class: 'seg2', 'data-barra': true, role: 'group', 'aria-label': 'Quais telas mostrar' }, ...[['todas', 'Todas'], ['no-ar', 'No ar'], ['problema', 'Com problema'], ['mapa', 'Mapa']].map(([k, t]) => el('button', { type: 'button', class: agora === k ? 'on' : '', 'aria-pressed': String(agora === k), text: t, onclick: () => { V.mode = k === 'mapa' ? 'mapa' : 'lista'; V.filtro = k; ctx.repaint(); } })));
+  const nova = btn('+ TV box', () => newKey(reload), 'primary'); nova.setAttribute('data-acao', 'Adicionar TV');
   put(box,
-    counterRow(counters(active()), active().length),
+    seg,
     pm ? note(`Permuta com o seu parceiro: ${pm.scope === 'all' ? 'em todas as telas' : `nas telas marcadas com "Permuta" (${pm.devices.length})`} passa a propaganda obrigatória dele (${pm.itens} item(ns)), intercalada com a sua programação. Ela faz parte do acordo e não pode ser removida aqui; para mudar, fale com o parceiro.`, 'pf-banner') : null,
     d.rede ? null : note('A rede de telas ainda não respondeu (rotas /api/tvcorp/rede). A lista aparece quando o servidor for atualizado.', 'pf-banner'),
-    btns(btn('+ TV box', () => newKey(reload), 'primary'), toggle, btn('Aplicativos', () => ctx.go('instalar'), 'small'),
+    btns(nova, btn('Instalar app', () => ctx.go('instalar'), 'small'),
       state.me?.demoLayouts && !T.demo ? botaoDemonstracao(ctx) : null,
       el('span', { class: 'dim small', text: 'Cada TV box entra com uma chave de uso único (24 h), já ligada à unidade.' })),
     keys.length ? el('div', {}, label('Chaves esperando uso (a chave em si só aparece ao gerar)'), table(['Unidade', 'Nome da tela', 'Vence', 'Gerada por', ''], keys)) : null,

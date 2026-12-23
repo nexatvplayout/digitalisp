@@ -5,6 +5,7 @@
 import { $, $$, el, state, api, toast, guard, on, store, can } from './lib.js';
 import { ligarMascaras } from './mascaras.js';
 import { abaLiberada, liberado } from './plano-cliente.js';
+import { ligarCasca, atualizarMenu, marcarTela, esquecerBusca, texto } from './casca.js';
 ligarMascaras(); // CPF, CNPJ, telefone e CEP com a pontuação padrão em todo o painel
 // as telas e o conteúdo (uns 40 arquivos) só carregam depois da entrada: a tela de login abre na hora
 let tvcorpMod = null;
@@ -137,7 +138,8 @@ const VIEWS = {
   dominios: { area: ['revenda', 'cliente'], load: async () => (await import('./views/dominios.js')).paintDominios($('#dmPanel')) },
   conta: { area: null, load: () => paintConta() },
 };
-const firstView = () => (S.area !== 'plataforma' && celular() && temInicio() ? 'inicio' : { plataforma: 'dashboard', revenda: 'rv-resumo', cliente: 'tvcorp' }[S.area]);
+// no celular e para o cliente final, o Início (os atalhos do dia a dia); a revenda no computador abre os números dela
+const firstView = () => (S.area !== 'plataforma' && celular() && temInicio() ? 'inicio' : { plataforma: 'dashboard', revenda: 'rv-resumo', cliente: temInicio() ? 'inicio' : 'tvcorp' }[S.area]);
 const pode = (v) => v && (v.area === null || [].concat(v.area).includes(S.area)) && (!v.when || v.when());
 
 /** A sub-tela padrão de cada tela com submenu: o realce do menu, o título e a aba do topo (#senhas = #senhas/visao). */
@@ -162,10 +164,11 @@ async function route() {
   if (S.view && S.view !== v) VIEWS[S.view].leave?.();
   S.view = v;
   for (const k of Object.keys(VIEWS)) $(`#view-${k}`).hidden = k !== v;
-  for (const a of $$('.side a[data-view]')) a.classList.toggle('on', a.dataset.view === v && (!a.dataset.sub || a.dataset.sub === (sub || SUB_PADRAO[v])));
-  abrirAba(v, sub);
+  const hash = `#${v}${SUB_PADRAO[v] ? `/${sub || SUB_PADRAO[v]}` : ''}`;
+  marcarTela(hash); // o menu, o título, os segmentos e a ação da barra de cima (casca.js)
   fecharMenu();
-  $('#topoTit').textContent = rotulo(`#${v}${SUB_PADRAO[v] ? `/${sub || SUB_PADRAO[v]}` : ''}`);
+  $('#topoTit').textContent = rotulo(hash);
+  if (v in TITULO_VIEW) { const t = document.querySelector(`#view-${v} .head h2`); if (t) t.textContent = `${TITULO_VIEW[v]}${rotulo(hash)}`; }
   await guard(VIEWS[v].load)(sub, v === id ? extra : undefined);
   faixaGuia();
 }
@@ -188,72 +191,12 @@ document.addEventListener('keydown', (e) => { if (e.key === 'Escape' && document
 // tocar no item que já está aberto não muda o endereço: fecha o menu do mesmo jeito
 $('#menuLateral')?.addEventListener('click', (e) => { if (e.target.closest('a[href]')) fecharMenu(); });
 
-/* as janelas abertas viram abas no topo (como num navegador): clicar volta para ela, o × fecha. Guardadas na aba do navegador */
-const ABAS_KEY = `disp.abas.${KIND}`;
-let abas = (() => { try { return JSON.parse(sessionStorage.getItem(ABAS_KEY) || '[]'); } catch { return []; } })();
-abas = [...new Set(abas.map((h) => MUDOU[String(h).slice(1)] || h))]; // as abas guardadas com o endereço velho vão para o novo
-const salvarAbas = () => sessionStorage.setItem(ABAS_KEY, JSON.stringify(abas.slice(-5)));
+/** O nome da tela: o texto do link dela no menu. */
 function rotulo(hash) {
-  const a = [...$$('.side a[href]')].find((x) => x.getAttribute('href') === hash && !x.hidden);
-  return (a?.textContent || '').replace(/\d+\/\d+$/, '').trim() || hash.slice(1);
-}
-function abrirAba(v, sub) {
-  const hash = `#${v}${SUB_PADRAO[v] ? `/${sub || SUB_PADRAO[v]}` : ''}`;
-  if (!abas.includes(hash)) abas.push(hash);
-  if (abas.length > 5) abas = abas.slice(-5); // 09/12: as 5 mais recentes (antes 12: a barra enchia)
-  salvarAbas();
-  desenharAbas(hash);
-  if (v in TITULO_VIEW) { const t = document.querySelector(`#view-${v} .head h2`); if (t) t.textContent = `${TITULO_VIEW[v]}${rotulo(hash)}`; }
-}
-function desenharAbas(ativa) {
-  const bar = $('#abas');
-  bar.replaceChildren(...abas.map((h) => el('span', { class: `aba${h === ativa ? ' on' : ''}` },
-    el('a', { href: h, text: rotulo(h), 'aria-current': h === ativa ? 'page' : null }),
-    el('button', { type: 'button', class: 'aba-x', 'aria-label': `Fechar ${rotulo(h)}`, text: '×', onclick: () => {
-      const i = abas.indexOf(h); abas.splice(i, 1); salvarAbas();
-      if (h === ativa) location.hash = abas[Math.max(0, i - 1)] || `#${firstView()}`; else desenharAbas(ativa);
-    } }))));
-  bar.hidden = !abas.length;
+  return texto($$('.side a[href]').find((x) => x.getAttribute('href') === hash && !x.hidden)) || hash.slice(1);
 }
 
-/*
- * O MENU ESSENCIAL do cliente final (09/12): em vez dos ~40 itens, só o dia a dia (Início, as telas, o conteúdo, o que passa
- * nas telas, senhas e avisos quando o plano tem, as configurações e a conta). O resto continua no sistema e aparece com
- * "Mostrar todos os menus" (fica gravado neste navegador); as telas escondidas seguem abrindo pelo endereço e pelos atalhos.
- * A revenda e a plataforma veem o menu inteiro.
- */
-const ESSENCIAL = new Set(['#guia', '#inicio', '#tvcorp/telas', '#tvcorp/instalar', '#tvcorp/midias', '#tvcorp/playlists', '#tvcorp/layouts', '#tvcorp/grade', '#tvcorp/som',
-  '#senhas/visao', '#senhas/filas', '#senhas/tv', '#senhas/relatorios', '#avisos/enviar', '#avisos/ativos', '#tvcorp/config', '#conta']);
-const MENU_TUDO_KEY = 'disp.menu.tudo';
-let visivelAntes = null; // o que o plano e a conta deixam ver (antes do essencial), para o "Mostrar todos" voltar a ele
-function menuEssencial() {
-  const links = [...$$('.side a[href]')];
-  if (!visivelAntes) visivelAntes = new Map(links.map((a) => [a, a.hidden]));
-  const essencial = S.area === 'cliente' && localStorage.getItem(MENU_TUDO_KEY) !== '1';
-  for (const a of links) a.hidden = visivelAntes.get(a) || (essencial && !ESSENCIAL.has(a.getAttribute('href')));
-  // o Primeiros passos some quando a configuração terminou
-  const guia = links.find((a) => a.getAttribute('href') === '#guia');
-  if (guia && guiaUlt?.completo && S.area === 'cliente') guia.hidden = true;
-  // o título da seção some quando nenhum item dela aparece
-  for (const sep of $$('.side .sep')) {
-    if (!sep.dataset.area?.split(' ').includes(S.area)) continue;
-    let n = sep.nextElementSibling, algum = false;
-    while (n && !n.classList.contains('sep')) { if (n.matches?.('a[href]') && !n.hidden) algum = true; n = n.nextElementSibling; }
-    sep.hidden = !algum;
-  }
-  // o botão que alterna, no fim do menu (só para o cliente final)
-  let bt = $('#menuTudo');
-  if (S.area !== 'cliente') { if (bt) bt.hidden = true; return; }
-  if (!bt) {
-    bt = el('button', { type: 'button', id: 'menuTudo', class: 'side-tudo', onclick: () => { localStorage.setItem(MENU_TUDO_KEY, localStorage.getItem(MENU_TUDO_KEY) === '1' ? '0' : '1'); menuEssencial(); } });
-    const conta = links.find((a) => a.getAttribute('href') === '#conta');
-    conta?.after(bt);
-  }
-  bt.hidden = false;
-  bt.textContent = essencial ? 'Mostrar todos os menus' : 'Mostrar só o essencial';
-}
-
-/* a faixa do topo enquanto a configuração obrigatória não terminou: o próximo passo, a um clique */
+/* o cartão da configuração, só no Início e enquanto a parte obrigatória não terminou: o próximo passo, a um clique */
 let guiaUlt = null;
 async function faixaGuia() {
   const bar = $('#guiaBar');
@@ -262,12 +205,14 @@ async function faixaGuia() {
   const prox = guiaUlt.steps.find((s) => s.obrigatorio && !s.feito);
   $('#guiaBadge').textContent = guiaUlt.completo ? '' : `${guiaUlt.feitos}/${guiaUlt.total}`;
   $('#guiaBadge').hidden = guiaUlt.completo;
-  if (guiaUlt.completo) menuEssencial(); // terminou: o Primeiros passos sai do menu do cliente final
-  if (!prox || S.view === 'guia') { bar.hidden = true; return; }
+  $(`.side a[href="#guia"]`).hidden = guiaUlt.completo && S.area === 'cliente'; // terminou: sai do menu do cliente final
+  atualizarMenu(S.area); marcarBaixo();
+  if (!prox || !['inicio', 'rv-resumo'].includes(S.view)) { bar.hidden = true; return; }
   bar.replaceChildren(
-    el('span', {}, el('b', { text: `Configuração: ${guiaUlt.feitos} de ${guiaUlt.total}. ` }), `Próximo passo: ${prox.titulo}.`),
+    el('b', { text: 'Configuração' }), el('span', { text: `${guiaUlt.feitos} de ${guiaUlt.total} feitos. Próximo passo: ${prox.titulo}.` }),
+    el('progress', { max: String(guiaUlt.total), value: String(guiaUlt.feitos), 'aria-label': 'Quanto da configuração já foi feito' }),
     el('a', { class: 'btn small primary', href: prox.ir && prox.id !== 'dados' && S.view !== prox.ir.slice(1).split('/')[0] ? prox.ir : '#guia', text: 'Continuar' }),
-    el('a', { class: 'btn small', href: '#guia', text: 'Ver todos os passos' }));
+    el('a', { class: 'btn small ghost', href: '#guia', text: 'Ver todos os passos' }));
   bar.hidden = false;
 }
 // alterações não salvas (formulário marcado .dirty): avisa antes de trocar de tela ou fechar a aba
@@ -314,7 +259,9 @@ async function start() {
   }
   // o que o plano do cliente final desliga some do menu (public/admin/plano-cliente.js)
   for (const n of $$('a[data-view="tvcorp"][data-sub]')) if (!abaLiberada(n.dataset.sub)) n.hidden = true;
-  visivelAntes = null; menuEssencial(); // o menu essencial do cliente final (recalcula a cada entrada)
+  // para a revenda, o Início são os números dela; os atalhos (preço, oferta, foto) são os das telas próprias
+  const ini = $('.side a[href="#inicio"]'); ini.textContent = S.area === 'revenda' ? 'Atalhos das telas' : 'Início';
+  esquecerBusca(); atualizarMenu(S.area);
   pollPrefeitura();
   marcaDoPainel(S.conta?.painel);
   state.urlPrincipal = S.conta?.urlPrincipal || null; // o domínio ativo dos links (marca própria); senão, o endereço de agora
@@ -323,38 +270,41 @@ async function start() {
   if (S.conta?.impersonador) aviso.textContent = S.conta.peloSuperadmin
     ? `Você entrou como superadmin no painel de ${state.me.tenant?.name || ''} (sem senha, por 1 hora). Feche esta aba para voltar.`
     : `Você está no painel do cliente ${state.me.tenant?.name || ''}, aberto pela revenda. Feche esta aba para voltar.`;
-  $('#who').textContent = S.kind === 'plataforma'
-    ? `${state.me.name || state.me.username} · equipe DIGITAL ISP`
-    : `${state.me.name || state.me.username} · ${state.me.tenant?.name || ''}`;
+  const nome = state.me.name || state.me.username;
+  $('#who').replaceChildren(
+    el('span', { class: 'av', 'aria-hidden': 'true', text: nome.split(/[\s@.]+/).filter(Boolean).map((p) => p[0]).slice(0, 2).join('').toUpperCase() }),
+    el('div', {}, el('b', { text: nome }), el('span', { text: S.kind === 'plataforma' ? 'Equipe DIGITAL ISP' : state.me.tenant?.name || '' })));
   $('#login').hidden = true;
   $('#app').hidden = false;
   if (state.me.mustChange) { location.hash = '#conta'; toast('Troque a senha inicial antes de continuar.'); }
-  else if (!location.hash && S.kind !== 'plataforma') {
-    const g = await api(S.kind === 'plataforma' ? '/api/platform/guia' : '/api/guia').catch(() => null);
-    if (g && !g.completo) location.hash = '#guia';
-  }
   await route();
 }
 
 /* a marca própria no painel: o logo da conta (no cliente final, o da revenda) no menu e o nome dela na aba do navegador.
    Sem marca própria ou sem logo enviada (S.conta.painel = null), fica o DIGITAL ISP */
-const LOGO_DISP = '/marca/svg/logo-horizontal-fundo-escuro.svg';
 function marcaDoPainel(m) {
-  const img = $('.side .brand img');
-  if (!img) return;
-  img.src = m?.logo || LOGO_DISP; img.alt = m?.logo ? m.nome : 'DIGITAL ISP';
-  img.classList.toggle('marca-conta', Boolean(m?.logo));
+  trocarLogo('.side .brand', m?.logo ? m : null);
   document.title = m?.logo ? m.nome : TITULO;
+}
+
+/** Cada lugar da logo tem duas imagens da DIGITAL ISP (tema claro e escuro, casca.css); a logo da conta ocupa a primeira e serve aos dois. */
+function trocarLogo(onde, m) {
+  const claro = $(`${onde} .logo-claro`); const escuro = $(`${onde} .logo-escuro`);
+  if (!claro) return;
+  claro.dataset.disp ||= claro.getAttribute('src');
+  claro.src = m ? m.logo : claro.dataset.disp; claro.alt = m ? m.nome : 'DIGITAL ISP';
+  claro.classList.toggle('marca-conta', Boolean(m));
+  if (escuro) escuro.hidden = Boolean(m);
 }
 
 /* a marca da revenda na entrada do cliente final (/c/<revenda>) ou no domínio próprio (/api/marca, pelo endereço) */
 async function marcaDaRevenda(url = `/api/marca/${PORTA_CLIENTE}`) {
   try {
     const m = await api(url);
-    const logo = $('#login .login-logo');
     const porDominio = url === '/api/marca';
     if (porDominio && !m.logo) return; // no domínio próprio sem logo enviada: fica a entrada da DIGITAL ISP
-    if (m.logo) { logo.src = m.logo; logo.alt = m.nome; logo.classList.add('marca-conta'); } else if (logo) logo.replaceWith(el('h2', { class: 'login-nome', text: m.nome }));
+    if (m.logo) for (const f of ['#loginForm', '#esqueciForm']) trocarLogo(f, m);
+    else { $('#loginForm .logo-escuro')?.remove(); $('#loginForm .login-logo')?.replaceWith(el('h2', { class: 'login-nome', text: m.nome })); }
     document.title = m.nome;
   } catch { /* revenda inexistente: fica a entrada neutra */ }
 }
@@ -396,12 +346,38 @@ function paintConta() {
     toast('Senha trocada.');
     if (state.me?.mustChange) { state.me.mustChange = false; location.hash = `#${firstView()}`; }
   }));
+  // o tema do painel (tema.js): fica neste navegador
+  const temas = [['claro', 'Claro'], ['escuro', 'Escuro'], ['auto', 'Automático']];
+  const seg = el('div', { class: 'seg2', role: 'group', 'aria-label': 'Tema do painel' });
+  const pintar = () => seg.replaceChildren(...temas.map(([k, t]) => el('button', { type: 'button', class: window.dispTema.escolha() === k ? 'on' : '', 'aria-pressed': String(window.dispTema.escolha() === k), text: t, onclick: () => { window.dispTema.trocar(k); pintar(); } })));
+  pintar();
+  const aparencia = el('div', { class: 'card ct-card' }, el('h3', { text: 'Aparência' }), el('p', { class: 'dim', text: 'O tema do painel neste navegador. O automático segue o do seu computador ou celular.' }), seg);
   // as telas da conta do plano por tela: quantas tem e comprar mais (views/minhas-telas.js; as outras contas não veem)
   const telas = el('div');
   root.replaceChildren(el('div', { class: 'card ct-card ct-quem' },
-    el('p', {}, el('b', { text: state.me.name || state.me.username })), el('p', { class: 'dim', text: `Usuário: ${state.me.username}` })), telas, form);
+    el('p', {}, el('b', { text: state.me.name || state.me.username })), el('p', { class: 'dim', text: `Usuário: ${state.me.username}` })), aparencia, telas, form);
   if (S.kind !== 'plataforma') import('./views/minhas-telas.js').then((m) => m.paintMinhasTelas(telas)).catch(() => {});
 }
+
+/** Refeita a barra de baixo do celular, marca de novo a seção aberta. */
+function marcarBaixo() {
+  const sec = $('.side .sec.atual')?.dataset.sec;
+  for (const b of $$('#barraBaixo a')) b.classList.toggle('on', sec ? b.dataset.sec === sec : b.getAttribute('href') === `#${S.view}`);
+}
+/** As ações da busca rápida, conforme a conta. */
+function acoesDaBusca() {
+  const tem = (h) => $$('.side a[href]').some((a) => !a.hidden && a.getAttribute('href') === h);
+  return [
+    tem('#rv-clientes') && { t: 'Novo cliente', ir: '#rv-clientes', sel: '#view-rv-clientes button.na-barra' },
+    tem('#inicio') && { t: 'Trocar preço', ir: '#inicio', sel: '.in-atalho.in-a1' },
+    tem('#inicio') && { t: 'Nova oferta', ir: '#inicio', sel: '.in-atalho.in-a2' },
+    tem('#tvcorp/telas') && { t: 'Adicionar TV', ir: '#tvcorp/telas', sel: '#view-tvcorp button[data-acao="Adicionar TV"]' },
+    { t: 'Tema claro', faz: () => window.dispTema.trocar('claro') }, { t: 'Tema escuro', faz: () => window.dispTema.trocar('escuro') }, { t: 'Tema automático', faz: () => window.dispTema.trocar('auto') },
+    { t: 'Sair', faz: logout },
+  ].filter(Boolean);
+}
+ligarCasca({ cmds: acoesDaBusca });
+window.addEventListener('disp:tema', () => { if (S.view === 'conta') paintConta(); });
 
 /* ------------------------------------------------------------------ início */
 // o painel do cliente aberto pela revenda (outra aba): a sessão chega uma vez e fica só nesta aba

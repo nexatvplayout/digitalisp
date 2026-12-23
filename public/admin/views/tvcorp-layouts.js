@@ -325,6 +325,8 @@ const grande = (l, node) => el('div', { class: 'tc-pv-click', role: 'button', ta
   onclick: () => abrirPreviaViva(l, { titulo: `Prévia ao vivo · ${l.name || l.label || ''}` }),
   onkeydown: (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); abrirPreviaViva(l, { titulo: `Prévia ao vivo · ${l.name || l.label || ''}` }); } } }, node);
 const quadrosTxt = (l) => quadrosDoLayout(l).map((q) => `${q.zone.id}: ${q.px.w}×${q.px.h} (${FORMATO_TXT[q.formato]})`).join(' · ');
+/** A parte aberta (Meus, Conjuntos ou Modelos prontos): fica entre uma visita e outra. */
+const PARTE = { k: '' };
 export default async function paintLayouts(box, ctx) {
   const d = D(); const reload = ctx.reload;
   WIDGETS = listOf(await tapi('/api/tvcorp/widgets').catch(() => null), 'widgets');
@@ -347,23 +349,26 @@ export default async function paintLayouts(box, ctx) {
   // DIGITAL ISP: separados os meus layouts (os que a pessoa fez) e os de demonstração (os do catálogo, pelo nome)
   const meus = d.layouts.filter((l) => !ehLayoutDemo(l)).map(cartao);
   const demos = d.layouts.filter(ehLayoutDemo).map(cartao);
-  const factoryBox = factoryView(reload);
   const walls = D().walls || listOf(await tapi('/api/tvcorp/walls').catch(() => null), 'walls');
-  put(box,
+  // uma parte por vez, pelos segmentos da barra de cima (casca.js); os modelos prontos são montados só quando abertos
+  const parte = PARTE.k || (meus.length ? 'meus' : 'modelos');
+  const seg = el('div', { class: 'seg2', 'data-barra': true, role: 'group', 'aria-label': 'Quais layouts mostrar' }, ...[['meus', `Meus · ${meus.length + demos.length}`], ['conjuntos', `Conjuntos · ${walls.length}`], ['modelos', 'Modelos prontos']].map(([k, t]) => el('button', { type: 'button', class: parte === k ? 'on' : '', 'aria-pressed': String(parte === k), text: t, onclick: () => { PARTE.k = k; ctx.repaint(); } })));
+  if (parte === 'modelos') { put(box, seg, factoryView(reload), state.me?.demoLayouts ? demosView(reload) : null); return; }
+  if (parte === 'conjuntos') {
+    put(box, seg,
+      note('Várias TVs juntas: no cardápio por tela cada TV tem o seu layout e a troca dos itens acontece junto em todas; no videowall um layout só, do tamanho do conjunto, e cada TV mostra a parte dela. Use "Identificar" para ver o número de cada TV na tela e montar na ordem.'),
+      walls.length ? el('div', { class: 'tc-lgrid' }, ...walls.map((w) => wallCard(w, reload))) : empty('Nenhum conjunto ainda. Crie um, ou use um modelo pronto de várias TVs.'),
+      btns(btn('+ Conjunto de telas', () => wallDialog(null, reload), 'small primary')));
+    return;
+  }
+  const novo = btn('+ Novo layout', () => { PARTE.k = 'modelos'; ctx.repaint(); }, 'primary');
+  put(box, seg,
     note('O layout divide a tela em zonas: o vídeo do canal, playlists, o texto rolante, relógio, clima, QR code, logomarca, a chamada de senha e os widgets. Escolha um modelo pronto e ajuste; a grade diz qual layout vale em cada tela, dia e horário.'),
-    label(`Meus layouts (${meus.length})`),
     note(`${d.layouts.length} de ${LIMITS.layouts} layouts usados nesta conta.`, 'small'),
-    meus.length ? el('div', { class: 'tc-lgrid' }, ...meus) : empty('Nenhum layout seu ainda. Comece por um modelo pronto abaixo.'),
+    meus.length ? el('div', { class: 'tc-lgrid' }, ...meus) : empty('Nenhum layout seu ainda. Comece por um modelo pronto.'),
     demos.length ? label(`Layouts de demonstração já criados (${demos.length})`) : null,
     demos.length ? el('div', { class: 'tc-lgrid' }, ...demos) : null,
-    label(`Conjuntos de telas (${walls.length})`),
-    note('Várias TVs juntas: no cardápio por tela cada TV tem o seu layout e a troca dos itens acontece junto em todas; no videowall um layout só, do tamanho do conjunto, e cada TV mostra a parte dela. Use "Identificar" para ver o número de cada TV na tela e montar na ordem.'),
-    walls.length ? el('div', { class: 'tc-lgrid' }, ...walls.map((w) => wallCard(w, reload))) : empty('Nenhum conjunto ainda. Crie um, ou use um modelo pronto de várias TVs abaixo.'),
-    btns(btn('+ Conjunto de telas', () => wallDialog(null, reload), 'small primary')),
-    label('Modelos prontos'),
-    factoryBox,
-    // DIGITAL ISP: os layouts de demonstração, no fim da página, só nas contas ligadas pelo superadmin
-    state.me?.demoLayouts ? demosView(reload) : null);
+    btns(novo));
 }
 /** O filtro dos modelos prontos (segmento, formato e quantas TVs): fica entre uma visita e outra à aba. */
 const FV = { segment: '', orient: '', tvs: '', main: '', shape: '' };

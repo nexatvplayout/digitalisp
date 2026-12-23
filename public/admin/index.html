@@ -7,6 +7,7 @@
   <link rel="icon" href="/marca/favicon/favicon.svg" type="image/svg+xml">
   <link rel="icon" href="/marca/favicon/favicon-32.png" sizes="32x32" type="image/png">
   <link rel="apple-touch-icon" href="/marca/favicon/apple-touch-icon.png">
+  <script src="tema.js"></script><!-- antes das folhas: o tema (claro, escuro ou automático) sem piscar -->
   <link rel="stylesheet" href="tokens.css">
   <link rel="stylesheet" href="admin.css">
   <link rel="stylesheet" href="admin2.css">
@@ -17,12 +18,13 @@
   <link rel="stylesheet" href="tvcorp.css">
   <link rel="stylesheet" href="/shared/tvcorp-previa.css">
   <link rel="stylesheet" href="digitalisp.css"><!-- a marca DIGITAL ISP por cima dos tokens herdados -->
+  <link rel="stylesheet" href="casca.css"><!-- o redesign: menu de 7 seções, barra de cima, busca rápida e os componentes -->
 </head>
 <body>
   <!-- entrada: /admin/ = revenda (o gestor de telas); /superadmin/ = equipe da plataforma -->
   <div id="login" hidden>
     <form class="login-card" id="loginForm" autocomplete="on">
-      <img class="login-logo" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="DIGITAL ISP" width="220" height="56">
+      <img class="logo-claro login-logo" src="/marca/svg/logo-horizontal.svg" alt="DIGITAL ISP" width="220" height="56"><img class="logo-escuro login-logo" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="" width="220" height="56">
       <p class="login-kind" id="loginKind"></p>
       <label class="fld" id="fldUser">E-mail
         <input name="username" autocomplete="username" inputmode="email" required>
@@ -36,7 +38,7 @@
     </form>
     <!-- esqueci a senha: o link de redefinição vai por e-mail (server/senha-reset.js); a equipe da plataforma não usa -->
     <form class="login-card" id="esqueciForm" hidden>
-      <img class="login-logo" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="DIGITAL ISP" width="220" height="56">
+      <img class="logo-claro login-logo" src="/marca/svg/logo-horizontal.svg" alt="DIGITAL ISP" width="220" height="56"><img class="logo-escuro login-logo" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="" width="220" height="56">
       <p class="login-kind">Esqueci minha senha</p>
       <p class="hint">Informe o e-mail com que você entra. Mandamos um link para criar a senha nova (vale 1 hora).</p>
       <label class="fld">E-mail
@@ -53,102 +55,107 @@
     <!-- celular: a barra de cima com o botão do menu (o menu abre por cima da tela, main.js) -->
     <header class="topo-cel">
       <button type="button" class="menu-btn" id="menuBtn" aria-label="Abrir o menu" aria-expanded="false" aria-controls="menuLateral"><span></span><span></span><span></span></button>
-      <a href="#inicio" class="topo-cel-marca"><img src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="DIGITAL ISP" width="128" height="32"></a>
+      <a href="#inicio" class="topo-cel-marca"><img class="logo-claro" src="/marca/svg/logo-horizontal.svg" alt="DIGITAL ISP" width="128" height="32"><img class="logo-escuro" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="" width="128" height="32"></a>
       <span class="topo-cel-tit" id="topoTit"></span>
     </header>
     <div class="menu-fundo" id="menuFundo" hidden></div>
     <nav class="side" id="menuLateral" aria-label="Menu">
-      <div class="brand"><img src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="DIGITAL ISP" width="160" height="40"></div>
-      <a href="#dashboard" data-view="dashboard" data-area="plataforma"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="9" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>Dashboard</a>
-      <a href="#guia" data-view="guia" data-area="revenda cliente"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5z"/><path d="m8.5 9 1.5 1.5L13 7.5M8.5 15l1.5 1.5 3-3"/></svg>Primeiros passos<span class="badge" id="guiaBadge" hidden></span></a>
-      <div class="sep" data-area="revenda">Revenda</div>
-      <a href="#rv-resumo" data-view="rv-resumo" data-area="revenda"><svg viewBox="0 0 24 24"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg>Resumo</a>
-      <a href="#rv-clientes" data-view="rv-clientes" data-area="revenda"><svg viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.4-5.5 6.5-5.5s5.7 2 6.5 5.5M16 4.5a3.5 3.5 0 0 1 0 7M18 14.8c1.9.8 3.1 2.6 3.5 5.2"/></svg>Clientes</a>
-      <a href="#rv-planos" data-view="rv-planos" data-area="revenda"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h8"/></svg>Planos</a>
-      <a href="#rv-cobrancas" data-view="rv-cobrancas" data-area="revenda"><svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
-      <a href="#rv-telas" data-view="rv-telas" data-area="revenda"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>Telas e mapa</a>
-      <a href="#inicio" data-view="inicio" data-area="revenda cliente" data-inicio><svg viewBox="0 0 24 24"><path d="M3 11 12 4l9 7"/><path d="M5 10v10h14V10"/><path d="M10 20v-6h4v6"/></svg>Início</a>
-      <div class="sep" data-area="revenda cliente">Telas</div>
+      <div class="brand"><img class="logo-claro" src="/marca/svg/logo-horizontal.svg" alt="DIGITAL ISP" width="160" height="40"><img class="logo-escuro" src="/marca/svg/logo-horizontal-fundo-escuro.svg" alt="" width="160" height="40"></div>
+      <!-- superadmin: o menu dele, um item por tela -->
+      <a href="#dashboard" data-view="dashboard" data-area="plataforma"><svg viewBox="0 0 24 24"><rect x="3" y="3" width="8" height="9" rx="1.5"/><rect x="13" y="3" width="8" height="5" rx="1.5"/><rect x="13" y="10" width="8" height="11" rx="1.5"/><rect x="3" y="14" width="8" height="7" rx="1.5"/></svg>Início</a>
+      <a href="#revendas" data-view="revendas" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11"/><path d="M8 20v-6h8v6"/></svg>Revendas</a>
+      <a href="#diretos" data-view="diretos" data-area="plataforma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/></svg>Clientes diretos</a>
+      <a href="#parceiros" data-view="parceiros" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M8 11 4 7l4-4M16 13l4 4-4 4"/><path d="M4 7h11a5 5 0 0 1 5 5M20 17H9a5 5 0 0 1-5-5"/></svg>Parceiros comerciais</a>
+      <a href="#cobrancas" data-view="cobrancas" data-area="plataforma"><svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
+      <a href="#mapa" data-view="mapa" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>Mapa do Brasil</a>
+      <a href="#planos" data-view="planos" data-area="plataforma"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h8"/></svg>Planos e módulos</a>
+      <a href="#integracoes" data-view="integracoes" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/></svg>Integrações</a>
+      <a href="#conta" data-view="conta" data-area="plataforma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Minha conta</a>
+      <!-- revenda e cliente final: 7 seções. O .sep é o título da seção (casca.js monta o grupo, o ícone e o abre e fecha);
+           data-pai: a tela mora dentro de outra (aparece nos segmentos da barra de cima, não no menu) -->
+      <div class="sep" data-ico="inicio" data-area="revenda cliente">Início</div>
+      <a href="#rv-resumo" data-view="rv-resumo" data-area="revenda" class="side-sub">Visão geral</a>
+      <a href="#inicio" data-view="inicio" data-area="revenda cliente" data-inicio class="side-sub">Início</a>
       <a href="#tvcorp/resumo" data-view="tvcorp" data-sub="resumo" data-area="revenda cliente" class="side-sub">Resumo das telas</a>
-      <a href="#tvcorp/telas" data-view="tvcorp" data-sub="telas" data-area="revenda cliente" class="side-sub">Telas</a>
+      <a href="#guia" data-view="guia" data-area="revenda cliente" class="side-sub">Primeiros passos<span class="badge" id="guiaBadge" hidden></span></a>
+      <div class="sep" data-ico="clientes" data-area="revenda">Clientes e cobrança</div>
+      <a href="#rv-clientes" data-view="rv-clientes" data-area="revenda" class="side-sub">Clientes</a>
+      <a href="#rv-planos" data-view="rv-planos" data-area="revenda" class="side-sub">Planos</a>
+      <a href="#rv-cobrancas" data-view="rv-cobrancas" data-area="revenda" class="side-sub">Cobranças</a>
+      <a href="#rv-telas" data-view="rv-telas" data-area="revenda" class="side-sub">Mapa das telas</a>
+      <div class="sep" data-ico="telas" data-area="revenda cliente">Telas</div>
+      <a href="#tvcorp/telas" data-view="tvcorp" data-sub="telas" data-area="revenda cliente" class="side-sub">Todas as telas</a>
       <a href="#tvcorp/unidades" data-view="tvcorp" data-sub="unidades" data-area="revenda cliente" class="side-sub">Unidades e grupos</a>
       <a href="#tvcorp/comandos" data-view="tvcorp" data-sub="comandos" data-area="revenda cliente" class="side-sub">Comandos</a>
-      <a href="#tvcorp/instalar" data-view="tvcorp" data-sub="instalar" data-area="revenda cliente" class="side-sub">Aplicativos</a>
+      <a href="#tvcorp/instalar" data-view="tvcorp" data-sub="instalar" data-area="revenda cliente" class="side-sub">Instalar app</a>
       <!-- prefeitura (modo órgão público, views/prefeitura.js): só com o modo no plano e a permissão prefeitura.manage -->
-      <div class="sep" data-area="revenda cliente" data-pref hidden>Prefeitura<span class="badge" id="pfBadge" hidden></span></div>
+      <div class="sep" data-ico="prefeitura" data-area="revenda cliente" data-pref hidden>Prefeitura<span class="badge" id="pfBadge" hidden></span></div>
       <a href="#prefeitura/mapa" data-view="prefeitura" data-sub="mapa" data-area="revenda cliente" data-pref hidden class="side-sub">Mapa</a>
       <a href="#prefeitura/telas" data-view="prefeitura" data-sub="telas" data-area="revenda cliente" data-pref hidden class="side-sub">Telas</a>
-      <a href="#prefeitura/grupos" data-view="prefeitura" data-sub="grupos" data-area="revenda cliente" data-pref hidden class="side-sub">Grupos</a>
+      <a href="#prefeitura/grupos" data-view="prefeitura" data-sub="grupos" data-pai="#prefeitura/telas" data-area="revenda cliente" data-pref hidden class="side-sub">Grupos</a>
       <a href="#prefeitura/reparticoes" data-view="prefeitura" data-sub="reparticoes" data-area="revenda cliente" data-pref hidden class="side-sub">Repartições</a>
-      <a href="#prefeitura/regioes" data-view="prefeitura" data-sub="regioes" data-area="revenda cliente" data-pref hidden class="side-sub">Regiões</a>
+      <a href="#prefeitura/regioes" data-view="prefeitura" data-sub="regioes" data-pai="#prefeitura/reparticoes" data-area="revenda cliente" data-pref hidden class="side-sub">Regiões</a>
       <a href="#prefeitura/alertas" data-view="prefeitura" data-sub="alertas" data-area="revenda cliente" data-pref hidden class="side-sub">Alertas</a>
       <a href="#prefeitura/desaparecidos" data-view="prefeitura" data-sub="desaparecidos" data-area="revenda cliente" data-pref hidden class="side-sub">Desaparecidos</a>
       <a href="#prefeitura/ocorrencias" data-view="prefeitura" data-sub="ocorrencias" data-area="revenda cliente" data-pref hidden class="side-sub">Ocorrências</a>
       <a href="#prefeitura/cartoes" data-view="prefeitura" data-sub="cartoes" data-area="revenda cliente" data-pref hidden class="side-sub">Cartões</a>
       <a href="#prefeitura/videos" data-view="prefeitura" data-sub="videos" data-area="revenda cliente" data-pref hidden class="side-sub">Sem internet</a>
       <a href="#prefeitura/aprovacoes" data-view="prefeitura" data-sub="aprovacoes" data-area="revenda cliente" data-pref hidden class="side-sub">Aprovações</a>
-      <!-- Senhas (views/senhas.js): a chamada de senha, os pedidos e o totem; com o modo prefeitura ou tvcorp.manage e a função "senhas" do plano -->
-      <div class="sep" data-area="revenda cliente" data-senhas hidden>Senhas</div>
-      <a href="#senhas/visao" data-view="senhas" data-sub="visao" data-area="revenda cliente" data-senhas hidden class="side-sub">Visão geral</a>
-      <a href="#senhas/rapido" data-view="senhas" data-sub="rapido" data-area="revenda cliente" data-senhas hidden class="side-sub">Começar rápido</a>
-      <a href="#senhas/filas" data-view="senhas" data-sub="filas" data-area="revenda cliente" data-senhas hidden class="side-sub">Filas e serviços</a>
-      <a href="#senhas/guiche" data-view="senhas" data-sub="guiche" data-area="revenda cliente" data-senhas hidden class="side-sub">Guichês e atendentes</a>
-      <a href="#senhas/totem" data-view="senhas" data-sub="totem" data-area="revenda cliente" data-senhas data-feature="totem" hidden class="side-sub">Totem</a>
-      <a href="#senhas/tv" data-view="senhas" data-sub="tv" data-area="revenda cliente" data-senhas hidden class="side-sub">Painel da TV</a>
-      <a href="#senhas/pedidos" data-view="senhas" data-sub="pedidos" data-area="revenda cliente" data-senhas hidden class="side-sub">Pedidos</a>
-      <a href="#senhas/salas" data-view="senhas" data-sub="salas" data-area="revenda cliente" data-senhas hidden class="side-sub">Salas e consultórios</a>
-      <a href="#senhas/voz" data-view="senhas" data-sub="voz" data-area="revenda cliente" data-senhas hidden class="side-sub">Mensagens e voz</a>
-      <a href="#senhas/relatorios" data-view="senhas" data-sub="relatorios" data-area="revenda cliente" data-senhas hidden class="side-sub">Relatórios</a>
-      <a href="#senhas/config" data-view="senhas" data-sub="config" data-area="revenda cliente" data-senhas hidden class="side-sub">Configurações</a>
-      <!-- Aviso geral (views/avisos.js): o alerta em tela cheia; com tvcorp.manage e a função "alertas" do plano -->
-      <div class="sep" data-area="revenda cliente" data-avisos hidden>Aviso geral</div>
-      <a href="#avisos/enviar" data-view="avisos" data-sub="enviar" data-area="revenda cliente" data-avisos hidden class="side-sub">Enviar aviso</a>
-      <a href="#avisos/ativos" data-view="avisos" data-sub="ativos" data-area="revenda cliente" data-avisos hidden class="side-sub">Em vigor</a>
-      <a href="#avisos/historico" data-view="avisos" data-sub="historico" data-area="revenda cliente" data-avisos hidden class="side-sub">Histórico</a>
-      <a href="#avisos/modelos" data-view="avisos" data-sub="modelos" data-area="revenda cliente" data-avisos hidden class="side-sub">Modelos prontos</a>
-      <a href="#prefeitura/alertas" data-view="prefeitura" data-sub="alertas" data-area="revenda cliente" data-avisos data-pref hidden class="side-sub">Alertas da prefeitura</a>
-      <div class="sep" data-area="revenda cliente">Conteúdo</div>
+      <div class="sep" data-ico="conteudo" data-area="revenda cliente">Conteúdo</div>
       <a href="#tvcorp/midias" data-view="tvcorp" data-sub="midias" data-area="revenda cliente" class="side-sub">Mídias</a>
-      <a href="#tvcorp/templates" data-view="tvcorp" data-sub="templates" data-area="revenda cliente" class="side-sub">Templates</a>
-      <a href="#tvcorp/qrcodes" data-view="tvcorp" data-sub="qrcodes" data-area="revenda cliente" class="side-sub">QR Codes</a>
-      <a href="#tvcorp/aovivo" data-view="tvcorp" data-sub="aovivo" data-area="revenda cliente" class="side-sub">Canais</a>
+      <a href="#tvcorp/templates" data-view="tvcorp" data-sub="templates" data-pai="#tvcorp/midias" data-area="revenda cliente" class="side-sub">Modelos</a>
+      <a href="#tvcorp/qrcodes" data-view="tvcorp" data-sub="qrcodes" data-pai="#tvcorp/midias" data-area="revenda cliente" class="side-sub">QR Codes</a>
+      <a href="#tvcorp/aovivo" data-view="tvcorp" data-sub="aovivo" data-pai="#tvcorp/midias" data-area="revenda cliente" class="side-sub">Canais ao vivo</a>
       <a href="#tvcorp/playlists" data-view="tvcorp" data-sub="playlists" data-area="revenda cliente" class="side-sub">Playlists</a>
       <a href="#tvcorp/layouts" data-view="tvcorp" data-sub="layouts" data-area="revenda cliente" class="side-sub">Layouts</a>
       <a href="#tvcorp/grade" data-view="tvcorp" data-sub="grade" data-area="revenda cliente" class="side-sub">Grade</a>
       <a href="#tvcorp/som" data-view="tvcorp" data-sub="som" data-area="revenda cliente" class="side-sub">Som e spots</a>
-      <div class="sep" data-area="revenda cliente">Dados e avisos</div>
-      <a href="#tvcorp/dados" data-view="tvcorp" data-sub="dados" data-area="revenda cliente" class="side-sub">Notícias e dados</a>
-      <a href="#tvcorp/indicadores" data-view="tvcorp" data-sub="indicadores" data-area="revenda cliente" class="side-sub">Indicadores</a>
-      <a href="#tvcorp/rh" data-view="tvcorp" data-sub="rh" data-area="revenda cliente" class="side-sub">RH</a>
-      <a href="#tvcorp/barras" data-view="tvcorp" data-sub="barras" data-area="revenda cliente" class="side-sub">Barras e blocos</a>
+      <a href="#tvcorp/dados" data-view="tvcorp" data-sub="dados" data-area="revenda cliente" class="side-sub">Dados e notícias</a>
+      <a href="#tvcorp/indicadores" data-view="tvcorp" data-sub="indicadores" data-pai="#tvcorp/dados" data-area="revenda cliente" class="side-sub">Indicadores</a>
+      <a href="#tvcorp/rh" data-view="tvcorp" data-sub="rh" data-pai="#tvcorp/dados" data-area="revenda cliente" class="side-sub">RH</a>
+      <a href="#tvcorp/barras" data-view="tvcorp" data-sub="barras" data-pai="#tvcorp/dados" data-area="revenda cliente" class="side-sub">Barras e blocos</a>
+      <!-- Senhas (views/senhas.js): a chamada de senha, os pedidos e o totem; com o modo prefeitura ou tvcorp.manage e a função "senhas" do plano -->
+      <div class="sep" data-ico="senhas" data-area="revenda cliente" data-senhas hidden>Senhas</div>
+      <a href="#senhas/visao" data-view="senhas" data-sub="visao" data-area="revenda cliente" data-senhas hidden class="side-sub">Visão geral</a>
+      <a href="#senhas/rapido" data-view="senhas" data-sub="rapido" data-pai="#senhas/visao" data-area="revenda cliente" data-senhas hidden class="side-sub">Começar rápido</a>
+      <a href="#senhas/filas" data-view="senhas" data-sub="filas" data-area="revenda cliente" data-senhas hidden class="side-sub">Filas e serviços</a>
+      <a href="#senhas/guiche" data-view="senhas" data-sub="guiche" data-area="revenda cliente" data-senhas hidden class="side-sub">Guichês e atendentes</a>
+      <a href="#senhas/salas" data-view="senhas" data-sub="salas" data-pai="#senhas/guiche" data-area="revenda cliente" data-senhas hidden class="side-sub">Salas e consultórios</a>
+      <a href="#senhas/tv" data-view="senhas" data-sub="tv" data-area="revenda cliente" data-senhas hidden class="side-sub">Painel da TV</a>
+      <a href="#senhas/voz" data-view="senhas" data-sub="voz" data-pai="#senhas/tv" data-area="revenda cliente" data-senhas hidden class="side-sub">Mensagens e voz</a>
+      <a href="#senhas/totem" data-view="senhas" data-sub="totem" data-area="revenda cliente" data-senhas data-feature="totem" hidden class="side-sub">Totem</a>
+      <a href="#senhas/pedidos" data-view="senhas" data-sub="pedidos" data-area="revenda cliente" data-senhas hidden class="side-sub">Pedidos</a>
+      <a href="#senhas/relatorios" data-view="senhas" data-sub="relatorios" data-area="revenda cliente" data-senhas hidden class="side-sub">Relatórios</a>
+      <a href="#senhas/config" data-view="senhas" data-sub="config" data-area="revenda cliente" data-senhas hidden class="side-sub">Configurações</a>
+      <!-- Avisos (views/avisos.js): o alerta em tela cheia; com tvcorp.manage e a função "alertas" do plano -->
+      <div class="sep" data-ico="avisos" data-area="revenda cliente" data-avisos hidden>Avisos</div>
+      <a href="#avisos/enviar" data-view="avisos" data-sub="enviar" data-area="revenda cliente" data-avisos hidden class="side-sub">Enviar aviso</a>
+      <a href="#avisos/modelos" data-view="avisos" data-sub="modelos" data-pai="#avisos/enviar" data-area="revenda cliente" data-avisos hidden class="side-sub">Modelos prontos</a>
+      <a href="#avisos/ativos" data-view="avisos" data-sub="ativos" data-area="revenda cliente" data-avisos hidden class="side-sub">Em vigor</a>
+      <a href="#avisos/historico" data-view="avisos" data-sub="historico" data-area="revenda cliente" data-avisos hidden class="side-sub">Histórico</a>
+      <a href="#prefeitura/alertas" data-view="prefeitura" data-sub="alertas" data-area="revenda cliente" data-avisos data-pref hidden class="side-sub">Alertas da prefeitura</a>
+      <div class="sep" data-ico="ajustes" data-area="revenda cliente">Ajustes</div>
+      <a href="#conta" data-view="conta" data-area="revenda cliente" class="side-sub">Minha conta</a>
+      <a href="#tvcorp/config" data-view="tvcorp" data-sub="config" data-area="revenda cliente" class="side-sub">Configurações das telas</a>
       <a href="#tvcorp/aprovacoes" data-view="tvcorp" data-sub="aprovacoes" data-area="revenda cliente" class="side-sub">Aprovações</a>
       <a href="#tvcorp/celular" data-view="tvcorp" data-sub="celular" data-area="revenda cliente" class="side-sub">Celular</a>
-      <div class="sep" data-area="revenda cliente">Relatórios e ajustes</div>
+      <a href="#dominios" data-view="dominios" data-area="revenda cliente" class="side-sub">Domínio próprio</a>
       <a href="#tvcorp/relatorios" data-view="tvcorp" data-sub="relatorios" data-area="revenda cliente" class="side-sub">Relatórios</a>
-      <a href="#tvcorp/config" data-view="tvcorp" data-sub="config" data-area="revenda cliente" class="side-sub">Configurações</a>
-      <div class="sep" data-area="plataforma">Revendas</div>
-      <a href="#revendas" data-view="revendas" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M3 20V9l9-5 9 5v11"/><path d="M8 20v-6h8v6"/></svg>Revendas</a>
-      <a href="#mapa" data-view="mapa" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M12 21s-6.5-6.2-6.5-11a6.5 6.5 0 0 1 13 0c0 4.8-6.5 11-6.5 11Z"/><circle cx="12" cy="10" r="2.5"/></svg>Mapa do Brasil</a>
-      <div class="sep" data-area="plataforma">Parceiros</div>
-      <a href="#parceiros" data-view="parceiros" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M8 11 4 7l4-4M16 13l4 4-4 4"/><path d="M4 7h11a5 5 0 0 1 5 5M20 17H9a5 5 0 0 1-5-5"/></svg>Parceiros comerciais</a>
-      <div class="sep" data-area="plataforma">Clientes diretos</div>
-      <a href="#diretos" data-view="diretos" data-area="plataforma"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="3.5"/><path d="M5 20c.8-3.5 3.6-5.5 7-5.5s6.2 2 7 5.5"/></svg>Clientes diretos</a>
-      <div class="sep" data-area="plataforma">Financeiro</div>
-      <a href="#cobrancas" data-view="cobrancas" data-area="plataforma"><svg viewBox="0 0 24 24"><rect x="2.5" y="5.5" width="19" height="13" rx="2"/><path d="M2.5 10h19M6 15h4"/></svg>Cobranças</a>
-      <div class="sep" data-area="revenda cliente">Conta</div>
-      <a href="#dominios" data-view="dominios" data-area="revenda cliente"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3c2.5 2.7 3.8 5.7 3.8 9s-1.3 6.3-3.8 9c-2.5-2.7-3.8-5.7-3.8-9S9.5 5.7 12 3Z"/></svg>Domínio próprio</a>
-      <div class="sep" data-area="plataforma">Configurações</div>
-      <a href="#planos" data-view="planos" data-area="plataforma"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="16" rx="2"/><path d="M7 9h10M7 13h6M7 17h8"/></svg>Planos e módulos</a>
-      <a href="#integracoes" data-view="integracoes" data-area="plataforma"><svg viewBox="0 0 24 24"><path d="M9 7V3M15 7V3M7 7h10v4a5 5 0 0 1-10 0V7ZM12 16v5"/></svg>Integrações</a>
-      <a href="#conta" data-view="conta"><svg viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21c1.5-4 4.5-6 8-6s6.5 2 8 6"/></svg>Minha conta</a>
       <div class="side-foot">
-        <p class="who dim small" id="who"></p>
+        <div class="who" id="who"></div>
         <button type="button" class="small" id="logout">Sair</button>
         <p class="versao dim" id="versao" title="Versão do sistema no ar"></p>
       </div>
     </nav>
     <main>
-      <nav class="abas" id="abas" aria-label="Janelas abertas" hidden></nav>
+      <!-- a barra de cima: onde estou, o título, os segmentos e a ação principal da tela (casca.js) -->
+      <header class="barra" id="barra">
+        <div class="barra-tit"><div class="crumb" id="barraCrumb"></div><h1 id="barraTit"></h1></div>
+        <span class="barra-sp"></span>
+        <nav class="seg2" id="barraSeg" aria-label="Telas desta parte" hidden></nav>
+        <div class="barra-seg" id="barraFiltro"></div>
+        <div class="barra-acao" id="barraAcao"></div>
+      </header>
       <div class="gd-faixa gd-entrou" id="entrouComo" role="status" hidden></div>
       <div class="gd-faixa" id="guiaBar" role="status" hidden></div>
       <section class="view" id="view-rv-resumo" hidden><header class="head"><h2>Resumo</h2></header><section id="rrPanel"></section></section>

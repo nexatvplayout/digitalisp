@@ -34,7 +34,7 @@ export async function paintDashboard(root) {
       .db-kpi h4, .db-bloco h4 { margin: 6px 0 0; }
       a.db-kpi { text-decoration: none; color: inherit; }
       a.db-kpi:hover { border-color: var(--c-line-hover, #3a4250); }
-      .db-kpi.bom b { color: #34d399; } .db-kpi.alerta b { color: #fbbf24; } .db-kpi.ruim b { color: #f87171; }
+      .db-kpi.bom b { color: var(--c-ok); } .db-kpi.alerta b { color: var(--c-warn); } .db-kpi.ruim b { color: var(--c-danger); }
       .db-lista { list-style: none; margin: 0; padding: 0; display: grid; gap: 6px; }
       .db-lista li { display: flex; justify-content: space-between; gap: 10px; border-bottom: 1px solid var(--c-line-soft, #1d222c); padding-bottom: 6px; }
     ` }),

@@ -103,8 +103,8 @@ tr.tc-sel td { background: var(--c-panel-3); }
 /* grade: a semana */
 .tc-week { width: 100%; max-width: 980px; display: block; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; }
 .tc-wcol { fill: var(--c-panel); } .tc-wcol.alt { fill: var(--c-panel-2); }
-.tc-wday { font: 600 10px var(--font-mono); fill: var(--c-fg-2); text-transform: uppercase; }
-.tc-whour { font: 9px var(--font-mono); fill: var(--c-dim); }
+.tc-wday { font: 600 10px var(--font-sans); fill: var(--c-fg-2); }
+.tc-whour { font: 9px var(--font-sans); fill: var(--c-dim); }
 .tc-wline { stroke: var(--c-line-soft); stroke-width: 1; }
 .tc-wblk { stroke: rgba(0, 0, 0, 0.4); stroke-width: 1; cursor: pointer; opacity: 0.9; }
 .tc-wblk:hover, .tc-wblk:focus { opacity: 1; stroke: #fff; outline: none; }
@@ -167,12 +167,12 @@ tr.tc-sel td { background: var(--c-panel-3); }
 .tc-quadros { margin-top: 4px; color: var(--c-dim, #9fb0c8); }
 .tc-onde { border: 1px solid var(--c-line, #24324a); border-left: 3px solid var(--brand-cyan, #2ec5d3); border-radius: 8px; padding: 8px 12px; margin-bottom: 12px; }
 .tc-onde p { margin: 4px 0 0; }
-.warn { color: #f5c55c; }
+.warn { color: var(--c-warn); }
 .tp-dica { margin: 6px 0 10px; padding: 8px 12px; border-radius: 8px; background: rgba(46, 197, 211, .1); border: 1px solid rgba(46, 197, 211, .35); }
 
 /* templates PREMIUM (foto própria gerada por IA) */
 .tc-thumb.tp-prem { position: relative; }
-.tp-tag { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 8px; border-radius: 999px; font: 700 .68rem/1.4 system-ui, sans-serif; letter-spacing: .06em; color: #1a1300; background: linear-gradient(135deg, #ffd86b, #f5a623); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
+.tp-tag { position: absolute; top: 6px; right: 6px; z-index: 2; padding: 2px 8px; border-radius: 999px; font: 700 .68rem/1.4 system-ui, sans-serif; color: #1a1300; background: linear-gradient(135deg, #ffd86b, #f5a623); box-shadow: 0 1px 4px rgba(0,0,0,.4); }
 
 /* a faixa de avisos: editor e prévia rolando (tvcorp-faixa.js) */
 .fx-pv { margin: 6px 0 14px; }
@@ -211,7 +211,7 @@ tr.tc-sel td { background: var(--c-panel-3); }
 /* o vídeo na biblioteca */
 .tc-thumb { position: relative; }
 .tc-vbadge { position: absolute; left: 8px; bottom: 8px; padding: 2px 8px; border-radius: 6px; background: rgba(0,0,0,.7); color: #fff; font-size: .78rem; font-weight: 700; }
-.tc-err { color: #ff8a80; }
+.tc-err { color: var(--c-danger); }
 
 .tc-qrf { display: flex; flex-wrap: wrap; gap: 4px; align-items: center; }
 .tc-qrf input { flex: 1; min-width: 140px; }
@@ -313,9 +313,9 @@ dialog.pf-dlg.tc-lay-dlg { width: min(97vw, 1560px); max-width: 97vw; }
 /* Notícias e dados: cada notícia que vai para as telas, com a foto, e o botão de tirar da programação */
 .tc-news-sec { margin-top: 18px; }
 .tc-news-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 12px; }
-.tc-news-card { display: flex; flex-direction: column; border: 1px solid var(--line, #24324d); border-radius: 10px; overflow: hidden; background: rgba(255,255,255,0.03); }
+.tc-news-card { display: flex; flex-direction: column; border: 1px solid var(--line, #24324d); border-radius: 10px; overflow: hidden; background: var(--c-hover); }
 .tc-news-card img, .tc-news-nofoto { width: 100%; aspect-ratio: 16 / 9; object-fit: cover; display: block; background: #0b1220; }
-.tc-news-nofoto { display: flex; align-items: center; justify-content: center; color: #64748b; font-size: 13px; }
+.tc-news-nofoto { display: flex; align-items: center; justify-content: center; color: var(--c-dim); font-size: 13px; }
 .tc-news-body { display: flex; flex-direction: column; gap: 6px; padding: 10px; flex: 1; }
 .tc-news-body .btn { align-self: flex-start; margin-top: auto; }
 .tc-news-card.off { opacity: 0.45; }
@@ -337,7 +337,7 @@ dialog.pf-dlg.tc-lay-dlg { width: min(97vw, 1560px); max-width: 97vw; }
 .ap-cat { margin-top: 14px; padding: 12px 14px; background: var(--c-panel); border: 1px solid var(--c-line); border-radius: 8px; }
 .ap-cab { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .ap-cab h3 { margin: 0; font-size: 1.05rem; }
-.ap-ver { font-size: .85rem; padding: 2px 10px; border-radius: 99px; background: rgba(34, 197, 94, .15); color: #4ade80; white-space: nowrap; }
+.ap-ver { font-size: .85rem; padding: 2px 10px; border-radius: 99px; background: var(--c-ok-bg); color: var(--c-ok); white-space: nowrap; }
 .ap-ver.off { background: rgba(148, 163, 184, .15); color: var(--c-dim, #94a3b8); }
 .ap-arqs { display: grid; grid-template-columns: repeat(auto-fill, minmax(300px, 1fr)); gap: 10px; margin-top: 10px; }
 .ap-arq { display: flex; gap: 10px; align-items: flex-start; padding: 10px; border: 1px solid var(--c-line); border-radius: 8px; }
@@ -364,7 +364,7 @@ iframe.tc-yt { display: block; width: 100%; height: 100%; border: 0; background:
 .av-prev iframe.tc-yt { aspect-ratio: 16 / 9; height: auto; }
 .tc-demo-grupo { margin-top: 8px; }
 .tc-demo-grupo > .tc-demo-grupo-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 600; font-size: var(--text-sm); color: var(--c-fg); }
-.tc-permuta { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: var(--text-xs, 12px); font-weight: 600; background: #5b3a0a; color: #ffd28a; vertical-align: middle; }
+.tc-permuta { display: inline-block; margin-left: 6px; padding: 1px 8px; border-radius: 999px; font-size: var(--text-xs, 12px); font-weight: 600; background: #5b3a0a; color: var(--c-warn); vertical-align: middle; }
 /* os modelos de slide prontos do DIGITAL ISP (aba Mídias) */
 .tc-prontos-box { margin: 18px 0 8px; border: 1px solid var(--line, #2a3342); border-radius: 12px; padding: 12px 14px; }
 .tc-prontos-box > summary { cursor: pointer; }

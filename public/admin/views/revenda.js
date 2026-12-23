@@ -89,7 +89,7 @@ export async function paintClientes(root) {
   const draw = () => {
     const s = q.value.trim().toLowerCase();
     const rows = lista.filter((c) => !s || [c.name, c.fantasia, c.document, c.municipio, c.contactEmail].some((x) => String(x || '').toLowerCase().includes(s)));
-    tbody.replaceChildren(...(rows.length ? rows.map((c) => el('tr', { class: 'rv-row', tabindex: 0, onclick: () => abrir(c), onkeydown: (e) => { if (e.key === 'Enter') abrir(c); } },
+    tbody.replaceChildren(...(rows.length ? rows.map((c) => el('tr', { class: 'rv-row', tabindex: 0, 'data-cliente': c.id, onclick: () => abrir(c), onkeydown: (e) => { if (e.key === 'Enter') abrir(c); } },
       el('td', {}, el('b', { text: c.fantasia || c.name }), c.fantasia ? el('div', { class: 'dim small', text: c.name }) : null),
       el('td', { text: c.municipio ? `${c.municipio}/${c.uf}` : '—' }),
       el('td', { text: c.plano?.nome || 'sem plano' }),

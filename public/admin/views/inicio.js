@@ -2,11 +2,12 @@
 // "Trocar preço" (abre o slide de preços, ou a lista deles), "Nova oferta" (o slide de oferta, já preenchido) e "Enviar foto"
 // (a câmera ou a galeria). O que é criado aqui já entra na playlist escolhida, para ir às telas sem passar pela tela Playlists.
 // Rotas: GET /api/tvcorp/media, GET /api/tvcorp/playlists/:id, PUT /api/tvcorp/playlists/:id/items (a lista inteira).
-import { el, guard, toast, tapi, put, opt, note, empty, btn, listOf, D, T } from './tvcorp-base.js';
+import { el, guard, toast, tapi, put, opt, note, empty, btn, listOf, D, T, active, counters } from './tvcorp-base.js';
 import { slideEditor, enviarArquivos, themeOf } from './tvcorp-midias.js';
 import { carregarDados } from './tvcorp.js';
 import { slidePreview } from '../../shared/tvcorp-previa.js';
 import { paintNaTv } from './na-tv.js';
+import { icone } from '../casca.js';
 
 /** Os modelos de slide que têm preço: a tabela, a oferta e o combo. */
 const DE_PRECO = ['precos', 'oferta', 'combo'];
@@ -24,9 +25,9 @@ async function porNaPlaylist(plId, media) {
   return true;
 }
 
-function atalho(icone, titulo, texto, onclick, cls = '') {
+function atalho(ico, titulo, texto, onclick, cls = '') {
   return el('button', { type: 'button', class: `in-atalho ${cls}`, onclick },
-    el('span', { class: 'in-ico', 'aria-hidden': 'true', text: icone }),
+    el('span', { class: 'in-ico', 'aria-hidden': 'true' }, icone(ico)),
     el('span', { class: 'in-txt' }, el('b', { text: titulo }), el('small', { text: texto })));
 }
 
@@ -85,15 +86,20 @@ export async function paintInicio(box) {
 
   // "Na TV agora" (09/12): o controle de cada tela no topo (layout, fotos e vídeos, rádio, vídeo ao vivo), para o celular
   const naTv = el('div', { class: 'nt-box' });
+  // o estado das telas, em três números (cada um leva para a lista)
+  const n = counters(active());
+  const num = (v, texto, cls) => el('a', { class: `tc-card ${cls}`, href: '#tvcorp/telas' }, el('b', { class: 'tc-num', text: String(v || 0) }), el('span', { text: texto }));
   put(box,
-    naTv,
     el('div', { class: 'in-atalhos' },
-      atalho('💲', 'Trocar preço', precos.length > 1 ? 'Escolha qual tabela ou oferta' : 'Mude o preço e a TV já mostra', trocarPreco, 'in-a1'),
-      atalho('🏷️', 'Nova oferta', 'Produto, preço e foto num slide pronto', () => novo('oferta', 'Oferta'), 'in-a2'),
-      atalho('📷', 'Enviar foto', 'Tire uma foto ou escolha da galeria', () => arquivo.click(), 'in-a3')),
+      atalho('oferta', 'Trocar preço', precos.length > 1 ? 'Escolha qual tabela ou oferta' : 'Mude o preço e a TV já mostra', trocarPreco, 'in-a1'),
+      atalho('preco', 'Nova oferta', 'Produto, preço e foto num slide pronto', () => novo('oferta', 'Oferta'), 'in-a2'),
+      atalho('foto', 'Enviar foto', 'Tire uma foto ou escolha da galeria', () => arquivo.click(), 'in-a3')),
     arquivo,
     playlists.length ? el('label', { class: 'in-destino' }, el('span', { text: 'O que você criar aqui vai para a playlist' }), destino)
       : note('Você ainda não tem playlist: o que criar aqui fica na biblioteca. Monte uma em Conteúdo → Playlists.'),
+    active().length ? el('h3', { class: 'in-tit', text: 'Suas telas' }) : null,
+    active().length ? el('div', { class: 'tc-cards' }, num(n.on, 'no ar', 'on'), num(n.warn, 'sem imagem', n.warn ? 'warn' : ''), num((n.off || 0) + (n.never || 0), 'desligadas', n.off || n.never ? 'off' : '')) : null,
+    naTv,
     lista,
     el('div', { class: 'in-links' },
       el('a', { class: 'btn', href: '#tvcorp/resumo', text: 'Como estão as telas' }),
