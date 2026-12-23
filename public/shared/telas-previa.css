@@ -1,7 +1,9 @@
 /* NEXA Telas · a prévia "Como aparece na TV" (public/shared/telas-previa.js). A tela é escura nos dois temas, como o
    aparelho; as medidas são em cqw (a largura da própria prévia), então ela encolhe e cresce inteira. Sem nada de fora. */
-.tv-previa-fig { margin: 0; display: grid; gap: 6px; min-width: 0; }
-.tv-previa-fig figcaption { font-size: .82rem; opacity: .75; }
+/* bloco, e não grid: a prévia (container-type) dentro de várias grades era medida de novo em cada nível, e a galeria de Senhas > Painel da TV
+   levava ~4 s para desenhar */
+.tv-previa-fig { margin: 0; display: block; min-width: 0; }
+.tv-previa-fig figcaption { margin-top: 6px; font-size: .82rem; opacity: .75; }
 .tv-previa { --tvbg: #0a0e16; --tvpanel: #131a27; --tvline: #263146; --tvtxt: #f2f5fa; --tvdim: #9fb0c8; --tvacc: #f4b63a;
   container-type: inline-size; position: relative; aspect-ratio: 16 / 9; width: 100%; background: var(--tvbg); color: var(--tvtxt); border: 3px solid #05070b; border-radius: 8px;
   overflow: hidden; display: grid; font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; line-height: 1.2; text-align: left; }

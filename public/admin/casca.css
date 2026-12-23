@@ -44,7 +44,7 @@ a { color: var(--c-link); }
 .side .who > div { min-width: 0; }
 .who b, .who div span { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .who b { font-size: 12.5px; } .who div span { color: var(--c-dim); }
-.av { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--c-accent-soft); color: var(--c-link); font-weight: 700; font-size: 11px; }
+.who .av { display: grid; place-items: center; flex: none; width: 28px; height: 28px; border-radius: 50%; background: var(--c-accent-soft); color: var(--c-link); font-weight: 700; font-size: 11px; }
 #logout { border: 0; padding: 4px 8px; min-height: 28px; border-radius: 7px; background: none; color: var(--c-link); font: 500 12px var(--font-sans); }
 #logout:hover { background: var(--c-hover); }
 .versao { grid-column: 1 / -1; margin: 0; font-size: 11px; }
@@ -251,3 +251,4 @@ main > .view, .pf, .pf-box { grid-template-columns: minmax(0, 1fr); }
 .rv-grid2 .fx-field { display: grid; gap: 4px; } .rv-grid2 .fx-field .fx-label { margin: 0; padding: 0; font: 500 .84rem var(--font-sans); color: var(--c-fg-2); }
 .nt-sec summary svg { width: 17px; height: 17px; margin-right: 8px; vertical-align: -4px; fill: none; stroke: var(--c-link); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
 .in-cab { display: flex; align-items: center; justify-content: space-between; } .in-cab a { font-size: 12.5px; text-decoration: none; }
+.tc-box > .sn-galeria { display: grid; }

@@ -39,7 +39,7 @@ O painel inteiro (superadmin, revenda e cliente final) ficou como o protótipo d
 - **Saíram** a faixa de abas e o "Mostrar todos os menus". As telas secundárias (Modelos, QR Codes, Indicadores…) são segmentos na barra de cima (`data-pai` no menu).
 - **Barra de cima**: um `.seg2[data-barra]` da tela sobe para ela; o botão principal "+ Nov…" (ou com `data-acao`) também.
 - **Telas**: lista com gaveta à direita. **Layouts**: Meus, Conjuntos e Modelos prontos.
-- **Defeito antigo, a corrigir**: `#senhas/tv` (Senhas → Painel da TV) congela por cerca de 2 minutos no navegador do aplicativo do Claude, também na versão 0.1.388 (de antes do redesign). Trava já na prévia do layout `queue`; a causa não foi achada nem conferida em outro navegador.
+- **`#senhas/tv` corrigido**: a galeria de painéis de senha levava ~4 s de layout no Chrome e no Edge (minutos no navegador do aplicativo do Claude). A `.tv-previa-fig` virou bloco (`public/shared/telas-previa.css`) e caiu para ~0,1 s. Não voltar para grid.
 
 ### 20/12/2026 (tarde): Fase 1 do redesign do painel (início)
 
