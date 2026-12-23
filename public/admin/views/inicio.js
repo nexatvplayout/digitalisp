@@ -91,13 +91,13 @@ export async function paintInicio(box) {
   const num = (v, texto, cls) => el('a', { class: `tc-card ${cls}`, href: '#tvcorp/telas' }, el('b', { class: 'tc-num', text: String(v || 0) }), el('span', { text: texto }));
   put(box,
     el('div', { class: 'in-atalhos' },
-      atalho('oferta', 'Trocar preço', precos.length > 1 ? 'Escolha qual tabela ou oferta' : 'Mude o preço e a TV já mostra', trocarPreco, 'in-a1'),
-      atalho('preco', 'Nova oferta', 'Produto, preço e foto num slide pronto', () => novo('oferta', 'Oferta'), 'in-a2'),
+      atalho('preco', 'Trocar preço', precos.length > 1 ? 'Escolha qual tabela ou oferta' : 'Mude o preço e a TV já mostra', trocarPreco, 'in-a1'),
+      atalho('oferta', 'Nova oferta', 'Produto, preço e foto num slide pronto', () => novo('oferta', 'Oferta'), 'in-a2'),
       atalho('foto', 'Enviar foto', 'Tire uma foto ou escolha da galeria', () => arquivo.click(), 'in-a3')),
     arquivo,
     playlists.length ? el('label', { class: 'in-destino' }, el('span', { text: 'O que você criar aqui vai para a playlist' }), destino)
       : note('Você ainda não tem playlist: o que criar aqui fica na biblioteca. Monte uma em Conteúdo → Playlists.'),
-    active().length ? el('h3', { class: 'in-tit', text: 'Suas telas' }) : null,
+    active().length ? el('div', { class: 'in-cab' }, el('h3', { class: 'in-tit', text: 'Suas telas' }), el('a', { href: '#tvcorp/telas', text: 'Ver todas' })) : null,
     active().length ? el('div', { class: 'tc-cards' }, num(n.on, 'no ar', 'on'), num(n.warn, 'sem imagem', n.warn ? 'warn' : ''), num((n.off || 0) + (n.never || 0), 'desligadas', n.off || n.never ? 'off' : '')) : null,
     naTv,
     lista,

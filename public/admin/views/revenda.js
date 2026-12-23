@@ -117,7 +117,7 @@ function clienteForm(c, planos, done, box) {
   const f = el('form', { class: 'card rv-form', novalidate: true });
   const sec = (t, ...k) => el('fieldset', { class: 'rv-sec' }, el('legend', { text: t }), el('div', { class: 'rv-grid2' }, ...k));
   const pessoa = el('select', { name: 'pessoa' }, el('option', { value: 'pj', text: 'Pessoa jurídica (CNPJ)', selected: c?.pessoa !== 'pf' }), el('option', { value: 'pf', text: 'Pessoa física (CPF)', selected: c?.pessoa === 'pf' }));
-  f.append(
+  f.append(...[
     el('div', { class: 'rv-form-head' }, el('h3', { text: editando ? `Cliente: ${c.fantasia || c.name}` : 'Novo cliente final' }),
       el('div', { class: 'rv-btns' },
         editando ? el('button', { type: 'button', class: 'small primary', text: 'Abrir o painel do cliente', onclick: guard(() => entrarNoCliente(c)) }) : null,
@@ -159,7 +159,7 @@ function clienteForm(c, planos, done, box) {
     field('Observações', el('textarea', { name: 'notes', rows: 2, maxlength: 1000, text: c?.notes || '' }), { full: true }),
     // prefeitura (modo órgão público no plano do cliente): o município travado, que só a revenda e a plataforma trocam
     editando && (c.prefeitura || c.plano?.prefeitura) ? municipioCard(`/api/revenda/clientes/${c.id}/telas-municipio`, { idPrefix: 'rcm' }) : null,
-    el('div', { class: 'rv-actions' }, el('button', { class: 'primary', type: 'submit', text: editando ? 'Salvar' : 'Cadastrar cliente' })));
+    el('div', { class: 'rv-actions' }, el('button', { class: 'primary', type: 'submit', text: editando ? 'Salvar' : 'Cadastrar cliente' }))].filter(Boolean)); // sem o filtro, o bloco que não vale vira o texto "null"
   // a PERMUTA: fora do formulário (tem o próprio botão de salvar)
   const pm = permutaCard(editando ? c.id : null);
   queueMicrotask(() => f.after(pm));

@@ -8,6 +8,7 @@
 // /api/radios, /api/hls, /api/hls/telas, /api/hls/tela/:id.
 import { el, guard, toast, tapi, tupload, tblob, put, opt, note, btn, D, statusOf, STATUS } from './tvcorp-base.js';
 import { api } from '../lib.js';
+import { icone } from '../casca.js';
 import { enviarArquivos } from './tvcorp-midias.js';
 import { novoCanalYoutube } from './tvcorp-youtube.js';
 import { TVC_PLAYLIST_ZONES } from '../../shared/tvcorp-tipos.js';
@@ -104,7 +105,7 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
         return el('div', { class: 'nt-item' }, mini, el('small', { text: m?.title || it.title || 'Item' }),
           el('button', { type: 'button', class: 'nt-x', 'aria-label': 'Tirar da TV', text: '✕', onclick: tirar(i) }));
       })) : note('Nada nesta lista ainda.'),
-      btn('📷 Pôr foto ou vídeo', () => arquivo.click(), 'primary nt-grande'));
+      btn('Pôr foto ou vídeo', () => arquivo.click(), 'primary nt-grande'));
   };
   arquivo.addEventListener('change', guard(async () => {
     const fl = [...(arquivo.files || [])]; arquivo.value = '';
@@ -167,22 +168,22 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
     put(radio,
       el('p', { class: 'nt-sub', text: atual ? `Tocando: ${atual.audio ? '🎵 ' : ''}${atual.n}` : 'Som de fundo desligado' }),
       el('div', { class: 'nt-botoes' },
-        atual ? btn('🔇 Desligar o som', guard(async () => {
+        atual ? btn('Desligar o som', guard(async () => {
           localStorage.setItem(RADIO_KEY(l.id), atual.id);
           await tapi(`/api/tvcorp/layouts/${l.id}/radio`, { method: 'PUT', body: { station: null } });
           toast('Som de fundo desligado.'); await pintarRadio();
-        }), 'nt-grande') : ultima ? btn('🔊 Ligar o som', tocar(ultima, 'o som'), 'primary nt-grande') : null),
-      el('p', { class: 'nt-sub', text: '🎶 Listas de músicas' }),
+        }), 'nt-grande') : ultima ? btn('Ligar o som', tocar(ultima, 'o som'), 'primary nt-grande') : null),
+      el('p', { class: 'nt-sub', text: 'Listas de músicas' }),
       listas.length ? el('div', { class: 'nt-radios' }, ...listas.map((x) => el('button', { type: 'button', class: 'nt-radio-op', onclick: tocar(x.station, x.nome) },
         el('span', { text: x.nome }), el('small', { text: atual?.id === x.station ? 'tocando' : `${x.itens.length} música(s)` }))))
         : note('Nenhuma lista ainda. Monte uma em "Som e spots" (várias músicas em sequência).', 'small'),
       el('a', { href: '#tvcorp/som', class: 'btn nt-grande', text: '📢 Listas de músicas e spots' }),
-      el('p', { class: 'nt-sub', text: '🎵 Meus áudios' }),
+      el('p', { class: 'nt-sub', text: 'Meus áudios' }),
       meus.length ? el('div', { class: 'nt-radios' }, ...meus.map((a) => el('div', { class: 'nt-audio' },
         el('button', { type: 'button', class: 'nt-radio-op', onclick: tocar(a.station, a.nome) }, el('span', { text: a.nome }), el('small', { text: atual?.id === a.station ? 'tocando' : 'tocar' })),
         el('button', { type: 'button', class: 'nt-x nt-x-audio', 'aria-label': `Apagar ${a.nome}`, text: '✕', onclick: apagarAudio(a) }))))
         : note('Nenhum áudio ainda. Envie uma música ou locução (MP3) para tocar de fundo.', 'small'),
-      btn('⬆️ Enviar um áudio (MP3)', () => arqAudio.click(), 'nt-grande'), arqAudio,
+      btn('Enviar um áudio (MP3)', () => arqAudio.click(), 'nt-grande'), arqAudio,
       el('p', { class: 'nt-sub', text: '📻 Rádios' }),
       busca, achadas,
       note('O som vale para todas as telas com este layout e sai na TV. O áudio próprio repete sem parar.', 'small'));
@@ -232,11 +233,11 @@ export async function paintNaTv(box, { aoMudar = null } = {}) {
   put(box, el('div', { class: 'card nt-card' },
     el('div', { class: 'nt-topo' }, el('h3', { text: 'Na TV agora' }), telas.length > 1 ? escolheTela : el('b', { text: d.name })),
     el('p', { class: `nt-status st-${statusOf(d)}`, text: `${STATUS[statusOf(d)] || ''}${l ? ` · ${l.name}` : ' · sem layout'}` }),
-    el('details', { class: 'nt-sec', open: true }, el('summary', { text: '🖼️ Fotos e vídeos nesta tela' }), conteudo, arquivo),
-    el('details', { class: 'nt-sec' }, el('summary', { text: '🧩 Trocar o layout' }), selLayout, btn('Trocar o layout', trocarLayout, 'primary nt-grande')),
-    !temVideo && !temHdmi ? el('details', { class: 'nt-sec' }, el('summary', { text: '🎵 Som de fundo (rádio ou áudio)' }), radio) : null,
-    temVideo ? el('details', { class: 'nt-sec' }, el('summary', { text: '📺 Vídeo ao vivo / YouTube' }), video) : null,
-    temHdmi ? el('details', { class: 'nt-sec' }, el('summary', { text: '📡 Entrada HDMI e canal da TV' }), tvd) : null));
+    el('details', { class: 'nt-sec', open: true }, el('summary', {}, icone('conteudo'), 'Fotos e vídeos nesta tela'), conteudo, arquivo),
+    el('details', { class: 'nt-sec' }, el('summary', {}, icone('layout'), 'Trocar o layout'), selLayout, btn('Trocar o layout', trocarLayout, 'primary nt-grande')),
+    !temVideo && !temHdmi ? el('details', { class: 'nt-sec' }, el('summary', {}, icone('som'), 'Som de fundo (rádio ou áudio)'), radio) : null,
+    temVideo ? el('details', { class: 'nt-sec' }, el('summary', {}, icone('video'), 'Vídeo ao vivo / YouTube'), video) : null,
+    temHdmi ? el('details', { class: 'nt-sec' }, el('summary', {}, icone('hdmi'), 'Entrada HDMI e canal da TV'), tvd) : null));
   pintarConteudo();
   if (!temVideo && !temHdmi) pintarRadio();
   if (temVideo) pintarVideo();

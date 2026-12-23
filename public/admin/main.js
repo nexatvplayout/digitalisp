@@ -170,6 +170,7 @@ async function route() {
   $('#topoTit').textContent = rotulo(hash);
   if (v in TITULO_VIEW) { const t = document.querySelector(`#view-${v} .head h2`); if (t) t.textContent = `${TITULO_VIEW[v]}${rotulo(hash)}`; }
   await guard(VIEWS[v].load)(sub, v === id ? extra : undefined);
+  document.dispatchEvent(new Event('disp:tela')); // a tela terminou de carregar (a busca rápida espera por isto)
   faixaGuia();
 }
 

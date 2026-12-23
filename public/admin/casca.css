@@ -239,7 +239,7 @@ dialog.pal > input, dialog.pal > input:focus { width: 100%; padding: 14px 16px !
 @media (prefers-reduced-motion: reduce) { dialog.gaveta { animation: none; } .btn:active, button.primary:active { transform: none; } }
 
 /* os rótulos sobre a miniatura e a etiqueta "Obrigatório" do guia: contraste nos dois temas */
-.tc-set-tv .dim { color: var(--c-fg-2); }
+.tc-set-tv .dim { color: #b9c3d3; } /* sobre o preto da TV, nos dois temas */
 [data-theme=dark] .gd-tag.atual { color: var(--c-fg); }
 .tc-demo { background: var(--c-accent-soft); border: 0; border-radius: 12px; }
 @media (max-width: 960px) { dialog.pf-dlg.gaveta { border-radius: 16px 16px 0 0; } }
@@ -248,4 +248,6 @@ a.tc-card, a.in-atalho, a.btn { text-decoration: none; color: var(--c-fg); } a.b
 main > .view, .pf, .pf-box { grid-template-columns: minmax(0, 1fr); }
 @media (max-width: 960px) { body:not(.menu-aberto) .side { box-shadow: none; } }
 @media (max-width: 960px) { .fx-row, .fx-rows { min-width: 0; } .fx-row { flex-wrap: wrap; } .fx-row > input[type=text] { flex: 1 1 100%; } }
-.rv-grid2 .fx-field { padding: 0; border: 0; margin: 0; }
+.rv-grid2 .fx-field { display: grid; gap: 4px; } .rv-grid2 .fx-field .fx-label { margin: 0; padding: 0; font: 500 .84rem var(--font-sans); color: var(--c-fg-2); }
+.nt-sec summary svg { width: 17px; height: 17px; margin-right: 8px; vertical-align: -4px; fill: none; stroke: var(--c-link); stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.in-cab { display: flex; align-items: center; justify-content: space-between; } .in-cab a { font-size: 12.5px; text-decoration: none; }

@@ -16,6 +16,10 @@ const ICO = {
   preco: [['path', { d: 'M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z' }], ['circle', { cx: 7.5, cy: 7.5, r: 1.5 }]],
   oferta: [['path', { d: 'M12 2v20M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6' }]],
   foto: [['path', { d: 'M3 7h4l2-3h6l2 3h4v13H3z' }], ['circle', { cx: 12, cy: 13, r: 4 }]],
+  layout: [['rect', { x: 3, y: 4, width: 18, height: 16, rx: 2 }], ['path', { d: 'M15 4v16M3 15h12' }]],
+  som: [['path', { d: 'M9 18V5l11-2v13' }], ['circle', { cx: 6.5, cy: 18, r: 2.5 }], ['circle', { cx: 17.5, cy: 16, r: 2.5 }]],
+  video: [['rect', { x: 2.5, y: 5, width: 19, height: 14, rx: 3 }], ['path', { d: 'm10 9 5 3-5 3z' }]],
+  hdmi: [['path', { d: 'M4 7h16v6l-3 4H7l-3-4zM8 11h8' }]],
   busca: [['circle', { cx: 11, cy: 11, r: 7 }], ['path', { d: 'm20 20-3.5-3.5' }]],
   mais: [['path', { d: 'M4 7h16M4 12h16M4 17h16' }]],
   painel: [['rect', { x: 3, y: 4, width: 18, height: 16, rx: 3 }], ['path', { d: 'M9 4v16' }]],
@@ -87,7 +91,8 @@ export function marcarTela(hash) {
   for (const b of $$('#barraBaixo a')) b.classList.toggle('on', sec ? b.dataset.sec === sec.dataset.sec : b.getAttribute('href') === hash);
   const nome = texto(a) || document.title;
   const secNome = sec ? $('.sec-nome', sec).textContent : '';
-  $('#barraTit').textContent = nome;
+  const h = new Date().getHours(); // o Início do cliente cumprimenta, como no protótipo
+  $('#barraTit').textContent = hash === '#inicio' && nome === 'Início' ? (h < 5 || h >= 18 ? 'Boa noite' : h < 12 ? 'Bom dia' : 'Boa tarde') : nome;
   $('#barraCrumb').textContent = secNome && secNome !== nome ? secNome : state.me?.tenant?.name || '';
   const fam = pai ? [pai, ...links.filter((x) => x.classList.contains('filho') && x.dataset.pai === pai.getAttribute('href'))] : [];
   const seg = $('#barraSeg');
@@ -118,7 +123,13 @@ function sincronizar() {
 /* ------------------------------------------------------------------ a busca rápida (Ctrl+K) */
 const esperar = async (sel, ms = 6000) => { const ate = Date.now() + ms; for (;;) { const n = $(sel); if (n) return n; if (Date.now() > ate) return null; await new Promise((r) => { setTimeout(r, 80); }); } };
 /** Vai para a tela e aperta o que se pediu nela (a linha da TV, o botão "Novo cliente"…). */
-const irE = (hash, sel) => async () => { location.hash = hash; const n = await esperar(sel); n?.click(); };
+const irE = (hash, sel) => async () => {
+  if (location.hash !== hash) { // espera a tela carregar: a linha de antes, ainda na página, não serve
+    const pronta = new Promise((r) => { document.addEventListener('disp:tela', r, { once: true }); setTimeout(r, 8000); });
+    location.hash = hash; await pronta;
+  }
+  const n = await esperar(sel); n?.click();
+};
 const semAcento = (s) => String(s || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase();
 let comandos = () => [];
 let achados = { em: 0, lista: [] };
